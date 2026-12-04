@@ -80,7 +80,7 @@ function monotone(xs, ys) {
 /* September Arctic sea-ice minimum, million km2, against global warming: pre-industrial guess, 1981-2010 mean, 2025, then the ice-free window */
 const iceArea = monotone([0, 0.65, 1.36, 1.85, 2.2], [7.6, 6.22, 4.60, 1.0, 0]);
 
-const loadbar = document.querySelector('#loadbar div'); let loaded = 0; const TOTAL = 15;
+const loadbar = document.querySelector('#loadbar div'); let loaded = 0; const TOTAL = 16;
 function tick() { loaded++; loadbar.style.width = Math.round(100 * loaded / TOTAL) + '%'; }
 function getJSON(p) { return fetch(p).then(function (r) { if (!r.ok) throw new Error('could not load ' + p); return r.json(); }).then(function (j) { tick(); return j; }); }
 function loadImg(p) { return new Promise(function (res, rej) { const im = new Image(); im.onload = function () { tick(); res(im); }; im.onerror = function () { rej(new Error('could not load ' + p)); }; im.src = p; }); }
@@ -101,13 +101,13 @@ function breathe() { return new Promise(function (r) { setTimeout(r, 0); }); }  
 function pageLoaded() { return new Promise(function (r) { if (document.readyState === 'complete') r(); else window.addEventListener('load', function () { r(); }, { once: true }); }); }
 
 (async function main() {
-  let cfg, ens, regions, countries, vector, fmeta, im;
+  let cfg, ens, regions, countries, vector, fmeta, places, im;
   const threeLoad = import(THREE_URL).then(function (m) { THREE = m; }).catch(function () { THREE = null; });
   try {
-    const jsonLoad = Promise.all(['data/engine.json', 'data/ensemble.json', 'data/regions.json', 'data/countries.json', 'data/vector.json', 'data/flow_meta.json'].map(getJSON));
+    const jsonLoad = Promise.all(['data/engine.json', 'data/ensemble.json', 'data/regions.json', 'data/countries.json', 'data/vector.json', 'data/flow_meta.json', 'data/places.json'].map(getJSON));
     await pageLoaded(); await breathe();                 /* the page itself finishes loading first; images and the heavy work follow */
     const js = await jsonLoad;
-    cfg = js[0]; ens = js[1]; regions = js[2]; countries = js[3]; vector = js[4]; fmeta = js[5];
+    cfg = js[0]; ens = js[1]; regions = js[2]; countries = js[3]; vector = js[4]; fmeta = js[5]; places = js[6];
     const files = { day: 'earth_day.jpg', night: 'earth_night.jpg', topo: 'earth_topo.jpg', mask: 'landmask.png', wind: 'wind.png', cur: 'currents.png', pattern: 'pattern_tas.png', regions: 'regions.png', precip: 'pattern_pr.png' };
     const keys = Object.keys(files), got = await Promise.all(keys.map(function (k) { return loadImg('img/' + files[k]); })); im = {}; keys.forEach(function (k, i) { im[k] = got[i]; });
   } catch (e) { fail('The page could not load its data files (' + e.message + '). Reload to try again.'); return; }
@@ -164,6 +164,48 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) { globe.view.auto = false; S.layers.wind = false; S.layers.co2 = false; }
 
+  /* ---- the visitor's place: read from the time zone set on the device, looked up in the page's own table; nothing is sent anywhere ---- */
+  function findPlace() {
+    let q = null; try { q = new URLSearchParams(location.search).get('place'); } catch (e) { q = null; }
+    if (q === 'off') return null;
+    let tz = null;
+    if (q) {
+      const m = q.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
+      if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) return { lat: +m[1], lon: +m[2], cc: null, how: 'link' };
+      if (/^[A-Za-z]{2}$/.test(q)) {
+        const cc = q.toUpperCase(), z = Object.keys(places.zones).filter(function (k) { return places.zones[k][2] === cc; })[0], at = places.cap[cc] || (z && places.zones[z]);
+        if (at) return { lat: at[0], lon: at[1], cc: cc, how: 'link' };
+      }
+      tz = q;
+    } else { try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { tz = null; } }
+    const z = tz && (places.zones[tz] || places.zones[places.alias[tz]]);
+    return z ? { lat: z[0], lon: z[1], cc: z[2], how: q ? 'link' : 'tz' } : null;
+  }
+  function gcKm(la1, lo1, la2, lo2) {
+    const D = Math.PI / 180, a = Math.pow(Math.sin((la2 - la1) * D / 2), 2) + Math.cos(la1 * D) * Math.cos(la2 * D) * Math.pow(Math.sin((lo2 - lo1) * D / 2), 2);
+    return 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+  function placeFacts(pl) {
+    const c = Math.max(0, Math.min(359, Math.floor(pl.lon + 180))), r = Math.max(0, Math.min(179, Math.floor(90 - pl.lat))), i = (r * 360 + c) * 4;
+    const f = { reg: regions.regions[regData[i]], fac: patData[i] / 255 * 4, pr: prData[i] / 255 * regions.precip.scale + regions.precip.offset, ag: prData[i + 1] / 255 };
+    let nl = 0, nt = 0; const r0 = Math.floor((90 - pl.lat) * 2), c0 = Math.floor((pl.lon + 180) * 2);      /* share of land within 1.5 degrees, on the half-degree mask */
+    for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) { const rr = r0 + dr; if (rr < 0 || rr > 359) continue; nt++; if (maskData[(rr * 720 + ((c0 + dc) % 720 + 720) % 720) * 4] > 127) nl++; }
+    f.landShare = nl / nt; f.reefKm = 1e9;
+    for (let k = 0; k < vector.reefs.length; k += 2) f.reefKm = Math.min(f.reefKm, gcKm(pl.lat, pl.lon, vector.reefs[k + 1], vector.reefs[k]));
+    f.tip = TIPS.map(function (t) { return [gcKm(pl.lat, pl.lon, t.lat, t.lon), t]; }).sort(function (a, b) { return a[0] - b[0]; })[0][1];
+    /* what to open on: small islands and reef coasts get sea level and reefs; the far north gets sea ice; places that dry get rainfall; everywhere else the nearest tipping element */
+    f.focus = (f.landShare < 0.15 || (f.reefKm < 200 && Math.abs(pl.lat) < 32)) ? 'coast' : pl.lat >= 58 ? 'north' : (f.ag >= 0.8 && f.pr <= -3) ? 'dry' : 'heat';
+    return f;
+  }
+  const place = findPlace(), pf = place ? placeFacts(place) : null;
+  if (place) {
+    try { place.name = place.cc ? new Intl.DisplayNames(['en'], { type: 'region' }).of(place.cc) : null; } catch (e) { place.name = place.cc; }
+    place.label = place.name || (pf.reg ? regionName(pf.reg.n) : 'This place');
+    if (globe.view) { globe.view.lon = place.lon; globe.view.lat = Math.max(-62, Math.min(66, place.lat)); globe.view.auto = false; }
+    if (pf.focus === 'coast') S.layers.reefs = true;
+    if (pf.focus === 'dry') { S.layers.rain = true; S.layers.temp = false; }
+  }
+
   /* ---- static interface ---- */
   const layerBox = $('layers'), chipEl = {};
   LAYERS.forEach(function (L) {
@@ -212,6 +254,38 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     return d;
   });
   const emEls = [0, 1, 2, 3, 4].map(function () { const d = el('div', 'em'); markerBox.appendChild(d); return d; });
+  const youEl = place ? (function () { const d = el('div', 'you'); d.appendChild(el('i')); d.appendChild(el('span', null, place.label)); markerBox.appendChild(d); return d; })() : null;
+
+  /* ---- the card for the visitor's place ---- */
+  function hereCard() {
+    if (!place) return;
+    const tr = S.series.trend, pn = S.series.plan, iN = YN - Y0, iE = NALL - 1, T = tr.q50[iN], f = pf, card = $('here'), body = $('here-body');
+    function li(parts) { const e = el('li'); parts.forEach(function (p) { e.appendChild(typeof p === 'string' ? document.createTextNode(p) : el('b', null, p[0])); }); body.appendChild(e); return e; }
+    $('here-name').textContent = place.label; $('here-reg').textContent = f.reg ? 'IPCC region: ' + regionName(f.reg.n) : 'Open ocean';
+    $('here-big').textContent = signed(f.fac * T, 1) + ' °C'; $('here-fac').textContent = 'so far · ' + f.fac.toFixed(2) + ' × world';
+    body.textContent = '';
+    li(['2100: ', [signed(f.fac * tr.q50[iE], 1) + ' °C'], ' on the current trend, ', [signed(f.fac * pn.q50[iE], 1) + ' °C'], ' with the integrated strategy.']);
+    const t = f.tip, tipLine = ['Nearest tipping element: ', [t.n], ', threshold ' + num(t.b) + ' °C (' + num(t.lo) + '–' + num(t.hi) + '). The world, at ' + signed(T, 2) + ' °C, is ' + (T >= t.b ? 'past the central estimate.' : T >= t.lo ? 'inside that range.' : 'below that range.')];
+    if (f.focus === 'coast') {
+      li(['Sea level, global mean: ', ['+' + num(tr.sl[iN] / 10, 0) + ' cm'], ' since 1900, ', ['+' + num(pn.sl[iE] / 10, 0) + ' to +' + num(tr.sl[iE] / 10, 0) + ' cm'], ' by 2100.']);
+      const cr = TIPS[2], x = [tr.res.cross15, S.series.max.res.cross15, pn.res.cross15], same = x[0] && x[0] === x[1] && x[1] === x[2];
+      li(['Coral reefs: tipping threshold near ' + num(cr.b) + ' °C (' + num(cr.lo) + '–' + num(cr.hi) + '). The world passes 1.5 °C in ', [String(x[0] || 'no year before 2100')], same ? ' on all three pathways.' : ' on the current trend.']);
+    } else if (f.focus === 'north') {
+      let y22 = null; for (let k = iN; k <= iE; k++) if (tr.q50[k] >= 2.2) { y22 = Y0 + k; break; }
+      li(['Arctic sea ice, September: ', [num(tr.ice[iN], 1) + ' M km²'], ' now. Ice-free Septembers are expected above about 2.2 °C: ' + (y22 ? 'from ' + y22 + ' on the current trend' : 'not before 2100 on the current trend') + (pn.res.peak.q50 < 2.2 ? ', not with the integrated strategy.' : '.')]);
+      li(tipLine);
+    } else if (f.focus === 'dry') {
+      li(['Rainfall: ', [signed(f.pr * tr.q50[iE], 0) + '%'], ' by 2100 on the current trend; ' + Math.round(f.ag * 100) + '% of models agree on the direction.']);
+      li(tipLine);
+    } else {
+      li(tipLine);
+      const a3 = place.cc && places.a3[place.cc], cn = a3 && countries.countries.filter(function (k) { return k.iso === a3; })[0], n = countries.years.length - 1;
+      if (cn) li([place.label + ' emitted ', [(cn.e[n] >= 95 ? num(cn.e[n] / 1000, 1) : num(cn.e[n] / 1000, 2)) + ' Gt'], ' of fossil CO₂ in ' + countries.last + (cn.e[n] / countries.world[n] >= 0.01 ? ', ' + (cn.e[n] / countries.world[n] >= 0.1 ? Math.round(100 * cn.e[n] / countries.world[n]) : (100 * cn.e[n] / countries.world[n]).toFixed(1)) + '% of the world total.' : '.')]);
+      else li(['Heat extremes worldwide: a once-a-decade hot extreme of 1850–1900 now comes ', [num(pw(HEAT, T), 1) + ' times'], ' a decade, ', [num(pw(HEAT, tr.q50[iE]), 1) + ' times'], ' by 2100 on the current trend.']);
+    }
+    li([(place.how === 'tz' ? 'From the time zone set on your device. Nothing is sent anywhere. ' : 'Opened from a link to this place. ') + 'Click the globe for any other place.']).className = 'note';
+    card.open = !(window.matchMedia && window.matchMedia('(max-width:640px)').matches); card.hidden = false;
+  }
 
   /* ---- charts ---- */
   const tip = $('tip'), MONO = '10.5px IBM Plex Mono, ui-monospace, Menlo, monospace', COND = '11.5px IBM Plex Sans Condensed, IBM Plex Sans, system-ui, sans-serif';
@@ -401,6 +475,11 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   const tipOrder = TIPS.map(function (t, i) { return i; }); let edgeL = 0, edgeR = 1e4;
   function placeMarkers() {
     boxes.length = 0; const T = lerpArr(active().q50, S.year - Y0);
+    if (place) {
+      const hr = $('here'); if (!hr.hidden) { const a = hr.getBoundingClientRect(), b = $('app').getBoundingClientRect(); boxes.push([a.left - b.left, a.top - b.top, a.width, a.height]); }
+      globe.project(place.lon, place.lat, pr);
+      if (pr.visible) { youEl.style.display = ''; youEl.style.transform = 'translate(' + pr.x.toFixed(1) + 'px,' + (pr.y - 10).toFixed(1) + 'px)'; boxes.push([pr.x - 10, pr.y - 12, youEl.offsetWidth + 12, 24]); } else youEl.style.display = 'none';
+    }
     tipOrder.sort(function (a, b) { return (T >= TIPS[b].b ? 2 : T >= TIPS[b].lo ? 1 : 0) - (T >= TIPS[a].b ? 2 : T >= TIPS[a].lo ? 1 : 0) || a - b; });
     tipOrder.forEach(function (i) {
       const t = TIPS[i], d = tipEls[i]; globe.project(t.lon, t.lat, pr);
@@ -462,10 +541,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   document.addEventListener('visibilitychange', function () { globe.setPaused(document.hidden); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { chT.drawBase(); chE.drawBase(); measureLabels(); emEls.forEach(function (d, i) { d.style.display = ''; emW[i] = d.offsetWidth; }); });
 
-  measureLabels(); syncLevers(); globe.start(); applyLayers(); onResize(); refreshScenario();
+  measureLabels(); syncLevers(); globe.start(); applyLayers(); onResize(); refreshScenario(); hereCard();
   await breathe();
   for (let w = 0, t0 = performance.now(); w < 150 && performance.now() - t0 < 600; w += 15) { globe.warm(15); await breathe(); }   /* develop the trails before the page appears, unless the device is slow */
   $('loading').hidden = true;
-  window.__sim = { S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, ready: true };
+  window.__sim = { S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
   } catch (e) { fail('The page hit a problem while starting (' + (e && e.message ? e.message : e) + '). Reload to try again.'); throw e; }
 })();

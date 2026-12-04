@@ -7,10 +7,12 @@ Download these three NASA Earth Observatory images into SOURCES_DIR/nasa/ (links
   world.topo.bathy.200404.3x5400x2700.jpg   Blue Marble: Next Generation with topography and bathymetry, April 2004
   BlackMarble_2016_01deg.jpg                Earth at Night (Black Marble) 2016, colour map
   gebco_08_rev_elev_5400x2700.jpg           Blue Marble topography (land elevation)
-Steps: img mask flow pattern precip countries vector (precip needs pattern in the same run)."""
+The places step also reads the IANA time zone tables zone.tab and tzdata.zi from TZDIR (default /usr/share/zoneinfo).
+Steps: img mask flow pattern precip countries vector places (precip needs pattern in the same run; places needs countries)."""
 import glob
 import json
 import os
+import re
 import sys
 
 import cv2
@@ -28,7 +30,7 @@ NASA = H + 'nasa/'
 ATLAS = H + 'ipcc-wg1/atlas/'
 NE = H + 'nvkelso/natural-earth-vector/geojson/'
 EARTH = H + 'cambecc/earth/public/data/'
-steps = sys.argv[1:] or ['img', 'mask', 'flow', 'pattern', 'countries', 'vector']
+steps = sys.argv[1:] or ['img', 'mask', 'flow', 'pattern', 'countries', 'vector', 'places']
 
 
 def land_mask(w=720, h=360, ss=4):
@@ -390,3 +392,52 @@ if 'precip' in steps:
     rj['precip'] = dict(source='IPCC WGI Atlas regional CMIP6 data: multi-model median change in annual precipitation per degree of global warming, percent of the 1850-1900 mean',
                         models=len(pused), scale=40, offset=-20, global_pct_per_degC=round(float(np.nanmedian(gl)), 2))
     json.dump(rj, open(DAT + 'regions.json', 'w'), separators=(',', ':'))
+
+if 'places' in steps:
+    # where a visitor probably is, from the time zone set on their device: zone -> [lat, lon, ISO 3166 country code]
+    TZ = os.path.join(os.environ.get('TZDIR', '/usr/share/zoneinfo'), '')
+
+    def dms(v, d):                                        # +DDMM[SS] or +DDDMM[SS]
+        sign = -1 if v[0] == '-' else 1; v = v[1:]
+        return sign * (int(v[:d]) + int(v[d:d + 2]) / 60 + (int(v[d + 2:d + 4]) if len(v) > d + 2 else 0) / 3600)
+
+    zones = {}
+    for line in open(TZ + 'zone.tab', encoding='utf-8'):
+        if line.startswith('#') or not line.strip():
+            continue
+        cc, co, tz = line.rstrip('\n').split('\t')[:3]
+        m = re.match(r'([+-]\d{4,6})([+-]\d{5,7})$', co)
+        zones[tz] = [round(dms(m.group(1), 2), 2), round(dms(m.group(2), 3), 2), cc]
+    version, links = '', {}
+    for line in open(TZ + 'tzdata.zi', encoding='utf-8'):
+        if line.startswith('# version'):
+            version = line.split()[-1]
+        elif line.startswith('L '):
+            target, name = line.split()[1:3]; links[name] = target
+    alias = {}
+    for name in links:                                    # older names that browsers still report, such as Asia/Calcutta
+        t = name
+        for _ in range(5):
+            if t in zones or t not in links:
+                break
+            t = links[t]
+        if name not in zones and t in zones:
+            alias[name] = t
+    a2 = {}
+    for f in json.load(open(NE + 'ne_110m_admin_0_countries.geojson'))['features']:
+        q = f['properties']
+        if len(q.get('ISO_A2_EH') or '') == 2 and q['ISO_A2_EH'] != '-99':
+            for k in ('ADM0_A3', 'ISO_A3_EH', 'ISO_A3'):
+                if q.get(k) and q[k] != '-99':
+                    a2.setdefault(q[k], q['ISO_A2_EH'])
+    cs = json.load(open(DAT + 'countries.json'))['countries']
+    a3 = {a2[c['iso']]: c['iso'] for c in cs if c['iso'] in a2}
+    cap = {}                                              # capital of each country, for links such as ?place=MN
+    for f in sorted(json.load(open(NE + 'ne_50m_populated_places_simple.geojson'))['features'], key=lambda f: -(f['properties'].get('pop_max') or 0)):
+        q = f['properties']
+        if q.get('featurecla') == 'Admin-0 capital' and len(q.get('iso_a2') or '') == 2 and q['iso_a2'] != '-99':
+            cap.setdefault(q['iso_a2'], [round(q['latitude'], 2), round(q['longitude'], 2)])
+    json.dump(dict(source='IANA Time Zone Database %s (public domain): zone.tab coordinates and country codes, and backward-compatible zone names. Capitals: Natural Earth (public domain)' % version,
+                   zones=zones, alias=alias, cap=cap, a3=a3), open(DAT + 'places.json', 'w'), separators=(',', ':'))
+    print('places: %d zones, %d older names, %d capitals, %d of %d emitting countries matched (missing: %s), %d KB' % (
+        len(zones), len(alias), len(cap), len(a3), len(cs), [c['iso'] for c in cs if c['iso'] not in a2], os.path.getsize(DAT + 'places.json') // 1024))

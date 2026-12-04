@@ -166,6 +166,25 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 #flowkey i.dm.f{background:var(--c)}
 #mini{display:none;position:absolute;left:12px;top:4px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:7px 10px;font:500 13px var(--f-mono)}
 #mini small{display:block;font:11.5px var(--f-sans);color:var(--muted)}
+#here{position:absolute;left:12px;top:8px;z-index:6;width:min(262px,calc(100% - 24px));background:rgba(6,10,16,.9);border:1px solid var(--rule);border-radius:12px;font-size:12px;line-height:1.4;pointer-events:auto;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#here summary{list-style:none;cursor:pointer;padding:9px 12px 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;align-items:end}
+#here summary::-webkit-details-marker{display:none}
+#here summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+#here .lab{grid-column:1 / -1;font:600 10.5px var(--f-cond);letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+#here .nm b{display:block;font-weight:600;font-size:15px;line-height:1.2}
+#here .nm small{display:block;font-size:11.5px;color:var(--muted);line-height:1.3}
+#here .big{font:500 22px/1.05 var(--f-mono);text-align:right;white-space:nowrap}
+#here .big small{display:block;font:11px var(--f-sans);color:var(--muted)}
+#here ul{margin:0;padding:2px 12px 10px;list-style:none;border-top:1px solid var(--rule)}
+#here li{padding-top:5px}
+#here li b{font-weight:600}
+#here li.note{color:var(--muted);font-size:11px}
+.noglobe #here{position:static;margin:10px auto 0}
+.you{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;font:600 11.5px/1.15 var(--f-cond);letter-spacing:.02em;white-space:nowrap;will-change:transform}
+.you i{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);display:block;flex:none;margin-left:-6px;animation:you 2.2s ease-out infinite}
+.you span{background:rgba(4,7,12,.72);border-radius:4px;padding:2px 6px}
+#methods code{font:12px var(--f-mono);background:rgba(255,255,255,.08);border-radius:4px;padding:1px 4px}
+@keyframes you{0%{box-shadow:0 0 0 0 rgba(111,211,255,.55)}100%{box-shadow:0 0 0 14px rgba(111,211,255,0)}}
 #hover{position:absolute;pointer-events:none;z-index:9;background:rgba(6,10,16,.95);border:1px solid var(--rule);border-radius:9px;padding:8px 10px;font-size:12.5px;max-width:260px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 #hover b{display:block;font-weight:600;margin-bottom:2px}
 #hover .big{font:500 15px var(--f-mono)}
@@ -182,6 +201,10 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 </style>
 <main id="stage">
   <div id="globearea"><p id="globemsg"></p></div>
+  <details id="here" hidden aria-label="Where you are">
+    <summary><span class="lab">Where you are</span><span class="nm"><b id="here-name"></b><small id="here-reg"></small></span><span class="big"><span id="here-big"></span><small id="here-fac"></small></span></summary>
+    <ul id="here-body"></ul>
+  </details>
   <div id="mini"><span id="mini-y">2026</span> · <span id="mini-t">–</span><small id="mini-s"></small></div>
   <div id="legend">
     <div id="flowkey"></div>
@@ -295,6 +318,7 @@ th:first-child,td:first-child{text-align:left}
   #layers{margin-left:0;order:5;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #layers::-webkit-scrollbar{display:none}
   #mini{display:block}
+  #here{top:58px}
   #time{grid-template-columns:auto auto 1fr}
   #time .who,#time .spd{display:none}
   .brand{flex:1 1 auto}
@@ -372,6 +396,8 @@ window.addEventListener('error', function (e) {
     </ul>
     <h3>Sources</h3>
     <ul id="sources"></ul>
+    <h3>Your starting view</h3>
+    <p>The page reads the time zone set on your device, for example Asia/Ulaanbaatar, and looks it up in its own table to guess the country you are in. It centres the globe there and opens on what matters most at that place: sea level and coral reefs for small islands and reef coasts, Arctic sea ice for the far north, rainfall where the models agree it dries, and heat everywhere else. The lookup runs in your browser. Nothing about you is sent or stored. The numbers in the card use the same regional factors as the map; sea level is the global mean. To open on another place add <code>?place=TV</code> (a country code) or <code>?place=47.9,106.9</code> to the address, or <code>?place=off</code> to switch this off.</p>
     <h3>About</h3>
     <p>Climate Crisis Globe is published by <a href="https://sesu.ai" target="_blank" rel="noopener">SESU</a>. <!--PUBLIC:The code is open under the Apache-2.0 licence at <a href="https://github.com/sesu-energy/climate-crisis-globe" target="_blank" rel="noopener">github.com/sesu-energy/climate-crisis-globe</a>. :PUBLIC-->Research with Claude, AI researcher (Anthropic’s AI model). The climate engine follows FaIR v2.2.5 and is checked against it member by member.</p>
   </div>

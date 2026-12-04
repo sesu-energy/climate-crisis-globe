@@ -53,5 +53,10 @@ Natural Earth (https://www.naturalearthdata.com/), public domain.
   docs/img/regions.png and the city positions in docs/data/countries.json
   are derived from it.
 
+IANA Time Zone Database 2026e (https://www.iana.org/time-zones), public
+domain.
+  docs/data/places.json is derived from its zone.tab and backward-compatible
+  zone names, with capital cities from Natural Earth.
+
 three.js r187 (https://threejs.org/), MIT License, is loaded at run time
 from cdnjs and is not redistributed in this repository.

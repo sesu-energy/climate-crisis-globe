@@ -14,6 +14,7 @@ Published by [SESU](https://sesu.ai).
 - Build your own pathway with levers for clean electricity, electrification, efficiency, industry, carbon capture, carbon removal, methane, forests and other gases, plus a delay in years.
 - Scrub or play the timeline from 1850 to 2100 and read the ensemble median with its 5–95% range.
 - Switch map layers on and off, and point at a region for its local outlook.
+- Start where you are: the page reads the time zone set on your device, centres the globe on your country and opens on what matters most there (sea level and reefs for small islands, Arctic sea ice for the far north, rainfall where it dries, the nearest tipping element elsewhere). Nothing is sent anywhere. Add `?place=TV` or `?place=47.9,106.9` to the address to open on another place, or `?place=off` to switch this off.
 
 Every change reruns 841 ensemble members in the browser. One run takes about 30–60 ms on a laptop.
 
@@ -44,6 +45,7 @@ Run the checks with Node:
 ```
 node tests/test_engine.js
 node tests/test_levers.js
+node tests/test_places.js
 ```
 
 Preset results in 2100, median with the 5–95% range:
@@ -97,6 +99,7 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
 | Base map, night lights, topography | NASA Earth Observatory: [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) (April 2004) with its [topography map](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps), and [Earth at Night 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps) | Credit: NASA. See the [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) |
 | Wind and ocean-current samples | NOAA GFS and NASA/ESR OSCAR, as packaged in [cambecc/earth](https://github.com/cambecc/earth) (MIT) | public data |
 | Land outline, coastlines, borders, reefs, cities | [Natural Earth](https://www.naturalearthdata.com/) | public domain |
+| Time zone to place table | [IANA Time Zone Database](https://www.iana.org/time-zones) 2026e | public domain |
 | 3D rendering | [three.js](https://threejs.org/) r187, loaded from cdnjs | MIT |
 
 Impact indicators use published numbers: tipping-element thresholds from Armstrong McKay et al. (2022), extreme-heat frequencies from IPCC AR6 WGI Figure SPM.6, sea-level ranges from IPCC AR6 WGI Chapter 9, Arctic sea ice from NSIDC and Poltronieri et al. (2024), and carbon budgets from Indicators of Global Climate Change 2025. The full list with links is in the page under "Methods & sources".
