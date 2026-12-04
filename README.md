@@ -1,0 +1,121 @@
+# Climate Crisis Globe
+
+An interactive 3D Earth that runs the FaIR climate model in your browser. Pick an emissions pathway, or set your own with nine levers, and watch 1850 to 2100 play out: global and regional warming, rainfall change, winds, ocean currents, sea ice, coral reefs and tipping elements.
+
+![Climate Crisis Globe in 2100 on the current-trend pathway](docs/og.png)
+
+Live page: https://sesu-energy.github.io/climate-crisis-globe/
+
+Published by [SESU](https://sesu.ai).
+
+## What you can do
+
+- Compare three preset pathways: the current trend, renewables plus carbon capture only, and an integrated strategy.
+- Build your own pathway with levers for clean electricity, electrification, efficiency, industry, carbon capture, carbon removal, methane, forests and other gases, plus a delay in years.
+- Scrub or play the timeline from 1850 to 2100 and read the ensemble median with its 5–95% range.
+- Switch map layers on and off, and point at a region for its local outlook.
+
+Every change reruns 841 ensemble members in the browser. One run takes about 30–60 ms on a laptop.
+
+## What is observed, what is modelled, what is illustrative
+
+| Kind | What it covers |
+| --- | --- |
+| Observed | Satellite base map and night lights (NASA Earth Observatory: Blue Marble Next Generation, April 2004; Earth at Night 2016). Wind field (NOAA GFS analysis, 10 m wind, 31 January 2014). Ocean surface currents (NASA/ESR OSCAR, 31 January 2014). Coastlines, borders and reefs (Natural Earth). National fossil CO₂ emissions to 2025 (Global Carbon Project via Our World in Data). |
+| Modelled | Global temperature, CO₂ concentration and radiative forcing, from the FaIR equations for each of 841 ensemble members. Regional warming and rainfall change, from CMIP6 Earth system models (35 models for temperature, 34 for precipitation) scaled by global mean warming. |
+| Illustrative | CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model). Sea-ice cap (a schematic area, not an ice-edge forecast). Sea level (a one-line emulator fitted to IPCC AR6). Bleaching of individual reef markers. |
+
+Winds and currents are one real day. They do not change with the pathway.
+
+## The climate engine
+
+`src/engine.js` is a JavaScript port of the parts of [FaIR v2.2.5](https://github.com/OMS-NetZero/FAIR) that the page needs: the carbon cycle, methane and nitrous oxide, aerosol and ozone forcing, and the three-layer energy balance. It runs the [fair-calibrate v1.4.1](https://doi.org/10.5194/gmd-17-8569-2024) ensemble of 841 parameter sets, starting from FaIR's own state at the start of 2026.
+
+The port is checked against FaIR itself:
+
+| Check | Result |
+| --- | --- |
+| Each member's temperature in 2050 and 2100, three pathways | within 0.0005 °C of FaIR |
+| Ensemble percentiles (5, 17, 50, 83, 95) in every year | within 0.004 °C of FaIR |
+| Lever presets against the stored pathways | identical |
+
+Run the checks with Node:
+
+```
+node tests/test_engine.js
+node tests/test_levers.js
+```
+
+Preset results in 2100, median with the 5–95% range:
+
+| Pathway | Warming in 2100 | Note |
+| --- | --- | --- |
+| Current trend | 2.63 °C (1.95–3.61) | still rising |
+| Renewables + capture only | 2.35 °C (1.72–3.31) | still rising |
+| Integrated strategy | 1.76 °C (1.26–2.58) | peaks near 1.86 °C around 2059; 37% chance that the peak passes 2 °C |
+
+Temperatures are relative to 1850–1900 and describe the forced trend, without year-to-year weather.
+
+## Run it locally
+
+The site is static. Serve the `docs` folder with any web server:
+
+```
+cd docs
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. The 3D view needs WebGL. three.js (r187) and the fonts load from public CDNs; if three.js cannot load, the page falls back to a 2D view with the charts and readouts.
+
+## Build
+
+`docs/index.html` is assembled from the files in `src`:
+
+```
+python3 build.py --public --out docs --site-url https://sesu-energy.github.io/climate-crisis-globe/
+```
+
+## Rebuilding the data
+
+The prepared files under `docs/img` and `docs/data` are committed, so you do not need these steps to run the page.
+
+- `tools/build_data.py` rebuilds the images, flow fields, regional patterns and country data from the public source repositories listed at the top of the script, plus three NASA Earth Observatory images:
+  - [world.topo.bathy.200404.3x5400x2700.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/april/world.topo.bathy.200404.3x5400x2700.jpg) (Blue Marble: Next Generation with topography and bathymetry, April 2004)
+  - [BlackMarble_2016_01deg.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg) (Earth at Night 2016, colour map)
+  - [gebco_08_rev_elev_5400x2700.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/topography/gebco_08_rev_elev_5400x2700.jpg) (topography)
+
+  The page uses them resampled to its texture sizes and otherwise unchanged.
+- `tools/fair/` holds the scripts that ran FaIR and exported the ensemble for the browser: `fair_run.py` (pathways through FaIR), `fair_export.py` and `fair_export2.py` (per-member parameters, the state in 2026, validation targets). They need FaIR 2.2.5 and a checkout of the FaIR repository for its calibration files. `pathways.json` holds the pathway definitions.
+
+## Data sources and licences
+
+| Data or code | Source | Licence |
+| --- | --- | --- |
+| FaIR equations and calibrated ensemble | [OMS-NetZero/FAIR](https://github.com/OMS-NetZero/FAIR), [Smith et al. 2024](https://doi.org/10.5194/gmd-17-8569-2024) | Apache-2.0 |
+| Regional temperature and rainfall patterns | [IPCC WGI Atlas](https://github.com/IPCC-WG1/Atlas), CMIP6 on the AR6 reference regions | CC BY 4.0 |
+| National CO₂ emissions | [Our World in Data](https://github.com/owid/co2-data), from the Global Carbon Project | CC BY 4.0 |
+| Base map, night lights, topography | NASA Earth Observatory: [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) (April 2004) with its [topography map](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps), and [Earth at Night 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps) | Credit: NASA. See the [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) |
+| Wind and ocean-current samples | NOAA GFS and NASA/ESR OSCAR, as packaged in [cambecc/earth](https://github.com/cambecc/earth) (MIT) | public data |
+| Land outline, coastlines, borders, reefs, cities | [Natural Earth](https://www.naturalearthdata.com/) | public domain |
+| 3D rendering | [three.js](https://threejs.org/) r187, loaded from cdnjs | MIT |
+
+Impact indicators use published numbers: tipping-element thresholds from Armstrong McKay et al. (2022), extreme-heat frequencies from IPCC AR6 WGI Figure SPM.6, sea-level ranges from IPCC AR6 WGI Chapter 9, Arctic sea ice from NSIDC and Poltronieri et al. (2024), and carbon budgets from Indicators of Global Climate Change 2025. The full list with links is in the page under "Methods & sources".
+
+## Known limits
+
+- This is an emulator-driven view. It is not a full Earth system model and not an operational digital twin.
+- FaIR's median reproduces human-caused warming in 2025 at about 1.30 °C, against 1.37 °C in Indicators of Global Climate Change 2025. Future values may sit about 0.1 °C low for that reason.
+- How fast air pollution falls as fossil fuel use falls is an assumption of this project. It moves the peak of deep-mitigation pathways by a few tenths of a degree.
+- Regional patterns are fixed factors times global mean warming. They do not capture changes in circulation.
+- Future national emissions keep each country's 2025 share of the global total.
+- Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.
+
+## Research with Claude, AI researcher
+
+Claude is an AI model made by Anthropic. In this project it worked as an AI researcher under SESU's direction and wrote the page, the engine port and the data preparation. The tests above are the evidence that the engine matches FaIR. If you find an error, please open an issue.
+
+## Licence
+
+Code is licensed under the Apache License 2.0; see `LICENSE` and `NOTICE`. Third-party data keeps the licences listed above.
+
+The SESU name and logo (`brand/`, `docs/img/sesu_logo.png`) are trademarks of SESU Co., Ltd. They are not covered by the Apache licence.

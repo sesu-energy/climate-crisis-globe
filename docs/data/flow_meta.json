@@ -1,0 +1,1 @@
+{"wind": {"src": "NOAA GFS analysis, 10 m wind, 1 degree", "ref": "2014-01-31T00:00:00.000Z", "scale": 80, "offset": -40, "w": 360, "h": 181}, "currents": {"src": "OSCAR surface currents (NASA/ESR), 1/3 degree resampled to 0.5", "ref": "2014-01-31T00:00:00.000Z", "scale": 4, "offset": -2, "w": 720, "h": 360}}

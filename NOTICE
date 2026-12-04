@@ -1,0 +1,57 @@
+Climate Crisis Globe
+Copyright 2026 SESU Co., Ltd.
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The SESU name and logo (brand/, docs/img/sesu_logo.png) are trademarks of
+SESU Co., Ltd. and are not licensed under the Apache License.
+
+This project includes or derives from the following third-party work.
+
+FaIR v2.2.5 (https://github.com/OMS-NetZero/FAIR), Apache License 2.0.
+  src/engine.js is a JavaScript port of parts of FaIR. docs/data/ensemble.json
+  and docs/data/engine.json are derived from FaIR runs with the
+  fair-calibrate v1.4.1 calibrated, constrained ensemble
+  (Smith et al. 2024, https://doi.org/10.5194/gmd-17-8569-2024).
+  The scripts in tools/fair/ call FaIR as a library.
+
+IPCC WGI Atlas (https://github.com/IPCC-WG1/Atlas), datasets under
+Creative Commons Attribution 4.0.
+  docs/img/pattern_tas.png, docs/img/pattern_pr.png, docs/img/regions.png and
+  docs/data/regions.json are derived from the CMIP6 regional aggregates and
+  the AR6 reference regions.
+
+Our World in Data, CO2 and greenhouse gas emissions dataset
+(https://github.com/owid/co2-data), Creative Commons Attribution 4.0,
+with national emissions from the Global Carbon Project.
+  docs/data/countries.json is derived from it.
+
+NASA Earth Observatory imagery. Credit: NASA.
+  docs/img/earth_day.jpg: Blue Marble: Next Generation with topography and
+    bathymetry, April 2004 (world.topo.bathy.200404.3x5400x2700.jpg),
+    by Reto Stockli, NASA Earth Observatory.
+  docs/img/earth_night.jpg: Earth at Night (Black Marble) 2016, colour map
+    (BlackMarble_2016_01deg.jpg), NASA Earth Observatory image by Joshua
+    Stevens, using Suomi NPP VIIRS data from Miguel Roman, NASA GSFC.
+  docs/img/earth_topo.jpg: Blue Marble topography
+    (gebco_08_rev_elev_5400x2700.jpg), imagery by Jesse Allen, NASA's Earth
+    Observatory, using data from the General Bathymetric Chart of the Oceans
+    (GEBCO) produced by the British Oceanographic Data Centre.
+  The files were downloaded from science.nasa.gov, resampled to the texture
+  sizes the page uses, and are otherwise unchanged:
+    https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/
+    https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps
+  NASA does not endorse this project.
+
+NOAA GFS wind and NASA/ESR OSCAR ocean-current samples, as packaged in
+cambecc/earth (https://github.com/cambecc/earth, MIT License).
+  docs/img/wind.png, docs/img/currents.png and docs/data/flow_meta.json are
+  derived from them.
+
+Natural Earth (https://www.naturalearthdata.com/), public domain.
+  docs/data/vector.json, docs/img/landmask.png, the land flag in
+  docs/img/regions.png and the city positions in docs/data/countries.json
+  are derived from it.
+
+three.js r187 (https://threejs.org/), MIT License, is loaded at run time
+from cdnjs and is not redistributed in this repository.

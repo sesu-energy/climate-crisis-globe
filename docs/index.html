@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Climate Crisis Globe</title>
+<meta name="description" content="An interactive 3D Earth that runs the FaIR climate model in your browser. Compare emissions pathways from 1850 to 2100 and see regional warming, rainfall, winds, sea ice and tipping points.">
+<link rel="canonical" href="https://sesu-energy.github.io/climate-crisis-globe/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SESU">
+<meta property="og:title" content="Climate Crisis Globe">
+<meta property="og:description" content="An interactive 3D Earth that runs the FaIR climate model in your browser. Compare emissions pathways from 1850 to 2100.">
+<meta property="og:url" content="https://sesu-energy.github.io/climate-crisis-globe/">
+<meta property="og:image" content="https://sesu-energy.github.io/climate-crisis-globe/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Earth-observation console, one dark world by choice: full-bleed globe, pathway controls left, instrument readouts right, time rail below */
+  color-scheme:dark;
+  --bg:#04070c; --panel:rgba(9,14,21,.86); --panel-2:rgba(20,28,39,.9); --rule:rgba(150,185,220,.17); --text:#e8eef5; --muted:#97a6b6; --faint:#7c8b9b; --accent:#6fd3ff;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --good:#0aac23; --warn:#fbb315; --serious:#f18a59; --crit:#dc3c3d;
+  --f-sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --f-cond:'IBM Plex Sans Condensed','IBM Plex Sans',system-ui,sans-serif; --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--f-sans);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p,dl{margin:0}
+#app{position:relative;height:100%;display:grid;grid-template-columns:minmax(296px,336px) minmax(0,1fr) minmax(328px,388px);grid-template-rows:auto minmax(0,1fr) auto}
+#gl,#markers{position:absolute;inset:0;width:100%;height:100%}
+#gl{display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+#markers{pointer-events:none;overflow:hidden}
+.lbl{font:600 11px/1.2 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<a id="sesu" href="https://sesu.ai" target="_blank" rel="noopener" aria-label="SESU website, sesu.ai"><img src="img/sesu_logo.png" alt="sesu.ai. Save earth, save us" width="628" height="246"></a>
+<style>
+/* SESU mark: fixed to the top right corner on every layout, above the loading screen and the methods sheet. The mark has dark type, so it sits on its own white plate. */
+#sesu{position:fixed;top:8px;right:16px;z-index:60;display:block;line-height:0;background:#fff;border-radius:8px;padding:4px 9px;box-shadow:0 1px 10px rgba(0,0,0,.45)}
+#sesu img{display:block;height:38px;width:auto}
+#sesu:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body #top{padding-right:144px}
+/* up to 2060px the title row keeps the buttons beside the mark and the layer chips take their own row */
+@media (max-width:2060px){body #top{padding-right:16px} body .actions{margin-left:auto;order:2;margin-right:128px} body #layers{order:3;flex-basis:100%;margin-left:0}}
+@media (max-width:1080px){body .brand{flex-basis:100%;padding-right:140px} body .actions{margin-right:0}}
+@media (max-width:640px){#sesu{top:7px;right:10px;padding:3px 7px} #sesu img{height:30px} body .brand{padding-right:104px;min-height:38px}}
+</style>
+<div id="app">
+<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to rotate, scroll, pinch or press plus and minus to zoom, point at a place for its regional outlook."></canvas>
+<div id="markers"></div>
+
+<style>
+#top{grid-column:1/-1;position:relative;display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:10px 16px 12px;background:linear-gradient(180deg,rgba(4,7,12,.94),rgba(4,7,12,.6) 70%,rgba(4,7,12,0));z-index:5}
+.brand h1{font:600 19px/1.15 var(--f-cond);letter-spacing:.06em;text-transform:uppercase}
+.brand p{font-size:12px;color:var(--muted);margin-top:2px}
+#layers{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.chip{flex:none;border:1px solid var(--rule);background:rgba(10,16,24,.7);border-radius:999px;padding:5px 11px 5px 9px;font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:7px;transition:background .15s,color .15s,border-color .15s}
+.chip i{width:9px;height:9px;border-radius:50%;border:1.5px solid currentColor;display:block}
+.chip[aria-pressed="true"]{color:var(--text);border-color:rgba(111,211,255,.55);background:rgba(28,52,72,.78)}
+.chip[aria-pressed="true"] i{background:var(--c,var(--accent));border-color:var(--c,var(--accent))}
+.chip:hover{color:var(--text)}
+.btn{border:1px solid var(--rule);background:rgba(10,16,24,.75);border-radius:8px;padding:6px 12px;font-size:13px}
+.btn:hover{border-color:rgba(111,211,255,.6)}
+.btn[aria-expanded="true"]{border-color:rgba(111,211,255,.7);background:rgba(28,52,72,.85)}
+.actions{display:flex;gap:8px;flex:none}
+@media (max-width:1380px){.actions{margin-left:auto;order:2} #layers{order:3;flex-basis:100%;margin-left:0}}
+.only-narrow{display:none}
+</style>
+<header id="top">
+  <div class="brand">
+    <h1>Climate Crisis Globe</h1>
+    <p>Earth under three emissions pathways, 1850 to 2100. Engine: FaIR v2.2.5, 841-member ensemble.</p>
+  </div>
+  <nav id="layers" aria-label="Map layers"></nav>
+  <div class="actions">
+    <button class="btn only-narrow" id="btn-left" aria-controls="left" aria-expanded="false">Pathway</button>
+    <button class="btn only-narrow" id="btn-right" aria-controls="right" aria-expanded="false">Readouts</button>
+    <button class="btn" id="btn-methods">Methods &amp; sources</button>
+  </div>
+</header>
+
+<style>
+aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:rgba(150,185,220,.3) transparent}
+#left{grid-column:1;grid-row:2}
+#right{grid-column:3;grid-row:2}
+.card{flex:none;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:12px 13px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.card h2{font:600 12px/1.2 var(--f-cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:9px}
+.card h2 span{font:400 11px/1.2 var(--f-sans);letter-spacing:0;text-transform:none;color:var(--faint);text-align:right}
+#scen{display:grid;gap:6px}
+.scen{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;text-align:left;border:1px solid var(--rule);background:transparent;border-radius:9px;padding:8px 10px}
+.scen b{font-weight:500}
+.scen .key{width:16px;height:3px;border-radius:2px;background:var(--c)}
+.scen .val{font:500 12.5px var(--f-mono);color:var(--muted)}
+.scen[aria-checked="true"]{background:var(--panel-2);border-color:var(--c)}
+.scen[aria-checked="true"] .val{color:var(--text)}
+.scen:hover{border-color:var(--c)}
+#scen-desc{font-size:12.5px;color:var(--muted);margin-top:9px;text-wrap:pretty}
+.lever{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:baseline;margin-bottom:7px}
+.lever label{font-size:13px}
+.lever output{font:11.5px var(--f-mono);color:var(--muted)}
+.lever input{grid-column:1/-1;width:100%;accent-color:var(--s4);height:18px;margin:0}
+#reset-levers{width:100%;margin-top:2px}
+.note{font-size:11.5px;color:var(--faint);line-height:1.35;margin:-3px 0 9px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font:500 12.5px var(--f-mono);text-align:right}
+.pbar{display:grid;grid-template-columns:auto 1fr 44px;gap:10px;white-space:nowrap;align-items:center;font-size:12.5px;color:var(--muted);margin-top:7px}
+.pbar .track{height:6px;border-radius:3px;background:rgba(150,185,220,.14);overflow:hidden}
+.pbar .fill{height:100%;border-radius:3px;background:var(--serious);width:0}
+.pbar .num{color:var(--text);text-align:right}
+</style>
+<aside id="left" aria-label="Emissions pathway">
+  <section class="card">
+    <h2>Pathway <span>warming in 2100</span></h2>
+    <div id="scen" role="radiogroup" aria-label="Emissions pathway"></div>
+    <p id="scen-desc"></p>
+  </section>
+  <section class="card">
+    <h2>Levers <span>share of strategy · cut in 2050</span></h2>
+    <p class="note">0% is the current trend, 100% the integrated strategy. Gt is the CO₂-equivalent cut in 2050.</p>
+    <div id="levers"></div>
+    <button class="btn" id="reset-levers">Reset levers to current trend</button>
+  </section>
+  <section class="card">
+    <h2>Outcome by 2100 <span>median, 5–95% range</span></h2>
+    <dl class="kv">
+      <dt>Warming in 2100</dt><dd id="o-2100">–</dd>
+      <dt>Peak before 2100</dt><dd id="o-peak">–</dd>
+      <dt>1.5 °C crossed</dt><dd id="o-x15">–</dd>
+      <dt>2.0 °C crossed</dt><dd id="o-x20">–</dd>
+      <dt>Net-zero CO₂</dt><dd id="o-nz">–</dd>
+      <dt>CO₂ emitted to 2100</dt><dd id="o-cum">–</dd>
+    </dl>
+    <p class="lbl" style="margin-top:11px">Probability that the peak exceeds</p>
+    <div class="pbar"><span>1.5 °C</span><div class="track"><div class="fill" id="p-15"></div></div><span class="num" id="pv-15">–</span></div>
+    <div class="pbar"><span>2.0 °C</span><div class="track"><div class="fill" id="p-20"></div></div><span class="num" id="pv-20">–</span></div>
+    <div class="pbar"><span>3.0 °C</span><div class="track"><div class="fill" id="p-30"></div></div><span class="num" id="pv-30">–</span></div>
+  </section>
+</aside>
+
+<style>
+#stage{grid-column:2;grid-row:2;position:relative;pointer-events:none;min-width:0;display:flex;flex-direction:column;align-items:center}
+#globearea{flex:1 1 auto;align-self:stretch;min-height:0;display:grid;place-items:center}
+#globemsg{display:none;max-width:38ch;text-align:center;color:var(--muted);font-size:14px;line-height:1.5;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 18px}
+.noglobe #globemsg{display:block}
+.noglobe #gl,.noglobe #markers,.noglobe #layers,.noglobe #legend,.noglobe #mini{display:none}
+#legend{flex:none;display:flex;flex-direction:column;gap:5px;align-items:center;width:min(468px,94%);margin:0 0 6px;padding:7px 12px 6px;border-radius:10px;background:rgba(4,7,12,.58);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#legend .bar{width:100%;height:9px;border-radius:5px;border:1px solid rgba(255,255,255,.16)}
+#legend .ticks{position:relative;width:100%;height:14px;font:11px var(--f-mono);color:var(--muted)}
+#legend .ticks span{position:absolute;transform:translateX(-50%)}
+#legend .cap{font-size:11.5px;color:var(--muted);text-align:center}
+#flowkey{display:flex;gap:3px 12px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:var(--muted)}
+#flowkey span{display:inline-flex;align-items:center;gap:5px}
+#flowkey i{width:14px;height:2px;border-radius:1px;background:var(--c);display:block}
+#flowkey i.dm{width:8px;height:8px;border-radius:0;transform:rotate(45deg);border:1.5px solid var(--c);background:transparent}
+#flowkey i.dm.f{background:var(--c)}
+#mini{display:none;position:absolute;left:12px;top:4px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:7px 10px;font:500 13px var(--f-mono)}
+#mini small{display:block;font:11.5px var(--f-sans);color:var(--muted)}
+#hover{position:absolute;pointer-events:none;z-index:9;background:rgba(6,10,16,.95);border:1px solid var(--rule);border-radius:9px;padding:8px 10px;font-size:12.5px;max-width:260px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#hover b{display:block;font-weight:600;margin-bottom:2px}
+#hover .big{font:500 15px var(--f-mono)}
+#hover small{color:var(--muted);display:block;line-height:1.35;margin-top:2px}
+.tp{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;font:500 11.5px/1.15 var(--f-cond);letter-spacing:.02em;color:var(--text);white-space:nowrap;will-change:transform;pointer-events:auto;cursor:help;padding:3px 0}
+.tp i{width:10px;height:10px;transform:rotate(45deg);border:1.5px solid #cfd8e2;background:rgba(4,7,12,.55);display:block;flex:none;margin-left:-5px;box-shadow:0 0 0 1px rgba(4,7,12,.6)}
+.tp span{background:rgba(4,7,12,.66);border-radius:4px;padding:2px 5px}
+.tp em{font-style:normal;font-family:var(--f-mono);font-size:10.5px;color:var(--muted)}
+.tp.nolabel span{display:none}
+.tp.possible i{background:var(--warn);border-color:#ffe08a}
+.tp.likely i{background:var(--crit);border-color:#ffa39b;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(220,60,61,.6)}50%{box-shadow:0 0 0 7px rgba(220,60,61,0)}}
+.em{position:absolute;left:0;top:0;font:500 11px var(--f-mono);color:#ecd9ff;white-space:nowrap;background:rgba(4,7,12,.66);border-radius:4px;padding:1px 5px;will-change:transform}
+</style>
+<main id="stage">
+  <div id="globearea"><p id="globemsg"></p></div>
+  <div id="mini"><span id="mini-y">2026</span> · <span id="mini-t">–</span><small id="mini-s"></small></div>
+  <div id="legend">
+    <div id="flowkey"></div>
+    <div id="templegend" style="width:100%">
+      <div class="bar" id="tempbar"></div>
+      <div class="ticks" id="tempticks"></div>
+      <div class="cap" id="tempcap">Local warming since 1850–1900, °C (CMIP6 regional pattern × global mean)</div>
+    </div>
+  </div>
+</main>
+<div id="hover" hidden></div>
+
+<style>
+.hero{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:end}
+.hero .year{font:500 40px/1 var(--f-mono);letter-spacing:-.02em}
+.hero .warm{justify-self:end;text-align:right}
+.hero .warm .v{font:500 30px/1 var(--f-mono)}
+.hero .warm .v small{font-size:15px;color:var(--muted)}
+.hero .warm .r{font:12px var(--f-mono);color:var(--muted);margin-top:3px}
+#gauge{grid-column:1/-1;position:relative;height:26px;margin-top:8px}
+#gauge .track{position:absolute;left:0;right:0;top:11px;height:6px;border-radius:3px;background:linear-gradient(90deg,#e9e4dc 0%,#f6bf7b 25%,#e87a40 50%,#b72024 80%,#6a0b33 100%);opacity:.9}
+#gauge .band{position:absolute;top:8px;height:12px;border:1.5px solid #fff;border-radius:3px;background:rgba(255,255,255,.18)}
+#gauge .dot{position:absolute;top:5px;width:3px;height:18px;background:#fff;border-radius:2px;transform:translateX(-1.5px)}
+#gauge .mk{position:absolute;top:0;bottom:0;border-left:1px dashed rgba(255,255,255,.65)}
+#gauge .mk span{position:absolute;top:-5px;left:3px;font:10px var(--f-mono);color:var(--muted)}
+#status{grid-column:1/-1;font-size:12.5px;color:var(--muted);min-height:18px}
+#status b{color:var(--text);font-weight:500}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:1px;padding:0;overflow:hidden;background:var(--rule)}
+.tile{background:rgba(9,14,21,.93);padding:9px 12px;min-width:0}
+.tile .v{font:500 19px/1.15 var(--f-mono);margin-top:4px}
+.tile .v small{font-size:12px;color:var(--muted)}
+.tile .s{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.35}
+.tag{display:inline-block;font:500 9.5px/1 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--rule);border-radius:3px;padding:2px 4px;color:var(--faint);margin-left:5px;vertical-align:1px}
+.mini{display:grid;grid-template-columns:30px 1fr 38px;gap:6px;align-items:center;font:11px var(--f-mono);color:var(--muted);margin-top:4px}
+.mini .track{height:5px;border-radius:3px;background:rgba(150,185,220,.14);overflow:hidden}
+.mini .fill{height:100%;background:var(--warn);border-radius:3px;width:0}
+.mini .fill.over{background:var(--crit)}
+.chart canvas{display:block;width:100%;height:176px}
+.chart.small canvas{height:124px}
+.legendrow{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted);margin-bottom:6px}
+.legendrow span{display:inline-flex;align-items:center;gap:5px}
+.legendrow i{width:14px;height:2px;border-radius:1px;background:var(--c);display:block}
+.legendrow i.band{height:8px;opacity:.35}
+details.card summary{cursor:pointer;font:600 12px/1.2 var(--f-cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tablewrap{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font:12px var(--f-mono)}
+th,td{text-align:right;padding:3px 6px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font:600 10.5px var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+th:first-child,td:first-child{text-align:left}
+#tip{position:fixed;z-index:30;pointer-events:none;background:rgba(6,10,16,.96);border:1px solid var(--rule);border-radius:8px;padding:7px 9px;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.5);min-width:170px}
+#tip .t{font:500 12px var(--f-mono);color:var(--muted);margin-bottom:4px}
+#tip .row{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center}
+#tip .row i{height:2px;border-radius:1px;background:var(--c)}
+#tip .row b{font:500 12px var(--f-mono)} #tip .row span{color:var(--muted)}
+</style>
+<aside id="right" aria-label="Climate readouts">
+  <section class="card hero">
+    <div><div class="lbl">Year</div><div class="year num" id="r-year">2026</div></div>
+    <div class="warm"><div class="lbl">Global warming</div><div class="v num"><span id="r-t">–</span><small> °C</small></div><div class="r" id="r-tr">–</div></div>
+    <div id="gauge" aria-hidden="true"><div class="track"></div><div class="mk" style="left:37.5%"><span>1.5</span></div><div class="mk" style="left:50%"><span>2.0</span></div><div class="band" id="g-band"></div><div class="dot" id="g-dot"></div></div>
+    <div id="status"></div>
+  </section>
+  <section class="card chart">
+    <h2>Global warming, °C above 1850–1900</h2>
+    <div class="legendrow" id="lg-t"></div>
+    <canvas id="c-temp" role="img" aria-label="Line chart of global warming from 1850 to 2100 for each pathway. Values are in the data table below."></canvas>
+  </section>
+  <section class="card tiles" aria-label="Indicators for the selected year">
+    <div class="tile"><div class="lbl">CO₂ in the air</div><div class="v"><span id="t-co2">–</span><small> ppm</small></div><div class="s" id="t-co2s"></div></div>
+    <div class="tile"><div class="lbl">Net CO₂ emissions</div><div class="v"><span id="t-net">–</span><small> Gt/yr</small></div><div class="s" id="t-nets"></div></div>
+    <div class="tile"><div class="lbl">Sea level<span class="tag">emulator</span></div><div class="v"><span id="t-sl">–</span><small> cm</small></div><div class="s" id="t-sls"></div></div>
+    <div class="tile"><div class="lbl">Arctic ice minimum<span class="tag">schematic</span></div><div class="v"><span id="t-ice">–</span><small> M km²</small></div><div class="s" id="t-ices"></div></div>
+    <div class="tile"><div class="lbl">Extreme heat</div><div class="v"><span id="t-heat">–</span><small> × as often</small></div><div class="s" id="t-heats"></div></div>
+    <div class="tile"><div class="lbl">Emitted since 2026</div><div class="v"><span id="t-cum">–</span><small> Gt CO₂</small></div><div class="s">Share of the remaining budget used</div>
+      <div class="mini"><span>1.5°</span><div class="track"><div class="fill" id="b-15"></div></div><span id="bv-15"></span></div>
+      <div class="mini"><span>1.7°</span><div class="track"><div class="fill" id="b-17"></div></div><span id="bv-17"></span></div>
+      <div class="mini"><span>2.0°</span><div class="track"><div class="fill" id="b-20"></div></div><span id="bv-20"></span></div>
+    </div>
+  </section>
+  <section class="card chart small">
+    <h2>Net CO₂ emissions, Gt per year</h2>
+    <canvas id="c-emis" role="img" aria-label="Line chart of net carbon dioxide emissions from 1850 to 2100 for each pathway. Values are in the data table below."></canvas>
+  </section>
+  <details class="card" id="tablecard">
+    <summary>Data table for this pathway</summary>
+    <div class="tablewrap"><table id="tbl"><thead><tr><th>Year</th><th>Warming °C</th><th>5–95%</th><th>CO₂ ppm</th><th>Net CO₂</th><th>Sea level cm</th></tr></thead><tbody></tbody></table></div>
+  </details>
+</aside>
+<div id="tip" hidden></div>
+
+<style>
+#time{grid-column:1/-1;position:relative;z-index:5;display:grid;grid-template-columns:auto auto 1fr auto auto;gap:12px;align-items:center;padding:10px 16px 12px;background:linear-gradient(0deg,rgba(4,7,12,.95),rgba(4,7,12,.6) 75%,rgba(4,7,12,0))}
+#play{width:42px;height:42px;border-radius:50%;border:1px solid rgba(111,211,255,.6);background:rgba(20,40,58,.85);display:grid;place-items:center;font-size:15px}
+#play:hover{background:rgba(32,62,88,.95)}
+#rail{position:relative;min-width:0}
+#yr{width:100%;accent-color:var(--accent);margin:0;height:22px;display:block}
+#railticks{position:relative;height:14px;font:10.5px var(--f-mono);color:var(--faint)}
+#railticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#railticks span.now{color:var(--accent)}
+#time select{background:rgba(10,16,24,.8);border:1px solid var(--rule);border-radius:8px;padding:6px 8px}
+#time .who{font-size:12px;color:var(--muted);max-width:216px;line-height:1.3}
+@media (max-width:1080px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  #stage{grid-column:1}
+  .only-narrow{display:inline-block}
+  aside{position:absolute;top:0;bottom:0;width:min(380px,94vw);background:rgba(4,7,12,.82);transition:transform .2s ease,visibility .2s;z-index:8;padding-top:10px;visibility:hidden}
+  #left,#right{grid-column:1 / 2;grid-row:2 / 3}
+  #left{left:0;transform:translateX(-104%)} #right{right:0;transform:translateX(104%)}
+  #left.open,#right.open{visibility:visible}
+  #left.open,#right.open{transform:none}
+  #layers{margin-left:0;order:5;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #layers::-webkit-scrollbar{display:none}
+  #mini{display:block}
+  #time{grid-template-columns:auto auto 1fr}
+  #time .who,#time .spd{display:none}
+  .brand{flex:1 1 auto}
+}
+@media (max-width:640px){.brand p{display:none} #railticks span.opt{display:none} #flowkey{display:none} .brand{flex-basis:100%}}
+#loading{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;text-align:center;padding:24px}
+#loading h2{font:600 18px var(--f-cond);letter-spacing:.08em;text-transform:uppercase}
+#loading p{color:var(--muted);margin-top:8px;font-size:13px;max-width:420px}
+#loadbar{width:240px;height:3px;border-radius:2px;background:rgba(150,185,220,.2);margin:16px auto 0;overflow:hidden}
+#loadbar div{height:100%;width:0;background:var(--accent);transition:width .2s}
+#methods{position:fixed;inset:0;z-index:40;background:rgba(2,4,8,.72);display:grid;place-items:center;padding:16px}
+#methods[hidden],#loading[hidden]{display:none}
+#methods .sheet{background:#0a1018;border:1px solid var(--rule);border-radius:14px;max-width:820px;width:100%;max-height:min(88vh,900px);overflow-y:auto;padding:22px 24px 26px}
+#methods h2{font:600 20px var(--f-cond);letter-spacing:.05em;text-transform:uppercase;display:flex;justify-content:space-between;gap:12px;align-items:center}
+#methods h3{font:600 12.5px var(--f-cond);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:18px 0 6px}
+#methods p,#methods li{color:#c9d3de;font-size:13.5px;line-height:1.55;max-width:72ch}
+#methods p+p{margin-top:8px}
+#methods ul{margin:4px 0 0;padding-left:18px}
+#methods li+li{margin-top:4px}
+#methods a{color:var(--accent)}
+</style>
+<footer id="time">
+  <button id="play" aria-label="Play timeline">▶</button>
+  <button class="btn" id="today">Today</button>
+  <div id="rail">
+    <input type="range" id="yr" min="1850" max="2100" step="1" value="2026" aria-label="Year">
+    <div id="railticks"></div>
+  </div>
+  <label class="spd"><span class="lbl" style="margin-right:6px">Speed</span><select id="speed" aria-label="Playback speed"><option value="4">Slow</option><option value="9" selected>Normal</option><option value="20">Fast</option></select></label>
+  <div class="who">History to 2025 follows observed emissions. After that the pathway you choose takes over.</div>
+</footer>
+</div>
+
+<script>
+window.addEventListener('error', function (e) {
+  var m = document.getElementById('loadmsg'), l = document.getElementById('loading');
+  if (m && l && !l.hidden && e.message) m.textContent = 'The page hit a problem while starting (' + e.message + '). Reload to try again.';
+}, true);
+</script>
+<div id="loading"><div><h2>Climate Crisis Globe</h2><p id="loadmsg">Loading satellite imagery, wind and ocean fields, and the 841-member climate ensemble.</p><div id="loadbar"><div></div></div></div></div>
+
+<div id="methods" hidden role="dialog" aria-modal="true" aria-labelledby="m-title">
+  <div class="sheet">
+    <h2><span id="m-title">Methods &amp; sources</span> <button class="btn" id="m-close">Close</button></h2>
+    <h3>What is observed, what is modelled, what is illustrative</h3>
+    <ul>
+      <li><b>Observed.</b> The satellite base map and night lights (NASA Earth Observatory: Blue Marble Next Generation, April 2004, and Earth at Night 2016), the wind field (NOAA GFS analysis, 10 m wind, 31 January 2014), ocean surface currents (NASA/ESR OSCAR, derived from satellite altimetry, 31 January 2014), coastlines, borders and reefs (Natural Earth), and national fossil CO₂ emissions to 2025 (Global Carbon Project via Our World in Data).</li>
+      <li><b>Modelled.</b> Global temperature, CO₂ concentration and radiative forcing, computed in your browser with the FaIR equations for each of 841 ensemble members; the regional pattern of warming and rainfall change from the CMIP6 Earth system models.</li>
+      <li><b>Illustrative.</b> The CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model), the sea-ice cap (a schematic area, not an ice-edge forecast), the sea-level figure (a one-line emulator) and the bleaching of individual reef markers. Winds and currents are one real day and do not change with the pathway.</li>
+    </ul>
+    <h3>Climate engine</h3>
+    <p>The page runs the equations of FaIR v2.2.5 for carbon dioxide, methane, nitrous oxide, aerosols, ozone and a three-layer energy balance, with the fair-calibrate v1.4.1 ensemble: 841 parameter sets constrained to observed warming, ocean heat uptake and the IPCC AR6 assessed ranges. In this ensemble the equilibrium climate sensitivity is 3.0 °C (5–95%: 2.0–5.0) and the transient response 1.8 °C (1.3–2.4). Halogenated gases, solar and volcanic forcing are prescribed from full FaIR runs.</p>
+    <p>The browser engine was checked against FaIR itself for the three preset pathways. Member by member, temperatures in 2050 and 2100 differ by less than 0.001 °C, and the ensemble percentiles agree within 0.004 °C in every year.</p>
+    <p>Temperatures are the human-caused and naturally forced trend relative to 1850–1900, without year-to-year weather. A single observed year can sit 0.1 to 0.2 °C above or below it.</p>
+    <h3>Pathways and levers</h3>
+    <p>The three presets come from the companion report listed under Sources. <b>Current trend:</b> fossil CO₂ peaks in 2028 and falls to 20 Gt a year by 2100. <b>Renewables + capture only:</b> clean power, carbon capture and removal at their realistic maximum, everything else on trend. <b>Integrated strategy:</b> net-zero CO₂ in 2054, methane emissions down 44% by 2050, forests a net sink, 5 Gt of removal a year by 2100.</p>
+    <p>Each lever scales one group of measures between the trend (0%) and the strategy (100%). The top of each slider is the ceiling taken from the literature reviewed in the report. Capture at source cannot exceed 60% of the fossil CO₂ that remains. Fossil methane falls with fossil power. Aerosol and ozone precursors follow fossil fuel use down to the non-fossil share left in FaIR’s lowest scenario, so cutting fossil fuels also removes some aerosol cooling.</p>
+    <h3>Regional patterns</h3>
+    <p>Local warming equals the global mean times a fixed factor for each of the 58 IPCC AR6 reference regions, separately for land and sea. Each factor is the median across 35 CMIP6 models of regional against global warming (IPCC WGI Atlas data), smoothed across region borders. Land warms about 1.3 times the global mean, the Arctic Ocean about 3 times. Pattern scaling keeps the pattern fixed in time.</p>
+    <p id="m-rain"></p>
+    <h3>Impact indicators</h3>
+    <ul>
+      <li><b>Sea level.</b> Observed rise to 2025 (23 cm since 1901), then 3.3 mm a year for each degree above 0.22 °C. The constants are fitted to the IPCC AR6 median projections for SSP1-2.6 and SSP2-4.5 and give 3.8 mm a year today, as observed. The range follows the AR6 likely range. Ice-sheet instability is not included, and the rise continues for centuries after 2100.</li>
+      <li><b>Arctic sea-ice minimum.</b> Anchored to NSIDC observations (4.60 million km² in 2025; 6.22 on average in 1981–2010) and to an ice-free threshold between 1.5 and 2.2 °C (Poltronieri et al. 2024).</li>
+      <li><b>Extreme heat.</b> How often a 1-in-10-year hot extreme of 1850–1900 now occurs, interpolated from IPCC AR6 WGI Figure SPM.6: 2.8 times at 1 °C, 4.1 at 1.5 °C, 5.6 at 2 °C, 9.4 at 4 °C.</li>
+      <li><b>Carbon budgets.</b> Remaining budgets from 2026 for a 50% chance: 130 Gt (1.5 °C), 500 Gt (1.7 °C) and 1,050 Gt (2 °C), from Indicators of Global Climate Change 2025.</li>
+      <li><b>Tipping elements.</b> Threshold ranges from Armstrong McKay et al. (2022). A marker turns amber when median warming enters the range and red past the central estimate. Crossing a threshold starts a change that can take decades to millennia to play out.</li>
+      <li><b>Coral reefs.</b> Markers bleach between 1.0 and 2.0 °C so that 80% are lost at 1.5 °C and 99% at 2 °C (IPCC SR1.5: 70–90% and more than 99%).</li>
+    </ul>
+    <h3>Limits</h3>
+    <ul>
+      <li>This is an emulator-driven view. It is not a full Earth system model, and not an operational digital twin such as the EU’s Destination Earth.</li>
+      <li>Future national emissions keep each country’s 2025 share of the global total.</li>
+      <li>Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.</li>
+    </ul>
+    <h3>Sources</h3>
+    <ul id="sources"></ul>
+    <h3>About</h3>
+    <p>Climate Crisis Globe is published by <a href="https://sesu.ai" target="_blank" rel="noopener">SESU</a>. The code is open under the Apache-2.0 licence at <a href="https://github.com/sesu-energy/climate-crisis-globe" target="_blank" rel="noopener">github.com/sesu-energy/climate-crisis-globe</a>. Research with Claude, AI researcher (Anthropic’s AI model). The climate engine follows FaIR v2.2.5 and is checked against it member by member.</p>
+  </div>
+</div>
+<script>
+/* Climate engine: the FaIR v2.2.5 equations for CO2, CH4, N2O, aerosols, ozone and the three-layer
+   energy balance, run for every member of the fair-calibrate v1.4.1 ensemble (841 members).
+   Halogenated gases, solar and volcanic forcing are prescribed from the FaIR runs themselves.
+   Validated member-by-member against FaIR (see the Methods panel). */
+(function (root) {
+  'use strict';
+  var A1 = -2.4785e-07, B1 = 0.00075906, C1 = -0.0021492, D1 = 5.2488;
+  var A2 = -0.00034197, B2 = 0.00025455, C2 = -0.00024357, D2 = 0.12173;
+  var A3 = -8.9603e-05, B3 = -0.00012462, D3 = 0.045194;
+  var CREF = 277.15, MREF = 731.41, NREF = 273.87, CAMAX = CREF - B1 / (2 * A1);
+  var SQ_MREF = Math.sqrt(MREF), SQ_NREF = Math.sqrt(NREF);
+
+  function hCO2(C, N) {
+    var d = C - CREF;
+    var ap = C <= CREF ? D1 : (C <= CAMAX ? D1 + A1 * d * d + B1 * d : D1 - B1 * B1 / (4 * A1));
+    return (ap + C1 * Math.sqrt(N)) * Math.log(C / CREF);
+  }
+  function hCH4(M, N) { var s = Math.sqrt(M); return (A3 * s + B3 * Math.sqrt(N) + D3) * (s - SQ_MREF); }
+  function hN2O(C, N, M) { var s = Math.sqrt(N); return (A2 * Math.sqrt(C) + B2 * s + C2 * Math.sqrt(M) + D2) * (s - SQ_NREF); }
+
+  function quantile(sorted, p) {
+    var n = sorted.length, h = (n - 1) * p, lo = Math.floor(h), hi = Math.min(lo + 1, n - 1);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (h - lo);
+  }
+
+  function create(ens, cfg) {
+    var n = ens.length, y0 = cfg.meta.y0, NY = cfg.meta.y1 - y0 + 1, sh = cfg.shared;
+    var be = sh.base_e, bc = sh.base_c, cs = sh.ch4sens, cpe = sh.cpe, lev = cfg.lev25, fl = cfg.floors;
+    var a = sh.a, tau = sh.tau;
+    var D = new Float64Array(n * 16), fv = new Float64Array(n * 4), cc = new Float64Array(n * 5), fs = new Float64Array(n * 6);
+    var ari = new Float64Array(n * 8), aci = new Float64Array(n * 4), o3 = new Float64Array(n * 6), st = new Float64Array(n * 12);
+    var base = new Float64Array(n), hm = new Float32Array(n * NY), hd = new Float32Array(n * NY);
+    var offC = new Float64Array(n), offN = new Float64Array(n), aciBase = new Float64Array(n);
+    var ecs = new Float32Array(n), tcr = new Float32Array(n);
+    var m, j;
+    for (m = 0; m < n; m++) {
+      var r = ens[m];
+      for (j = 0; j < 16; j++) D[m * 16 + j] = r.D[j];
+      for (j = 0; j < 4; j++) { fv[m * 4 + j] = r.fv[j]; aci[m * 4 + j] = r.aci[j]; }
+      for (j = 0; j < 5; j++) cc[m * 5 + j] = r.cc[j];
+      for (j = 0; j < 6; j++) { fs[m * 6 + j] = r.fs[j]; o3[m * 6 + j] = r.o3[j]; }
+      for (j = 0; j < 8; j++) ari[m * 8 + j] = r.ari[j];
+      for (j = 0; j < 12; j++) st[m * 12 + j] = r.st[j];
+      for (j = 0; j < NY; j++) { hm[m * NY + j] = r.hm[j] * 1e-4; hd[m * NY + j] = (r.hl[j] - r.hm[j]) * 1e-4; }
+      base[m] = r.base; ecs[m] = r.ecs; tcr[m] = r.tcr;
+      offC[m] = hCO2(r.cc[4], bc.N2O); offN[m] = hN2O(r.cc[4], bc.N2O, bc.CH4);
+      aciBase[m] = Math.log(1 + r.aci[0] * be.Sulfur + r.aci[1] * be.BC + r.aci[2] * be.OC);
+    }
+    var offM = hCH4(bc.CH4, bc.N2O);
+    var drN = 1 / (sh.alphaN2O * sh.tauN2O), dfN = Math.exp(-drN);
+
+    /* report-style pathway -> FaIR species (same mapping as the FaIR cross-check runs) */
+    function emissions(p) {
+      var E = { FFI: new Float64Array(NY), AFOLU: new Float64Array(NY), CH4: new Float64Array(NY), N2O: new Float64Array(NY),
+        Sulfur: new Float64Array(NY), BC: new Float64Array(NY), OC: new Float64Array(NY), NOx: new Float64Array(NY),
+        VOC: new Float64Array(NY), CO: new Float64Array(NY), NH3: new Float64Array(NY) };
+      for (var k = 0; k < NY; k++) {
+        var g = Math.max(p.fossil[k], 0) / 38.4 * Math.exp(-0.01 * (y0 + k - 2025));
+        E.FFI[k] = p.fossil[k] - p.cdr[k]; E.AFOLU[k] = p.luc[k];
+        E.CH4[k] = lev.CH4 * p.ch4[k] / 360; E.N2O[k] = lev.N2O * p.n2o[k];
+        E.Sulfur[k] = lev.Sulfur * (fl.Sulfur + (1 - fl.Sulfur) * g); E.BC[k] = lev.BC * (fl.BC + (1 - fl.BC) * g);
+        E.OC[k] = lev.OC * (fl.OC + (1 - fl.OC) * g); E.NOx[k] = lev.NOx * (fl.NOx + (1 - fl.NOx) * g);
+        E.VOC[k] = lev.VOC * (fl.VOC + (1 - fl.VOC) * g); E.CO[k] = lev.CO * (fl.CO + (1 - fl.CO) * g);
+        E.NH3[k] = cfg.nh3[k];
+      }
+      return E;
+    }
+
+    var T = new Float32Array(NY * n), Cc = new Float32Array(NY * n), Mc = new Float32Array(NY * n), Fc = new Float32Array(NY * n), Ac = new Float32Array(NY * n);
+    var tmp = new Float32Array(n);
+
+    function run(p, opts) {
+      opts = opts || {};
+      var E = emissions(p), halo = p.halo || 0;
+      var k, i;
+      var eesc = new Float64Array(NY + 1);
+      for (k = 0; k <= NY; k++) eesc[k] = cfg.eesc_m[k] + halo * (cfg.eesc_l[k] - cfg.eesc_m[k]);
+      for (m = 0; m < n; m++) {
+        var o = m * 12, c5 = m * 5, f6 = m * 6, a8 = m * 8, a4 = m * 4, o6 = m * 6, d16 = m * 16, v4 = m * 4, hN = m * NY;
+        var g0b = st[o], g1b = st[o + 1], g2b = st[o + 2], g3b = st[o + 3], gM = st[o + 4], gN = st[o + 5], cum = st[o + 6], cumA = st[o + 7];
+        var x0 = st[o + 8], x1 = st[o + 9], x2 = st[o + 10], x3 = st[o + 11];
+        var r0 = cc[c5], rU = cc[c5 + 1], rT = cc[c5 + 2], rA = cc[c5 + 3], c0 = cc[c5 + 4];
+        var M = bc.CH4 + cpe.CH4 * gM, N = bc.N2O + cpe.N2O * gN, C;
+        var bm = base[m];
+        for (k = 0; k < NY; k++) {
+          var T1 = x1;
+          var air = g0b + g1b + g2b + g3b;
+          var iirf = r0 + rU * (cum - air) + rT * T1 + rA * air;
+          if (iirf > sh.iirf_max) iirf = sh.iirf_max;
+          var al = sh.g0 * Math.exp(iirf / sh.g1);
+          var f1 = 1 + (M - bc.CH4) * cs.CH4, f2 = 1 + (N - bc.N2O) * cs.N2O, f3 = 1 + (eesc[k] - bc.EESC) * cs.EESC;
+          var f4 = 1 + (E.NOx[k] - be.NOx) * cs.NOx, f5 = 1 + (E.VOC[k] - be.VOC) * cs.VOC;
+          if (f1 < 0.01) f1 = 0.01; if (f2 < 0.01) f2 = 0.01; if (f3 < 0.01) f3 = 0.01; if (f4 < 0.01) f4 = 0.01; if (f5 < 0.01) f5 = 0.01;
+          var alm = f1 * f2 * f3 * f4 * f5 * (1 + T1 * cs.T);
+          var eco2 = E.FFI[k] + E.AFOLU[k];
+          var dr = 1 / (al * tau[0]), df = Math.exp(-dr); g0b = a[0] * eco2 / dr * (1 - df) + g0b * df;
+          dr = 1 / (al * tau[1]); df = Math.exp(-dr); g1b = a[1] * eco2 / dr * (1 - df) + g1b * df;
+          dr = 1 / (al * tau[2]); df = Math.exp(-dr); g2b = a[2] * eco2 / dr * (1 - df) + g2b * df;
+          dr = 1 / (al * tau[3]); df = Math.exp(-dr); g3b = a[3] * eco2 / dr * (1 - df) + g3b * df;
+          dr = 1 / (alm * sh.tauCH4); df = Math.exp(-dr); gM = (E.CH4[k] - be.CH4) / dr * (1 - df) + gM * df;
+          gN = (E.N2O[k] - be.N2O) / drN * (1 - dfN) + gN * dfN;
+          cum += eco2; cumA += E.AFOLU[k];
+          C = c0 + cpe.CO2 * (g0b + g1b + g2b + g3b); M = bc.CH4 + cpe.CH4 * gM; N = bc.N2O + cpe.N2O * gN;
+          var EE = eesc[k + 1];
+          var fg = fs[f6] * (hCO2(C, N) - offC[m]) + fs[f6 + 1] * (hCH4(M, N) - offM) + fs[f6 + 2] * (hN2O(C, N, M) - offN[m]);
+          var fari = ari[a8] * (E.Sulfur[k] - be.Sulfur) + ari[a8 + 1] * (E.BC[k] - be.BC) + ari[a8 + 2] * (E.OC[k] - be.OC)
+            + ari[a8 + 3] * (E.NH3[k] - be.NH3) + ari[a8 + 4] * (E.NOx[k] - be.NOx) + ari[a8 + 5] * (E.VOC[k] - be.VOC)
+            + ari[a8 + 6] * (M - bc.CH4) + ari[a8 + 7] * (N - bc.N2O);
+          var faci = aci[a4 + 3] * (Math.log(1 + aci[a4] * E.Sulfur[k] + aci[a4 + 1] * E.BC[k] + aci[a4 + 2] * E.OC[k]) - aciBase[m]);
+          var fo3 = o3[o6] * (M - bc.CH4) + o3[o6 + 1] * (N - bc.N2O) + o3[o6 + 2] * (EE - bc.EESC)
+            + o3[o6 + 3] * (E.NOx[k] - be.NOx) + o3[o6 + 4] * (E.VOC[k] - be.VOC) + o3[o6 + 5] * (E.CO[k] - be.CO) + sh.o3_T * T1;
+          var foth = fs[f6 + 3] * (M - bc.CH4) + fs[f6 + 4] * (E.BC[k] - be.BC) + fs[f6 + 5] * cumA + hm[hN + k] + halo * hd[hN + k];
+          var F = fg + fari + faci + fo3 + foth;
+          var n0 = D[d16] * x0 + D[d16 + 1] * x1 + D[d16 + 2] * x2 + D[d16 + 3] * x3 + fv[v4] * F;
+          var n1 = D[d16 + 4] * x0 + D[d16 + 5] * x1 + D[d16 + 6] * x2 + D[d16 + 7] * x3 + fv[v4 + 1] * F;
+          var n2 = D[d16 + 8] * x0 + D[d16 + 9] * x1 + D[d16 + 10] * x2 + D[d16 + 11] * x3 + fv[v4 + 2] * F;
+          var n3 = D[d16 + 12] * x0 + D[d16 + 13] * x1 + D[d16 + 14] * x2 + D[d16 + 15] * x3 + fv[v4 + 3] * F;
+          i = k * n + m;
+          T[i] = 0.5 * (T1 + n1) - bm; Cc[i] = C; Mc[i] = M; Fc[i] = F; Ac[i] = fari + faci;
+          x0 = n0; x1 = n1; x2 = n2; x3 = n3;
+        }
+      }
+      /* statistics */
+      var res = { y0: y0, NY: NY, n: n, q5: new Float32Array(NY), q17: new Float32Array(NY), q50: new Float32Array(NY), q83: new Float32Array(NY), q95: new Float32Array(NY),
+        co2: new Float32Array(NY), ch4: new Float32Array(NY), erf: new Float32Array(NY), aer: new Float32Array(NY) };
+      function med(arr, kk) { for (var mm = 0; mm < n; mm++) tmp[mm] = arr[kk * n + mm]; tmp.sort(); return quantile(tmp, 0.5); }
+      for (k = 0; k < NY; k++) {
+        for (m = 0; m < n; m++) tmp[m] = T[k * n + m];
+        tmp.sort();
+        res.q5[k] = quantile(tmp, 0.05); res.q17[k] = quantile(tmp, 0.17); res.q50[k] = quantile(tmp, 0.5); res.q83[k] = quantile(tmp, 0.83); res.q95[k] = quantile(tmp, 0.95);
+        res.co2[k] = med(Cc, k); res.ch4[k] = med(Mc, k); res.erf[k] = med(Fc, k); res.aer[k] = med(Ac, k);
+      }
+      var peak = new Float32Array(n), t2100 = new Float32Array(n);
+      for (m = 0; m < n; m++) { var pk = -9; for (k = 0; k < NY; k++) { var v = T[k * n + m]; if (v > pk) pk = v; } peak[m] = pk; t2100[m] = T[(NY - 1) * n + m]; }
+      var pks = Float32Array.from(peak).sort(), t21 = Float32Array.from(t2100).sort();
+      function frac(sorted, th) { var c = 0; for (var q = 0; q < sorted.length; q++) if (sorted[q] > th) c++; return c / sorted.length; }
+      res.peak = { q5: quantile(pks, 0.05), q17: quantile(pks, 0.17), q50: quantile(pks, 0.5), q83: quantile(pks, 0.83), q95: quantile(pks, 0.95) };
+      res.pPeak = { 1.5: frac(pks, 1.5), 1.7: frac(pks, 1.7), 2: frac(pks, 2.0), 2.5: frac(pks, 2.5), 3: frac(pks, 3.0), 4: frac(pks, 4.0) };
+      res.p2100 = { 1.5: frac(t21, 1.5), 2: frac(t21, 2.0), 2.5: frac(t21, 2.5), 3: frac(t21, 3.0), 4: frac(t21, 4.0) };
+      res.t2100sorted = t21;
+      var pky = 0; for (k = 1; k < NY; k++) if (res.q50[k] > res.q50[pky]) pky = k;
+      res.peakYear = y0 + pky; res.stillRising = pky >= NY - 2;
+      res.cross15 = null; res.cross20 = null;
+      for (k = 0; k < NY; k++) { if (res.cross15 === null && res.q50[k] >= 1.5) res.cross15 = y0 + k; if (res.cross20 === null && res.q50[k] >= 2.0) res.cross20 = y0 + k; }
+      if (opts.members) res.members = T;
+      return res;
+    }
+    return { n: n, NY: NY, y0: y0, run: run, emissions: emissions, ecs: ecs, tcr: tcr };
+  }
+
+  var api = { create: create, quantile: quantile };
+  root.FairEngine = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script type="module">
+/* three.js (r187) comes from cdnjs; it is imported inside main() so the page can still show its charts if that fails */
+let THREE = null;
+const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
+/* ------------------------------------------------------------------ globe renderer (three.js) */
+const DEG = Math.PI / 180;
+function ll2v(lon, lat, r, out) {
+  const cl = Math.cos(lat * DEG); out = out || new THREE.Vector3();
+  return out.set(r * cl * Math.cos(lon * DEG), r * Math.sin(lat * DEG), -r * cl * Math.sin(lon * DEG));
+}
+function makeTex(img, o) {
+  o = o || {};
+  const t = new THREE.Texture(img);
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+  t.generateMipmaps = o.mip !== false;
+  t.minFilter = o.mip === false ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.anisotropy = o.aniso || 1; t.needsUpdate = true;
+  return t;
+}
+/* local warming colour scale, domain -2 .. +8 degC: blue arm, neutral zero, warm arm with falling lightness */
+const TEMP_STOPS = [[-2, '#257de0'], [-1, '#6aabf1'], [-0.4, '#b6d5f8'], [0, '#e9e4dc'], [0.5, '#f8dfae'], [1, '#f6bf7b'], [1.5, '#f09f5a'],
+  [2, '#e87a40'], [3, '#d8492c'], [4, '#b72024'], [5, '#8f102b'], [6, '#6a0b33'], [8, '#3e0734']];
+function hex2rgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+/* rainfall change colour scale, domain -40 .. +40 percent: brown = drier, teal = wetter, same neutral midpoint */
+const RAIN_STOPS = [[-40, '#6b3d07'], [-25, '#a5651a'], [-12, '#d4a45a'], [-4, '#eed9ae'], [0, '#e9e4dc'], [4, '#bfe3dc'], [12, '#6cc0b5'], [25, '#1f8f86'], [40, '#00564f']];
+function stopColor(s, v) {
+  if (v <= s[0][0]) return hex2rgb(s[0][1]); if (v >= s[s.length - 1][0]) return hex2rgb(s[s.length - 1][1]);
+  for (let i = 1; i < s.length; i++) if (v <= s[i][0]) {
+    const a = hex2rgb(s[i - 1][1]), b = hex2rgb(s[i][1]), f = (v - s[i - 1][0]) / (s[i][0] - s[i - 1][0]);
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  }
+}
+function tempColor(v) { return stopColor(TEMP_STOPS, v); }
+function rainColor(v) { return stopColor(RAIN_STOPS, v); }
+
+function createGlobe(canvas, A, stageEl) {
+  THREE.ColorManagement.enabled = false;
+  const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.setClearColor(0x04070c, 1);
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+  const tex = {
+    day: makeTex(A.img.day, { aniso: Math.min(8, maxAniso) }), night: makeTex(A.img.night, { aniso: Math.min(4, maxAniso) }),
+    topo: makeTex(A.img.topo), pattern: makeTex(A.img.pattern, { mip: false }), precip: makeTex(A.img.precip, { mip: false }), mask: makeTex(A.img.mask, { mip: false })
+  };
+  const lut = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) { const c = tempColor(-2 + 10 * i / 255); lut[i * 4] = c[0]; lut[i * 4 + 1] = c[1]; lut[i * 4 + 2] = c[2]; lut[i * 4 + 3] = 255; }
+  const cmap = new THREE.DataTexture(lut, 256, 1, THREE.RGBAFormat); cmap.minFilter = cmap.magFilter = THREE.LinearFilter; cmap.needsUpdate = true;
+  const lutP = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) { const c = rainColor(-40 + 80 * i / 255); lutP[i * 4] = c[0]; lutP[i * 4 + 1] = c[1]; lutP[i * 4 + 2] = c[2]; lutP[i * 4 + 3] = 255; }
+  const cmapP = new THREE.DataTexture(lutP, 256, 1, THREE.RGBAFormat); cmapP.minFilter = cmapP.magFilter = THREE.LinearFilter; cmapP.needsUpdate = true;
+
+  /* ---- particle trails are drawn into an equirectangular texture that the globe samples ---- */
+  const TW = 2048, TH = 1024;
+  const rtOpts = { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: false };
+  let rtA = new THREE.WebGLRenderTarget(TW, TH, rtOpts), rtB = new THREE.WebGLRenderTarget(TW, TH, rtOpts);
+  const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const fadeMat = new THREE.ShaderMaterial({
+    uniforms: { tPrev: { value: null }, uFade: { value: 0.962 }, uFadeA: { value: 0.978 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D tPrev; uniform float uFade, uFadeA; varying vec2 vUv; void main(){ vec4 c = texture2D(tPrev, vUv); gl_FragColor = max(vec4(c.rgb * uFade - 0.004, c.a * uFadeA - 0.003), vec4(0.0)); }'
+  });
+  const fadeScene = new THREE.Scene(); const fq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fadeMat); fq.frustumCulled = false; fadeScene.add(fq);
+  const lineScene = new THREE.Scene();
+  const lineMat = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: 'attribute vec4 aCol; varying vec4 vC; void main(){ vC = aCol; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'varying vec4 vC; void main(){ gl_FragColor = vC; }'
+  });
+
+  function makeFlow(n, sample, o) {
+    const lon = new Float32Array(n), lat = new Float32Array(n), age = new Float32Array(n), life = new Float32Array(n);
+    const pos = new Float32Array(n * 6), col = new Float32Array(n * 8), uv = [0, 0];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aCol', new THREE.BufferAttribute(col, 4));
+    const mesh = new THREE.LineSegments(geo, lineMat); mesh.frustumCulled = false; mesh.visible = false; lineScene.add(mesh);
+    function spawn(i) {
+      if (o.spawn) o.spawn(i, lon, lat); else { lon[i] = Math.random() * 360 - 180; lat[i] = Math.asin(2 * Math.random() - 1) / DEG; }
+      age[i] = 0; life[i] = o.lifeMin + Math.random() * (o.lifeMax - o.lifeMin);
+    }
+    function hide(j) { pos[j] = pos[j + 3] = 3; pos[j + 1] = pos[j + 4] = 3; }
+    for (let i = 0; i < n; i++) { spawn(i); age[i] = Math.random() * life[i]; }
+    function step(active, gain) {
+      const k = o.k, c = o.color, jit = o.jit || 0;
+      for (let i = 0; i < n; i++) {
+        const j = i * 6, q = i * 8;
+        if (i >= active) { hide(j); continue; }
+        const lo = lon[i], la = lat[i];
+        const ok = sample(lo, la, uv), sp = Math.hypot(uv[0], uv[1]);
+        if (!ok || age[i] > life[i] || sp < o.minSpeed) { spawn(i); hide(j); continue; }
+        const f = o.gamma ? Math.pow(sp, o.gamma - 1) : 1;
+        const cl = Math.max(Math.cos(la * DEG), 0.12);
+        let nlo = lo + (uv[0] * f * k + (jit ? (Math.random() - 0.5) * jit : 0)) / cl;
+        const nla = la + uv[1] * f * k + (jit ? (Math.random() - 0.5) * jit : 0);
+        if (nla > 87 || nla < -87) { spawn(i); hide(j); continue; }
+        let wrapped = false;
+        if (nlo > 180) { nlo -= 360; wrapped = true; } else if (nlo < -180) { nlo += 360; wrapped = true; }
+        if (wrapped) hide(j); else {
+          const a = age[i] / life[i], env = Math.min(1, a * 6) * Math.min(1, (1 - a) * 4), g = o.intensity(sp) * env * gain;
+          pos[j] = lo / 180; pos[j + 1] = la / 90; pos[j + 3] = nlo / 180; pos[j + 4] = nla / 90;
+          if (o.density) { col[q] = col[q + 1] = col[q + 2] = col[q + 4] = col[q + 5] = col[q + 6] = 0; col[q + 3] = col[q + 7] = g; }
+          else { col[q] = col[q + 4] = c[0] * g; col[q + 1] = col[q + 5] = c[1] * g; col[q + 2] = col[q + 6] = c[2] * g; col[q + 3] = col[q + 7] = 0; }
+        }
+        lon[i] = nlo; lat[i] = nla; age[i]++;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.aCol.needsUpdate = true;
+    }
+    return { mesh: mesh, step: step, n: n };
+  }
+
+  const W = A.wind, Cu = A.cur;
+  const QUALITY = (Math.min(window.innerWidth, window.innerHeight) < 600 || (navigator.hardwareConcurrency || 8) <= 4) ? 0.55 : 1;
+  function sampleWind(lon, lat, out) {
+    let x = lon + 180; if (x >= 360) x -= 360; if (x < 0) x += 360;
+    const y = 90 - lat, x0 = Math.floor(x), y0 = Math.max(0, Math.min(179, Math.floor(y))), x1 = (x0 + 1) % 360, fx = x - x0, fy = y - y0;
+    const i00 = y0 * 360 + x0, i01 = y0 * 360 + x1, i10 = i00 + 360, i11 = i01 + 360;
+    out[0] = (W.u[i00] * (1 - fx) + W.u[i01] * fx) * (1 - fy) + (W.u[i10] * (1 - fx) + W.u[i11] * fx) * fy;
+    out[1] = (W.v[i00] * (1 - fx) + W.v[i01] * fx) * (1 - fy) + (W.v[i10] * (1 - fx) + W.v[i11] * fx) * fy;
+    return true;
+  }
+  function sampleCur(lon, lat, out) {
+    let c = Math.floor((lon + 180) * 2); if (c >= 720) c -= 720; if (c < 0) c += 720;
+    const r = Math.floor((90 - lat) * 2); if (r < 0 || r >= 360) return false;
+    const i = r * 720 + c; if (!Cu.ok[i]) return false;
+    out[0] = Cu.u[i]; out[1] = Cu.v[i]; return true;
+  }
+  const tmpUV = [0, 0];
+  const wind = makeFlow(Math.round(11000 * QUALITY), sampleWind, { k: 0.011, lifeMin: 60, lifeMax: 170, minSpeed: 0.15, color: [0.66, 0.88, 1.0], intensity: function (s) { return 0.20 + 0.50 * Math.min(1, s / 14); } });
+  const ocean = makeFlow(Math.round(11000 * QUALITY), sampleCur, {
+    k: 0.24, gamma: 0.6, lifeMin: 110, lifeMax: 320, minSpeed: 0.012, color: [0.25, 1.0, 0.82], intensity: function (s) { return 0.14 + 0.70 * Math.min(1, s / 0.55); },
+    spawn: function (i, lon, lat) { for (let t = 0; t < 24; t++) { lon[i] = Math.random() * 360 - 180; lat[i] = Math.asin(2 * Math.random() - 1) / DEG; if (sampleCur(lon[i], lat[i], tmpUV)) return; } }
+  });
+  /* CO2 plume sources: the largest cities of each country, sharing the national total by population */
+  const srcLon = [], srcLat = [], srcShare = [], srcCountry = [];
+  A.countries.countries.forEach(function (c, ci) { for (let q = 0; q + 2 < c.src.length; q += 3) { srcLon.push(c.src[q]); srcLat.push(c.src[q + 1]); srcShare.push(c.src[q + 2]); srcCountry.push(ci); } });
+  const srcCdf = new Float32Array(srcLon.length); let srcOn = false;
+  const plume = makeFlow(Math.round(10000 * QUALITY), sampleWind, {
+    k: 0.012, jit: 0.2, lifeMin: 200, lifeMax: 520, minSpeed: 0.0, density: true, color: [1, 1, 1], intensity: function () { return 0.17 / Math.sqrt(QUALITY); },
+    spawn: function (i, lon, lat) {
+      if (!srcOn) { lon[i] = 0; lat[i] = 0; return; }
+      const r = Math.random(); let lo = 0, hi = srcCdf.length - 1;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (srcCdf[mid] < r) lo = mid + 1; else hi = mid; }
+      const g1 = (Math.random() + Math.random() + Math.random() - 1.5) * 1.5, g2 = (Math.random() + Math.random() + Math.random() - 1.5) * 1.5;
+      lat[i] = Math.max(-80, Math.min(80, srcLat[lo] + g1)); lon[i] = srcLon[lo] + g2 / Math.max(0.3, Math.cos(lat[i] * DEG));
+      if (lon[i] > 180) lon[i] -= 360; if (lon[i] < -180) lon[i] += 360;
+    }
+  });
+
+  /* ---- globe surface ---- */
+  const U = {
+    tDay: { value: tex.day }, tNight: { value: tex.night }, tTopo: { value: tex.topo }, tPattern: { value: tex.pattern }, tPrecip: { value: tex.precip }, tMask: { value: tex.mask },
+    tCmap: { value: cmap }, tCmapP: { value: cmapP }, uMode: { value: 1 }, tTrail: { value: rtA.texture }, uSun: { value: new THREE.Vector3(1, 0.4, 0.6).normalize() }, uCam: { value: new THREE.Vector3() },
+    uT: { value: 1.4 }, uNight: { value: 0 }, uTrailOn: { value: 1 }, uIceOn: { value: 1 }, uIceR: { value: 0.2 },
+    uIceC: { value: ll2v(-75, 84.5, 1) }, uPlume: { value: new THREE.Vector3(0.80, 0.52, 1.0) }
+  };
+  const globeMat = new THREE.ShaderMaterial({
+    uniforms: U,
+    vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: [
+      'uniform sampler2D tDay, tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tTrail; uniform vec3 uSun, uCam, uIceC, uPlume;',
+      'uniform float uT, uMode, uNight, uTrailOn, uIceOn, uIceR; varying vec2 vUv; varying vec3 vN; varying vec3 vW;',
+      'void main(){',
+      '  vec3 n = normalize(vN); vec3 day = texture2D(tDay, vUv).rgb; float e = 1.0 / 2048.0;',
+      '  float hx = texture2D(tTopo, vUv + vec2(e, 0.0)).r - texture2D(tTopo, vUv - vec2(e, 0.0)).r;',
+      '  float hy = texture2D(tTopo, vUv + vec2(0.0, e)).r - texture2D(tTopo, vUv - vec2(0.0, e)).r;',
+      '  vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0)); vec3 north = cross(n, east);',
+      '  vec3 nb = normalize(n - 2.2 * (hx * east + hy * north));',
+      '  float diff = clamp(dot(nb, uSun), 0.0, 1.0); float lit = 0.58 + 0.60 * diff;',
+      '  vec3 col = day * lit;',
+      '  vec3 night = texture2D(tNight, vUv).rgb; col = mix(col, night * 1.25 + day * 0.04, uNight);',
+      '  float lum = dot(col, vec3(0.299, 0.587, 0.114)); vec3 tc = vec3(0.0); float a = 0.0;',
+      '  if (uMode > 1.5) {',
+      '    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;',
+      '    tc = texture2D(tCmapP, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.5)).rgb;',
+      '    a = smoothstep(1.5, 9.0, abs(dP)) * 0.86 * mix(0.28, 1.0, smoothstep(0.66, 0.80, pp.g));',
+      '  } else if (uMode > 0.5) {',
+      '    float dT = texture2D(tPattern, vUv).r * 4.0 * uT;',
+      '    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.5)).rgb;',
+      '    a = smoothstep(0.15, 2.3, abs(dT)) * 0.84;',
+      '  }',
+      '  col = mix(col, tc * (0.50 + 0.85 * lum) * (0.80 + 0.35 * diff), a);',
+      '  float land = texture2D(tMask, vUv).r; float ang = acos(clamp(dot(n, uIceC), -1.0, 1.0));',
+      '  float ice = (1.0 - smoothstep(uIceR - 0.035, uIceR + 0.02, ang)) * (1.0 - smoothstep(0.35, 0.65, land)) * uIceOn * step(0.001, uIceR);',
+      '  col = mix(col, vec3(0.88, 0.94, 1.0) * (0.70 + 0.36 * diff), ice * 0.88);',
+      '  vec2 px = vec2(1.0 / 2048.0, 1.0 / 1024.0);',
+      '  vec4 tr = texture2D(tTrail, vUv) * 0.52 + (texture2D(tTrail, vUv + vec2(px.x, 0.0)) + texture2D(tTrail, vUv - vec2(px.x, 0.0)) + texture2D(tTrail, vUv + vec2(0.0, px.y)) + texture2D(tTrail, vUv - vec2(0.0, px.y))) * 0.24;',
+      '  tr *= uTrailOn; float pl = 1.0 - exp(-2.8 * tr.a);',
+      '  col = mix(col, uPlume * (0.74 + 0.36 * diff), pl * 0.76);',
+      '  col = 1.0 - (1.0 - col) * (1.0 - clamp(tr.rgb * 1.5, 0.0, 1.0));',
+      '  vec3 v = normalize(uCam - vW); float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.6);',
+      '  col += vec3(0.22, 0.48, 1.0) * rim * 0.62;',
+      '  gl_FragColor = vec4(col, 1.0);',
+      '}'].join('\n')
+  });
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 100), globeMat); scene.add(globe);
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.0, 96, 64), new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 vN; void main(){ float f = pow(clamp(0.78 - dot(normalize(vN), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 2.6); gl_FragColor = vec4(0.30, 0.58, 1.0, 1.0) * f * 0.95; }'
+  }));
+  atmo.scale.setScalar(1.085); scene.add(atmo);
+  /* star field: fixed-seed points far behind the globe */
+  const NS = 2600, sPos = new Float32Array(NS * 3), sMag = new Float32Array(NS); let seed = 20261204;
+  function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+  for (let i = 0; i < NS; i++) {
+    const z = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), r = Math.sqrt(1 - z * z);
+    sPos[i * 3] = 170 * r * Math.cos(a); sPos[i * 3 + 1] = 170 * z; sPos[i * 3 + 2] = 170 * r * Math.sin(a); sMag[i] = Math.pow(rnd(), 3.2);
+  }
+  const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sGeo.setAttribute('aMag', new THREE.BufferAttribute(sMag, 1));
+  const sMat = new THREE.ShaderMaterial({
+    uniforms: { uDpr: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false,
+    vertexShader: 'attribute float aMag; uniform float uDpr; varying float vM; void main(){ vM = aMag; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = (1.0 + 1.9 * aMag) * uDpr; }',
+    fragmentShader: 'varying float vM; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(mix(vec3(0.72, 0.80, 1.0), vec3(1.0, 0.96, 0.90), vM), (0.22 + 0.72 * vM) * (1.0 - r * r)); }'
+  });
+  const sky = new THREE.Points(sGeo, sMat); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
+
+  /* ---- coastlines and borders ---- */
+  function linesFrom(list, r) {
+    const pts = []; const v = new THREE.Vector3(), w = new THREE.Vector3();
+    list.forEach(function (s) { for (let i = 0; i + 3 < s.length; i += 2) { ll2v(s[i], s[i + 1], r, v); ll2v(s[i + 2], s[i + 3], r, w); pts.push(v.x, v.y, v.z, w.x, w.y, w.z); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); return g;
+  }
+  const coast = new THREE.LineSegments(linesFrom(A.vector.coast, 1.0012), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.34, depthWrite: false }));
+  const borders = new THREE.LineSegments(linesFrom(A.vector.borders, 1.0012), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false }));
+  scene.add(coast); scene.add(borders);
+
+  /* ---- point layers: emitters and coral reefs ---- */
+  const C = A.countries.countries, nC = C.length;
+  const ePos = new Float32Array(nC * 3), eSize = new Float32Array(nC), tv = new THREE.Vector3();
+  C.forEach(function (c, i) { ll2v(c.lon, c.lat, 1.006, tv); ePos[i * 3] = tv.x; ePos[i * 3 + 1] = tv.y; ePos[i * 3 + 2] = tv.z; });
+  const eGeo = new THREE.BufferGeometry(); eGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3)); eGeo.setAttribute('aSize', new THREE.BufferAttribute(eSize, 1));
+  const eMat = new THREE.ShaderMaterial({
+    uniforms: { uPx: { value: 1 } }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute float aSize; uniform float uPx; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(aSize * uPx, 0.0); }',
+    fragmentShader: 'void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; float ring = smoothstep(0.80, 0.90, r) * (1.0 - smoothstep(0.94, 1.0, r)); gl_FragColor = vec4(0.90, 0.74, 1.0, 0.10 * (1.0 - smoothstep(0.9, 1.0, r)) + 0.9 * ring); }'
+  });
+  const emitters = new THREE.Points(eGeo, eMat); emitters.frustumCulled = false; scene.add(emitters);
+  const reefs = A.vector.reefs, nR = reefs.length / 2, rPos = new Float32Array(nR * 3), rThr = new Float32Array(nR);
+  for (let i = 0; i < nR; i++) {
+    ll2v(reefs[i * 2], reefs[i * 2 + 1], 1.004, tv); rPos[i * 3] = tv.x; rPos[i * 3 + 1] = tv.y; rPos[i * 3 + 2] = tv.z;
+    const q = (i * 0.61803398875) % 1;                                   /* each reef marker gets a fixed bleaching threshold; see Methods */
+    rThr[i] = q < 0.8 ? 1.0 + 0.5 * Math.pow(q / 0.8, 1.4) : 1.5 + 0.5 * (q - 0.8) / 0.19;
+  }
+  const rGeo = new THREE.BufferGeometry(); rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3)); rGeo.setAttribute('aThr', new THREE.BufferAttribute(rThr, 1));
+  const rMat = new THREE.ShaderMaterial({
+    uniforms: { uPx: { value: 1 }, uT: { value: 1.4 } }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute float aThr; uniform float uPx, uT; varying float vB; void main(){ vB = smoothstep(aThr - 0.04, aThr + 0.04, uT); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = 7.0 * uPx; }',
+    fragmentShader: 'varying float vB; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; vec3 alive = vec3(0.10, 0.95, 0.80); vec3 dead = vec3(0.93, 0.93, 0.90); vec3 c = mix(alive, dead, vB); float a = mix(0.95, 0.75, vB) * (1.0 - smoothstep(0.75, 1.0, r)); gl_FragColor = vec4(c, a); }'
+  });
+  const reefPts = new THREE.Points(rGeo, rMat); reefPts.frustumCulled = false; scene.add(reefPts);
+
+  /* ---- Arctic sea-ice cap: radius around the last-ice area that encloses a given ocean area ---- */
+  const iceC = ll2v(-75, 84.5, 1), NB = 240, areaBins = new Float64Array(NB), md = A.maskData;
+  for (let r = 0; r < 110; r++) {                                     /* rows down to 35N on the 0.5 degree mask */
+    const la = 89.75 - r * 0.5, cellA = Math.pow(6371 * 0.5 * DEG, 2) * Math.cos(la * DEG) / 1e6;
+    for (let c = 0; c < 720; c++) {
+      if (md[(r * 720 + c) * 4] > 127) continue;
+      ll2v(-179.75 + c * 0.5, la, 1, tv); const ang = Math.acos(Math.max(-1, Math.min(1, tv.dot(iceC)))) / DEG;
+      const b = Math.floor(ang / 0.25); if (b < NB) areaBins[b] += cellA;
+    }
+  }
+  for (let b = 1; b < NB; b++) areaBins[b] += areaBins[b - 1];
+  function iceRadius(areaMkm2) {
+    if (areaMkm2 <= 0.02) return 0; let b = 0; while (b < NB - 1 && areaBins[b] < areaMkm2) b++;
+    return (b + 1) * 0.25 * DEG;
+  }
+
+  /* ---- camera, interaction ---- */
+  const view = { lon: 104, lat: 27, zoom: 1, vlon: 0, vlat: 0, auto: true, idle: 0, baseDist: 4 };
+  const layers = { temp: true, rain: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, night: false, borders: true, emitters: true };
+  let width = 1, height = 1, dpr = 1, dprCap = 2, paused = false;
+  function resize() {
+    const r = canvas.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height);
+    dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+    renderer.setPixelRatio(dpr); renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    const s = stageEl.getBoundingClientRect();
+    const freeW = Math.max(160, s.width), freeH = Math.max(160, s.height);
+    const Rpx = Math.max(90, Math.min(freeW, freeH) * (freeW < 520 ? 0.47 : 0.43));
+    view.baseDist = (height / 2) / (Math.tan(camera.fov * DEG / 2) * Rpx);
+    const cx = s.left - r.left + s.width / 2, cy = s.top - r.top + s.height / 2;
+    camera.setViewOffset(width, height, width / 2 - cx, height / 2 - cy, width, height);
+    camera.updateProjectionMatrix();
+  }
+  const drag = { on: false, x: 0, y: 0, moved: 0, id: -1 }, pointers = new Map(); let pinch0 = 0, zoom0 = 1;
+  canvas.addEventListener('pointerdown', function (e) {
+    pointers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId);
+    if (pointers.size === 1) { drag.on = true; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 0; view.vlon = view.vlat = 0; }
+    if (pointers.size === 2) { const p = Array.from(pointers.values()); pinch0 = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); zoom0 = view.zoom; drag.on = false; }
+    view.idle = 0;
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 2) { const p = Array.from(pointers.values()); const d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); if (pinch0 > 0) view.zoom = Math.max(0.55, Math.min(3.2, zoom0 * d / pinch0)); return; }
+    if (drag.on) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+      const k = 0.26 / view.zoom; view.vlon = -dx * k; view.vlat = dy * k; view.lon += view.vlon; view.lat = Math.max(-85, Math.min(85, view.lat + view.vlat)); view.idle = 0;
+    } else if (api.onHover) { view.idle = Math.min(view.idle, 1.2); api.onHover(e.clientX, e.clientY); }
+  });
+  function up(e) {
+    pointers.delete(e.pointerId);
+    if (drag.on && pointers.size === 0) { drag.on = false; if (drag.moved < 5 && api.onClick) api.onClick(e.clientX, e.clientY); }
+    if (pointers.size < 2) pinch0 = 0;
+  }
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('pointerleave', function () { if (api.onLeave) api.onLeave(); });
+  canvas.addEventListener('keydown', function (e) {
+    const k = e.key; let used = true;
+    if (k === 'ArrowLeft') view.lon -= 12 / view.zoom; else if (k === 'ArrowRight') view.lon += 12 / view.zoom;
+    else if (k === 'ArrowUp') view.lat = Math.min(85, view.lat + 8 / view.zoom); else if (k === 'ArrowDown') view.lat = Math.max(-85, view.lat - 8 / view.zoom);
+    else if (k === '+' || k === '=') view.zoom = Math.min(3.2, view.zoom * 1.2); else if (k === '-' || k === '_') view.zoom = Math.max(0.55, view.zoom / 1.2); else used = false;
+    if (used) { e.preventDefault(); view.idle = 0; view.vlon = view.vlat = 0; }
+  });
+  canvas.addEventListener('wheel', function (e) { e.preventDefault(); view.zoom = Math.max(0.55, Math.min(3.2, view.zoom * Math.exp(-e.deltaY * 0.0012))); view.idle = 0; }, { passive: false });
+
+  const camV = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
+  function pick(cx, cy) {
+    const r = canvas.getBoundingClientRect(); const nx = ((cx - r.left) / r.width) * 2 - 1, ny = -((cy - r.top) / r.height) * 2 + 1;
+    o3.copy(camera.position); d3.set(nx, ny, 0.5).unproject(camera).sub(o3).normalize();
+    const b = o3.dot(d3), c = o3.dot(o3) - 1, disc = b * b - c; if (disc < 0) return null;
+    const t = -b - Math.sqrt(disc); if (t < 0) return null;
+    const p = o3.clone().addScaledVector(d3, t);
+    return { lon: Math.atan2(-p.z, p.x) / DEG, lat: Math.asin(Math.max(-1, Math.min(1, p.y))) / DEG };
+  }
+  const pv = new THREE.Vector3();
+  function project(lon, lat, out) {
+    ll2v(lon, lat, 1.012, pv); const vis = pv.dot(camera.position) > 1.0 + 0.22 * camera.position.length();
+    pv.project(camera); out.x = (pv.x * 0.5 + 0.5) * width; out.y = (-pv.y * 0.5 + 0.5) * height; out.visible = vis; return out;
+  }
+
+  let last = performance.now(), frameCb = null, activePlume = 0, plumeGain = 1, flowClock = 0, load = 1, govT = 0, govN = 0;
+  const FLOW_DT = 1 / 60;
+  function flowStep() {
+    wind.mesh.visible = layers.wind; ocean.mesh.visible = layers.ocean; plume.mesh.visible = layers.co2;
+    if (layers.wind) wind.step(Math.round(wind.n * load), 1); if (layers.ocean) ocean.step(Math.round(ocean.n * load), 1); if (layers.co2) plume.step(Math.round(activePlume * load), plumeGain);
+    fadeMat.uniforms.tPrev.value = rtA.texture; fadeMat.uniforms.uFade.value = layers.wind ? 0.962 : 0.976;
+    renderer.autoClear = false; renderer.setRenderTarget(rtB); renderer.render(fadeScene, ortho); renderer.render(lineScene, ortho);
+    renderer.setRenderTarget(null); renderer.autoClear = true;
+    const t = rtA; rtA = rtB; rtB = t; U.tTrail.value = rtA.texture;
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
+    if (!paused && dt < 0.1) { govT += dt; govN++; if (govN >= 90) { const avg = govT / govN; if (avg > 0.030) { if (load <= 0.31 && dprCap > 1 && avg > 0.036) { dprCap = 1; resize(); } load = Math.max(0.3, load * 0.75); } else if (avg < 0.019 && load < 1) load = Math.min(1, load * 1.12); govT = 0; govN = 0; } }
+    if (!drag.on) {
+      view.lon += view.vlon; view.lat = Math.max(-85, Math.min(85, view.lat + view.vlat)); view.vlon *= 0.93; view.vlat *= 0.93;
+      view.idle += dt; if (view.auto && view.idle > 2.5 && !paused) view.lon += dt * 1.6;
+    }
+    const dist = view.baseDist / view.zoom;
+    ll2v(view.lon, view.lat, dist, camera.position); camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+    U.uCam.value.copy(camera.position);
+    camV.copy(camera.position).normalize();
+    const right = d3.set(0, 1, 0).cross(camV).normalize(), upv = o3.copy(camV).cross(right);
+    U.uSun.value.copy(camV).multiplyScalar(0.72).addScaledVector(right, -0.52).addScaledVector(upv, 0.46).normalize();
+    const anyFlow = layers.wind || layers.ocean || layers.co2;
+    if (anyFlow && !paused) { flowClock += dt; let nst = 0; while (flowClock >= FLOW_DT && nst < 3) { flowStep(); flowClock -= FLOW_DT; nst++; } if (flowClock > FLOW_DT) flowClock = 0; }
+    U.uTrailOn.value = anyFlow ? 1 : 0;
+    const px = dpr * Math.pow(view.zoom, 0.6) * (height / 900 + 0.35);
+    eMat.uniforms.uPx.value = px; rMat.uniforms.uPx.value = px; sMat.uniforms.uDpr.value = dpr;
+    renderer.render(scene, camera);
+    if (frameCb) frameCb(dt);
+  }
+
+  const api = {
+    view: view, layers: layers, pick: pick, project: project, resize: resize, renderer: renderer,
+    setLayers: function () {
+      U.uMode.value = layers.temp ? 1 : layers.rain ? 2 : 0; U.uNight.value = layers.night ? 1 : 0; U.uIceOn.value = layers.ice ? 1 : 0;
+      coast.visible = layers.borders; borders.visible = layers.borders; reefPts.visible = layers.reefs; emitters.visible = layers.co2 && layers.emitters;
+    },
+    setClimate: function (T, iceArea) { U.uT.value = T; rMat.uniforms.uT.value = T; U.uIceR.value = iceRadius(iceArea); },
+    setEmitters: function (mt, totalGt) {            /* mt: per-country fossil CO2 in Mt for the current year */
+      let sum = 0;
+      for (let i = 0; i < nC; i++) eSize[i] = api.emitterSize(Math.max(0, mt[i]));
+      for (let q = 0; q < srcCdf.length; q++) { sum += Math.max(0, mt[srcCountry[q]]) * srcShare[q]; srcCdf[q] = sum; }
+      srcOn = sum > 0; if (srcOn) for (let q = 0; q < srcCdf.length; q++) srcCdf[q] /= sum;
+      eGeo.attributes.aSize.needsUpdate = true;
+      activePlume = Math.round(plume.n * Math.max(0, Math.min(1, totalGt / 40))); plumeGain = 1;
+    },
+    onFrame: function (cb) { frameCb = cb; }, setPaused: function (p) { paused = p; },
+    warm: function (n) { for (let i = 0; i < n; i++) flowStep(); },
+    pointScale: function () { return eMat.uniforms.uPx.value / dpr; }, emitterSize: function (mt) { return mt > 20 ? 4 + Math.sqrt(mt) * 0.42 : 0; },
+    start: function () { resize(); api.setLayers(); last = performance.now(); requestAnimationFrame(frame); }
+  };
+  window.addEventListener('resize', resize);
+  return api;
+}
+
+/* ------------------------------------------------------------------ lever model
+   One model of emissions pathways in which the three report pathways are exact points:
+   all levers 0 = current trend (S1), all levers 1 = integrated strategy (S3),
+   clean power and capture at their ceiling with the rest at 0 = renewables + capture only (S2).
+   Anchor values are those of the companion report (scenarios.py). */
+function makeLeverModel(cfg) {
+  const YN = cfg.meta.y0, NF = cfg.meta.y1 - YN + 1, P1 = cfg.presets.S1, P3 = cfg.presets.S3;
+  function pw(an, x) {
+    if (x <= an[0][0]) return an[0][1];
+    for (let i = 1; i < an.length; i++) if (x <= an[i][0]) return an[i - 1][1] + (an[i][1] - an[i - 1][1]) * (x - an[i - 1][0]) / (an[i][0] - an[i - 1][0]);
+    return an[an.length - 1][1];
+  }
+  /* fossil CO2 from electricity, Gt per year */
+  const POW1 = [[2025, 14.0], [2030, 14.0], [2035, 13.2], [2040, 12.2], [2050, 10.5], [2060, 9.0], [2070, 7.8], [2080, 6.8], [2090, 6.0], [2100, 5.5]];
+  const POW3 = [[2025, 14.0], [2027, 13.8], [2030, 12.6], [2035, 8.6], [2040, 4.5], [2045, 2.0], [2050, 1.0], [2060, 0.4], [2150, 0.2]];
+  const POW2 = [[2025, 14.0], [2027, 13.6], [2030, 11.5], [2035, 8.0], [2040, 4.8], [2045, 2.6], [2050, 1.3], [2060, 0.6], [2100, 0.4]];
+  /* capture at source and durable removal at their ceiling, Gt per year */
+  const CCSMAX = [[2025, 0.05], [2030, 0.25], [2035, 0.7], [2040, 1.5], [2045, 2.5], [2050, 3.5], [2060, 5.0], [2070, 6.0]];
+  const CDR2 = [[2025, 0.002], [2030, 0.01], [2035, 0.06], [2040, 0.3], [2045, 0.8], [2050, 1.5], [2060, 3.0], [2070, 4.0], [2080, 5.0]];
+  const FG1 = [[2025, 1.7], [2030, 1.7], [2050, 1.5], [2100, 1.0]], FG3 = [[2025, 1.7], [2030, 1.6], [2035, 1.4], [2040, 1.1], [2050, 0.6], [2100, 0.3]];
+  const MAX = { power: 1.2, elec: 1.3, eff: 1.65, ind: 1.9, ccs: 2.0, cdr: 1.9, ch4: 1.3, land: 1.6, other: 1.3, delay: 15 };
+  const SHARE = { elec: 0.52, eff: 0.18, ind: 0.20, ccs: 0.10 };
+  const CCS_CAP = 0.6, FOSSIL_FLOOR = 0.3, CH4_PER_GT_POWER = 40 / 14;
+  const dPow3 = new Float64Array(NF), dPow2 = new Float64Array(NF), dNon = new Float64Array(NF), ccsMax = new Float64Array(NF), cdr2 = new Float64Array(NF);
+  const chX = new Float64Array(NF), dFg = new Float64Array(NF);
+  for (let k = 0; k < NF; k++) {
+    const y = YN + k, p1 = pw(POW1, y), total = P1.fossil[k] - P3.fossil[k];
+    dPow3[k] = Math.max(0, Math.min(p1 - pw(POW3, y), total)); dPow2[k] = p1 - pw(POW2, y); dNon[k] = Math.max(0, total - dPow3[k]);
+    ccsMax[k] = pw(CCSMAX, y); cdr2[k] = pw(CDR2, y);
+    chX[k] = Math.max(0, (P1.ch4[k] - P3.ch4[k]) - CH4_PER_GT_POWER * dPow3[k]);
+    dFg[k] = pw(FG1, y) - pw(FG3, y);
+  }
+  /* reductions delivered by one lever in year index j */
+  function powerCut(l, j) { return l <= 1 ? l * dPow3[j] : dPow3[j] + (l - 1) / (MAX.power - 1) * (dPow2[j] - dPow3[j]); }
+  function ccsWanted(l, j) { const c3 = SHARE.ccs * dNon[j]; return l <= 1 ? l * c3 : c3 + (l - 1) / (MAX.ccs - 1) * (Math.max(ccsMax[j], c3) - c3); }
+  function cdrAt(l, j) {
+    const a = P1.cdr[j], b = cdr2[j], c = P3.cdr[j];
+    if (l <= 0.8) return a + l / 0.8 * (b - a);
+    if (l <= 1) return b + (l - 0.8) / 0.2 * (c - b);
+    return c + (l - 1) * (c - a);
+  }
+  function build(lv) {
+    const d = Math.round(lv.delay || 0);
+    const p = { fossil: new Float64Array(NF), luc: new Float64Array(NF), cdr: new Float64Array(NF), ch4: new Float64Array(NF), n2o: new Float64Array(NF),
+      ccs: new Float64Array(NF), halo: Math.max(0, Math.min(1, lv.other || 0)) };
+    for (let k = 0; k < NF; k++) {
+      const j = k - d;
+      if (j < 0) { p.fossil[k] = P1.fossil[k]; p.luc[k] = P1.luc[k]; p.cdr[k] = P1.cdr[k]; p.ch4[k] = P1.ch4[k]; p.n2o[k] = P1.n2o[k]; continue; }
+      const pc = powerCut(lv.power, j);
+      const before = Math.max(FOSSIL_FLOOR, P1.fossil[k] - pc - (lv.elec * SHARE.elec + lv.eff * SHARE.eff + lv.ind * SHARE.ind) * dNon[j]);
+      const cap = Math.min(ccsWanted(lv.ccs, j), CCS_CAP * before);
+      p.ccs[k] = cap; p.fossil[k] = Math.max(FOSSIL_FLOOR, before - cap);
+      p.cdr[k] = Math.max(0, P1.cdr[k] + (cdrAt(lv.cdr, j) - P1.cdr[j]));
+      p.ch4[k] = Math.max(110, P1.ch4[k] - CH4_PER_GT_POWER * pc - lv.ch4 * chX[j]);
+      p.luc[k] = P1.luc[k] - lv.land * (P1.luc[j] - P3.luc[j]);
+      p.n2o[k] = Math.max(0.5, P1.n2o[k] - lv.other * (P1.n2o[j] - P3.n2o[j]));
+    }
+    return p;
+  }
+  /* what one lever alone removes in a given year, Gt CO2-equivalent (methane, N2O and F-gases at GWP100) */
+  function effect(id, lv, year) {
+    const j = year - YN - Math.round(lv.delay || 0), l = lv[id]; if (j < 0 || j >= NF) return 0;
+    switch (id) {
+      case 'power': return powerCut(l, j);
+      case 'elec': case 'eff': case 'ind': return l * SHARE[id] * dNon[j];
+      case 'ccs': return ccsWanted(l, j);
+      case 'cdr': return cdrAt(l, j) - P1.cdr[j];
+      case 'ch4': return l * chX[j] * 0.0279;
+      case 'land': return l * (P1.luc[j] - P3.luc[j]);
+      case 'other': return l * ((P1.n2o[j] - P3.n2o[j]) * 2.6 + dFg[j]);
+    }
+    return 0;
+  }
+  const presets = {
+    trend: { power: 0, elec: 0, eff: 0, ind: 0, ccs: 0, cdr: 0, ch4: 0, land: 0, other: 0, delay: 0 },
+    max: { power: 1.2, elec: 0, eff: 0, ind: 0, ccs: 2.0, cdr: 0.8, ch4: 0, land: 0, other: 0, delay: 0 },
+    plan: { power: 1, elec: 1, eff: 1, ind: 1, ccs: 1, cdr: 1, ch4: 1, land: 1, other: 1, delay: 0 }
+  };
+  return { build: build, effect: effect, presets: presets, MAX: MAX, NF: NF, YN: YN };
+}
+
+/* ------------------------------------------------------------------ application */
+const $ = function (id) { return document.getElementById(id); };
+const Y0 = 1850, YN = 2026, Y1 = 2100, NALL = Y1 - Y0 + 1, NH = YN - Y0, NF = Y1 - YN + 1;
+function num(v, d) { if (!isFinite(v)) return '–'; const s = Math.abs(v).toFixed(d == null ? 1 : d); return (v < 0 && +s !== 0 ? '−' : '') + s; }
+function signed(v, d) { const s = num(v, d); return v >= 0 || s.charAt(0) !== '−' ? '+' + s : s; }
+function lerpArr(a, x) { const i = Math.max(0, Math.min(a.length - 1, x)), i0 = Math.floor(i), i1 = Math.min(a.length - 1, i0 + 1); return a[i0] + (a[i1] - a[i0]) * (i - i0); }
+function pw(an, x) { if (x <= an[0][0]) return an[0][1]; for (let i = 1; i < an.length; i++) if (x <= an[i][0]) return an[i - 1][1] + (an[i][1] - an[i - 1][1]) * (x - an[i - 1][0]) / (an[i][0] - an[i - 1][0]); return an[an.length - 1][1]; }
+function regionName(n) {
+  return n.replace('West&Central', 'West and Central').replace('N.W.', 'North-West ').replace('N.E.', 'North-East ').replace('S.W.', 'South-West ').replace('S.E.', 'South-East ')
+    .replace('W.C.', 'West Central ').replace('E.C.', 'East Central ').replace(/^N\./, 'North ').replace(/^S\./, 'South ').replace(/^E\./, 'East ').replace(/^W\./, 'West ').replace(/^C\./, 'Central ')
+    .replace(/[.-]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+const SC = {
+  trend: { name: 'Current trend', short: 'Trend', color: '#338ced', desc: 'Policies stay as they are today. Fossil CO₂ peaks in 2028 and falls slowly, to 20 Gt a year by 2100. Methane, deforestation and industry follow current trends.' },
+  max: { name: 'Renewables + capture only', short: 'RE + capture', color: '#e76624', desc: 'Clean power, carbon capture and removal grow at their realistic maximum. Transport, heating, industry, methane and forests stay on the current trend. Warming slows but does not stop.' },
+  plan: { name: 'Integrated strategy', short: 'Strategy', color: '#00a888', desc: 'Every lever together: net-zero CO₂ in 2054, methane down 44% by 2050, forests turned into a sink, 5 Gt of CO₂ removed a year by 2100. Warming peaks, then eases.' },
+  custom: { name: 'Your pathway', short: 'Yours', color: '#d28e05', desc: 'Set each lever yourself. 0% is the current trend and 100% the integrated strategy. The top of each slider is the ceiling found in the literature.' }
+};
+const LEVERS = [
+  { id: 'power', label: 'Clean electricity', hint: 'Solar, wind, storage, grids and nuclear replacing fossil power' },
+  { id: 'elec', label: 'Electrification', hint: 'Electric vehicles, heat pumps, electric industrial heat' },
+  { id: 'eff', label: 'Efficiency and demand', hint: 'Buildings, appliances, materials, travel demand' },
+  { id: 'ind', label: 'Industry and clean fuels', hint: 'Hydrogen and new processes for steel, cement, chemicals' },
+  { id: 'ccs', label: 'Carbon capture at source', hint: 'Capture on cement, chemicals and remaining fossil plants' },
+  { id: 'cdr', label: 'Carbon removal', hint: 'Durable removal from the air: DACCS, BECCS, biochar, weathering' },
+  { id: 'ch4', label: 'Methane', hint: 'Leaks from oil, gas and coal; livestock; waste' },
+  { id: 'land', label: 'Forests and land', hint: 'Ending deforestation, restoring forests and peat' },
+  { id: 'other', label: 'N₂O and F-gases', hint: 'Fertiliser management, refrigerants' },
+  { id: 'delay', label: 'Delay before action starts', hint: 'Years lost before the levers begin to move', years: true }
+];
+const LAYERS = [['temp', 'Temperature', '#e87a40'], ['rain', 'Rainfall', '#1f8f86'], ['wind', 'Winds', '#9edbff'], ['ocean', 'Ocean currents', '#40ffd1'], ['co2', 'CO₂ plumes', '#c98bff'],
+  ['ice', 'Sea ice', '#dcecff'], ['reefs', 'Coral reefs', '#1af2cc'], ['tipping', 'Tipping elements', '#fbb315'], ['night', 'Night lights', '#ffd27a'], ['borders', 'Borders', '#ffffff']];
+/* threshold ranges: Armstrong McKay et al. 2022, global warming in degC, central estimate (minimum to maximum) */
+const TIPS = [
+  { n: 'Greenland ice sheet', lon: -42, lat: 72, b: 1.5, lo: 0.8, hi: 3.0 }, { n: 'West Antarctic ice sheet', lon: -105, lat: -79, b: 1.5, lo: 1.0, hi: 3.0 },
+  { n: 'Low-latitude coral reefs', lon: 148, lat: -17, b: 1.5, lo: 1.0, hi: 2.0 }, { n: 'Boreal permafrost, abrupt thaw', lon: 115, lat: 66, b: 1.5, lo: 1.0, hi: 2.3 },
+  { n: 'Barents Sea ice', lon: 40, lat: 76, b: 1.6, lo: 1.5, hi: 1.7 }, { n: 'Labrador–Irminger Sea convection', lon: -48, lat: 58, b: 1.8, lo: 1.1, hi: 3.8 },
+  { n: 'Mountain glaciers', lon: 84, lat: 30, b: 2.0, lo: 1.5, hi: 3.0 }, { n: 'West African monsoon', lon: 2, lat: 14, b: 2.8, lo: 2.0, hi: 3.5 },
+  { n: 'East Antarctic subglacial basins', lon: 125, lat: -71, b: 3.0, lo: 2.0, hi: 6.0 }, { n: 'Amazon rainforest', lon: -62, lat: -5, b: 3.5, lo: 2.0, hi: 6.0 },
+  { n: 'Atlantic overturning circulation', lon: -32, lat: 38, b: 4.0, lo: 1.4, hi: 8.0 }, { n: 'Boreal forest, southern dieback', lon: -100, lat: 55, b: 4.0, lo: 1.4, hi: 5.0 },
+  { n: 'Boreal permafrost, collapse', lon: 140, lat: 68, b: 4.0, lo: 3.0, hi: 6.0 }
+];
+const SOURCES = [
+  ['FaIR v2.2.5 climate model, source code (OMS-NetZero/FAIR)', 'https://github.com/OMS-NetZero/FAIR'],
+  ['Smith et al. 2024, fair-calibrate v1.4.1, Geoscientific Model Development 17', 'https://doi.org/10.5194/gmd-17-8569-2024'],
+  ['IPCC WGI Atlas: CMIP6 temperature and precipitation aggregated on the AR6 reference regions', 'https://github.com/IPCC-WG1/Atlas'],
+  ['Forster et al. 2026, Indicators of Global Climate Change 2025, Earth System Science Data 18', 'https://doi.org/10.5194/essd-18-3889-2026'],
+  ['Global Carbon Project, Global Carbon Budget 2026', 'https://globalcarbonbudget.org/'],
+  ['Our World in Data, CO₂ and greenhouse gas emissions dataset', 'https://github.com/owid/co2-data'],
+  ['IPCC AR6 Working Group I, Summary for Policymakers (Figure SPM.6 for extremes)', 'https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/'],
+  ['IPCC AR6 Working Group I, Chapter 9 (sea-level projections)', 'https://www.ipcc.ch/report/ar6/wg1/chapter/chapter-9/'],
+  ['IPCC Special Report on Global Warming of 1.5 °C, Summary for Policymakers', 'https://www.ipcc.ch/sr15/chapter/spm/'],
+  ['Armstrong McKay et al. 2022, Exceeding 1.5 °C global warming could trigger multiple climate tipping points, Science 377', 'https://doi.org/10.1126/science.abn7950'],
+  ['Poltronieri et al. 2024, Arctic summer sea ice loss will accelerate in coming decades, Environmental Research Letters 19', 'https://doi.org/10.1088/1748-9326/ad5194'],
+  ['NSIDC, Sea Ice Today', 'https://nsidc.org/sea-ice-today'],
+  ['NASA Earth Observatory: Blue Marble Next Generation (April 2004) and topography', 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'],
+  ['NASA Earth Observatory: Earth at Night (Black Marble) 2016', 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps'],
+  ['NOAA GFS wind and OSCAR ocean-current samples, as packaged in cambecc/earth', 'https://github.com/cambecc/earth'],
+  ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
+  ['three.js r187 (MIT licence), loaded from cdnjs', 'https://threejs.org/'],
+];
+const SL_HIST = [[1850, 0], [1901, 0], [1975, 89], [1995, 123], [2015, 191], [2025, 230]];   /* mm above 1901 */
+const HEAT = [[0, 1], [1, 2.8], [1.5, 4.1], [2, 5.6], [4, 9.4]];
+const BUDGET = { 15: 130, 17: 500, 20: 1050 };
+/* monotone cubic (Fritsch-Carlson) through anchor points */
+function monotone(xs, ys) {
+  const n = xs.length, d = [], m = new Array(n);
+  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) { if (d[i - 1] * d[i] <= 0) { m[i] = 0; continue; } const h0 = xs[i] - xs[i - 1], h1 = xs[i + 1] - xs[i], w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]); }
+  return function (x) {
+    if (x <= xs[0]) return ys[0]; if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 0; while (x > xs[i + 1]) i++;
+    const h = xs[i + 1] - xs[i], t = (x - xs[i]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1];
+  };
+}
+/* September Arctic sea-ice minimum, million km2, against global warming: pre-industrial guess, 1981-2010 mean, 2025, then the ice-free window */
+const iceArea = monotone([0, 0.65, 1.36, 1.85, 2.2], [7.6, 6.22, 4.60, 1.0, 0]);
+
+const loadbar = document.querySelector('#loadbar div'); let loaded = 0; const TOTAL = 15;
+function tick() { loaded++; loadbar.style.width = Math.round(100 * loaded / TOTAL) + '%'; }
+function getJSON(p) { return fetch(p).then(function (r) { if (!r.ok) throw new Error('could not load ' + p); return r.json(); }).then(function (j) { tick(); return j; }); }
+function loadImg(p) { return new Promise(function (res, rej) { const im = new Image(); im.onload = function () { tick(); res(im); }; im.onerror = function () { rej(new Error('could not load ' + p)); }; im.src = p; }); }
+function pixels(img) { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; }
+
+/* stand-in when the 3D view cannot start (no WebGL, or three.js blocked): the panels, charts and timeline still work */
+function nullGlobe() {
+  let cb = null, last = performance.now();
+  return {
+    view: { auto: false }, layers: {}, pick: function () { return null; }, project: function (lon, lat, out) { out.x = out.y = 0; out.visible = false; return out; },
+    resize: function () {}, setLayers: function () {}, setClimate: function () {}, setEmitters: function () {}, setPaused: function () {}, warm: function () {},
+    pointScale: function () { return 1; }, emitterSize: function () { return 0; }, onFrame: function (f) { cb = f; },
+    start: function () { requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (cb) cb(dt); }); }
+  };
+}
+function fail(msg) { const l = $('loading'); l.hidden = false; $('loadmsg').textContent = msg; }
+function breathe() { return new Promise(function (r) { setTimeout(r, 0); }); }          /* let the browser paint and answer between heavy start-up steps */
+function pageLoaded() { return new Promise(function (r) { if (document.readyState === 'complete') r(); else window.addEventListener('load', function () { r(); }, { once: true }); }); }
+
+(async function main() {
+  let cfg, ens, regions, countries, vector, fmeta, im;
+  const threeLoad = import(THREE_URL).then(function (m) { THREE = m; }).catch(function () { THREE = null; });
+  try {
+    const jsonLoad = Promise.all(['data/engine.json', 'data/ensemble.json', 'data/regions.json', 'data/countries.json', 'data/vector.json', 'data/flow_meta.json'].map(getJSON));
+    await pageLoaded(); await breathe();                 /* the page itself finishes loading first; images and the heavy work follow */
+    const js = await jsonLoad;
+    cfg = js[0]; ens = js[1]; regions = js[2]; countries = js[3]; vector = js[4]; fmeta = js[5];
+    const files = { day: 'earth_day.jpg', night: 'earth_night.jpg', topo: 'earth_topo.jpg', mask: 'landmask.png', wind: 'wind.png', cur: 'currents.png', pattern: 'pattern_tas.png', regions: 'regions.png', precip: 'pattern_pr.png' };
+    const keys = Object.keys(files), got = await Promise.all(keys.map(function (k) { return loadImg('img/' + files[k]); })); im = {}; keys.forEach(function (k, i) { im[k] = got[i]; });
+  } catch (e) { fail('The page could not load its data files (' + e.message + '). Reload to try again.'); return; }
+  await threeLoad;
+  try {
+
+  /* ---- decode gridded fields ---- */
+  const wd = pixels(im.wind), nw = 360 * 181, wind = { u: new Float32Array(nw), v: new Float32Array(nw) };
+  for (let i = 0; i < nw; i++) { wind.u[i] = wd[i * 4] / 255 * fmeta.wind.scale + fmeta.wind.offset; wind.v[i] = wd[i * 4 + 1] / 255 * fmeta.wind.scale + fmeta.wind.offset; }
+  const cd = pixels(im.cur), nc = 720 * 360, cur = { u: new Float32Array(nc), v: new Float32Array(nc), ok: new Uint8Array(nc) };
+  for (let i = 0; i < nc; i++) { cur.u[i] = cd[i * 4] / 255 * fmeta.currents.scale + fmeta.currents.offset; cur.v[i] = cd[i * 4 + 1] / 255 * fmeta.currents.scale + fmeta.currents.offset; cur.ok[i] = cd[i * 4 + 2] > 127 ? 1 : 0; }
+  const maskData = pixels(im.mask), patData = pixels(im.pattern), regData = pixels(im.regions), prData = pixels(im.precip);
+
+  /* ---- climate engine and pathways ---- */
+  const eng = FairEngine.create(ens, cfg), LM = makeLeverModel(cfg);
+  const HQ = cfg.fair.S1, HIST = cfg.hist;
+  const c26 = (function () { const a = ens.map(function (r) { return r.cc[4] + cfg.shared.cpe.CO2 * (r.st[0] + r.st[1] + r.st[2] + r.st[3]); }).sort(function (x, y) { return x - y; }); return FairEngine.quantile(a, 0.5); })();
+  function makeSeries(path, res) {
+    const s = { path: path, res: res }; ['q5', 'q17', 'q50', 'q83', 'q95', 'co2', 'net', 'fossil', 'luc', 'cdr', 'sl', 'cum', 'ice'].forEach(function (k) { s[k] = new Float32Array(NALL); });
+    const tb = new Float64Array(NALL + 1);                       /* CO2 at the start of each year; shown value is the mid-year mean */
+    for (let i = 0; i < NH; i++) {
+      s.q5[i] = HQ.q5[i]; s.q17[i] = HQ.q17[i]; s.q50[i] = HQ.q50[i]; s.q83[i] = HQ.q83[i]; s.q95[i] = HQ.q95[i];
+      tb[i] = HIST.co2ppm[i]; s.fossil[i] = HIST.ffi[i]; s.luc[i] = HIST.afolu[i]; s.net[i] = HIST.ffi[i] + HIST.afolu[i]; s.sl[i] = pw(SL_HIST, Y0 + i);
+    }
+    tb[NH] = c26; let c = 0; s.netZero = null;
+    for (let k = 0; k < NF; k++) {
+      const i = NH + k;
+      s.q5[i] = res.q5[k]; s.q17[i] = res.q17[k]; s.q50[i] = res.q50[k]; s.q83[i] = res.q83[k]; s.q95[i] = res.q95[k]; tb[i + 1] = res.co2[k];
+      s.fossil[i] = path.fossil[k]; s.luc[i] = path.luc[k]; s.cdr[i] = path.cdr[k]; s.net[i] = path.fossil[k] + path.luc[k] - path.cdr[k];
+      c += s.net[i]; s.cum[i] = c; if (s.netZero === null && s.net[i] <= 0) s.netZero = YN + k;
+      s.sl[i] = s.sl[i - 1] + 3.3 * (s.q50[i] - 0.22);
+    }
+    for (let i = 0; i < NALL; i++) { s.co2[i] = 0.5 * (tb[i] + tb[i + 1]); s.ice[i] = iceArea(s.q50[i]); }
+    return s;
+  }
+  function runLevers(lv) { const p = LM.build(lv); return makeSeries(p, eng.run(p)); }
+  const S = {
+    year: YN, playing: false, speed: 9, scen: 'trend', lv: Object.assign({}, LM.presets.trend),
+    layers: { temp: true, rain: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, tipping: true, night: false, borders: true },
+    series: {}
+  };
+  for (const k of ['trend', 'max', 'plan']) { S.series[k] = runLevers(LM.presets[k]); await breathe(); }
+  function active() { return S.series[S.scen]; }
+
+  /* ---- globe ---- */
+  let globe = null, noGlobe = THREE ? '' : 'the three.js library could not be loaded from cdnjs.cloudflare.com';
+  if (THREE) try {
+    globe = createGlobe($('gl'), { img: im, wind: wind, cur: cur, vector: vector, countries: countries, maskData: maskData }, $('globearea'));
+  } catch (e) { globe = null; noGlobe = 'WebGL is not available in this browser'; }
+  if (!globe) {
+    globe = nullGlobe(); document.body.classList.add('noglobe');
+    $('globemsg').textContent = 'The 3D globe could not start here: ' + noGlobe + '. The pathways, levers, charts and readouts still work.';
+  }
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) { globe.view.auto = false; S.layers.wind = false; S.layers.co2 = false; }
+
+  /* ---- static interface ---- */
+  const layerBox = $('layers'), chipEl = {};
+  LAYERS.forEach(function (L) {
+    const b = el('button', 'chip'); b.type = 'button'; b.style.setProperty('--c', L[2]); b.appendChild(el('i')); b.appendChild(document.createTextNode(L[1]));
+    b.addEventListener('click', function () {
+      S.layers[L[0]] = !S.layers[L[0]];
+      if (L[0] === 'temp' && S.layers.temp) S.layers.rain = false; if (L[0] === 'rain' && S.layers.rain) S.layers.temp = false;
+      applyLayers();
+    });
+    layerBox.appendChild(b); chipEl[L[0]] = b;
+  });
+  const scenBox = $('scen'), scenBtn = {};
+  ['trend', 'max', 'plan', 'custom'].forEach(function (k) {
+    const b = el('button', 'scen'); b.type = 'button'; b.setAttribute('role', 'radio'); b.style.setProperty('--c', SC[k].color);
+    b.appendChild(el('span', 'key')); b.appendChild(el('b', null, SC[k].name)); const v = el('span', 'val', ''); b.appendChild(v);
+    b.addEventListener('click', function () { setScenario(k); }); scenBox.appendChild(b); scenBtn[k] = { b: b, v: v };
+  });
+  const leverBox = $('levers'), leverEl = {};
+  LEVERS.forEach(function (L) {
+    const row = el('div', 'lever'), lab = el('label', null, L.label), out = el('output'), inp = el('input'); row.title = L.hint;
+    inp.type = 'range'; inp.id = 'lv-' + L.id; inp.min = 0; inp.max = L.years ? LM.MAX[L.id] : Math.round(LM.MAX[L.id] * 100); inp.step = L.years ? 1 : 5; lab.htmlFor = inp.id; out.htmlFor = inp.id;
+    row.appendChild(lab); row.appendChild(out); row.appendChild(inp); leverBox.appendChild(row); leverEl[L.id] = { inp: inp, out: out, L: L };
+    inp.addEventListener('input', function () { S.lv[L.id] = L.years ? +inp.value : +inp.value / 100; queueCustom(); });
+  });
+  $('reset-levers').addEventListener('click', function () { setScenario('trend'); });
+  [[1850, '1850'], [1900, '1900', 1], [1950, '1950'], [2000, '2000', 1], [2026, 'today'], [2050, '2050', 1], [2100, '2100']].forEach(function (t) {
+    const s = el('span', (t[1] === 'today' ? 'now' : '') + (t[2] ? ' opt' : ''), t[1]); s.style.left = ((t[0] - Y0) / (Y1 - Y0) * 100) + '%'; $('railticks').appendChild(s);
+  });
+  SOURCES.forEach(function (s) { const li = el('li'), a = el('a', null, s[0]); a.href = s[1]; li.appendChild(a); $('sources').appendChild(li); });
+  $('m-rain').textContent = 'Rainfall change is the median across ' + regions.precip.models + ' CMIP6 models of the change in annual precipitation per degree of global warming, as a percentage of the 1850–1900 mean in each region. It is drawn at full strength only where at least 80% of the models agree on the direction, and faded elsewhere. Globally, precipitation rises ' + regions.precip.global_pct_per_degC.toFixed(1) + '% per degree in these models. Seasonal shifts and heavier downpours are not shown, and in deserts a large percentage is still very little water.';
+  const hov = $('hover'), markerBox = $('markers'); let hoverAt = null, hoverTick = 0;
+  function placeCard(cx, cy) {
+    hov.hidden = false; const ar = $('app').getBoundingClientRect(), w = hov.offsetWidth, h = hov.offsetHeight;
+    hov.style.left = Math.max(8, Math.min(ar.width - w - 8, cx - ar.left + 16)) + 'px'; hov.style.top = Math.max(8, Math.min(ar.height - h - 8, cy - ar.top + 16)) + 'px';
+  }
+  const tipEls = TIPS.map(function (t) {
+    const d = el('div', 'tp'), sp = el('span', null, t.n + ' '); sp.appendChild(el('em', null, num(t.b) + ' °C')); d.appendChild(el('i')); d.appendChild(sp); markerBox.appendChild(d);
+    function show(e) {
+      const T = lerpArr(active().q50, S.year - Y0); hov.textContent = '';
+      hov.appendChild(el('b', null, t.n)); hov.appendChild(el('div', 'big', 'Threshold ' + num(t.b) + ' °C (' + num(t.lo) + '–' + num(t.hi) + ')'));
+      hov.appendChild(el('small', null, 'At ' + signed(T, 2) + ' °C in ' + Math.round(S.year) + ': ' + (T >= t.b ? 'past the central estimate of the threshold.' : T >= t.lo ? 'inside the range where tipping becomes possible.' : 'below the estimated range.') + ' Central estimate and range from Armstrong McKay et al. 2022.'));
+      hoverAt = null; placeCard(e.clientX, e.clientY);
+    }
+    d.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') show(e); }); d.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hov.hidden = true; });
+    d.addEventListener('click', show);
+    return d;
+  });
+  const emEls = [0, 1, 2, 3, 4].map(function () { const d = el('div', 'em'); markerBox.appendChild(d); return d; });
+
+  /* ---- charts ---- */
+  const tip = $('tip'), MONO = '10.5px IBM Plex Mono, ui-monospace, Menlo, monospace', COND = '11.5px IBM Plex Sans Condensed, IBM Plex Sans, system-ui, sans-serif';
+  function Chart(canvas, o) {
+    const ctx = canvas.getContext('2d'), base = document.createElement('canvas'), bctx = base.getContext('2d');
+    let W = 1, H = 1, d = 1, lo = 0, hi = 1, ser = [], hoverYear = null; const m = { l: 28, r: 98, t: 7, b: 18 };
+    function X(y) { return m.l + (y - Y0) / (Y1 - Y0) * (W - m.l - m.r); }
+    function Yv(v) { return m.t + (hi - v) / (hi - lo) * (H - m.t - m.b); }
+    function path(c, arr, from, to) { c.beginPath(); for (let i = from; i <= to; i++) { const x = X(Y0 + i), y = Yv(arr[i]); if (i === from) c.moveTo(x, y); else c.lineTo(x, y); } }
+    function band(c, a, b, from, to, color, alpha) {
+      c.beginPath(); for (let i = from; i <= to; i++) c.lineTo(X(Y0 + i), Yv(b[i])); for (let i = to; i >= from; i--) c.lineTo(X(Y0 + i), Yv(a[i]));
+      c.closePath(); c.globalAlpha = alpha; c.fillStyle = color; c.fill(); c.globalAlpha = 1;
+    }
+    function drawBase() {
+      const r = canvas.getBoundingClientRect(); if (r.width < 10) return;
+      d = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
+      canvas.width = base.width = Math.round(W * d); canvas.height = base.height = Math.round(H * d);
+      ser = o.series(); const rg = o.range(ser); lo = rg[0]; hi = rg[1];
+      const c = bctx; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
+      c.font = '600 ' + COND; let lw = 0; ser.forEach(function (s) { s.lab = num(s.vals[NALL - 1], o.dec) + '  ' + s.short; lw = Math.max(lw, c.measureText(s.lab).width); }); m.r = Math.ceil(lw) + 24;
+      c.font = MONO; c.textBaseline = 'middle';
+      o.ticks(lo, hi).forEach(function (v) { c.strokeStyle = v === 0 ? 'rgba(200,220,240,.38)' : 'rgba(150,185,220,.13)'; c.lineWidth = 1; c.beginPath(); c.moveTo(m.l, Math.round(Yv(v)) + 0.5); c.lineTo(W - m.r, Math.round(Yv(v)) + 0.5); c.stroke(); c.fillStyle = '#97a6b6'; c.textAlign = 'right'; c.fillText(num(v, 0), m.l - 5, Yv(v)); });
+      c.textBaseline = 'alphabetic'; c.fillStyle = '#7c8b9b'; const used = [];
+      [1850, 2100, 2000, 1900, 1950, 2050].forEach(function (y) {                      /* end labels first; the rest only where they fit */
+        const tw = c.measureText(String(y)).width, x0 = y === 1850 ? X(y) - 2 : y === 2100 ? X(y) - tw + 2 : X(y) - tw / 2;
+        if (used.some(function (u) { return x0 < u[1] + 5 && x0 + tw > u[0] - 5; })) return;
+        used.push([x0, x0 + tw]); c.textAlign = 'left'; c.fillText(String(y), x0, H - 4);
+      });
+      (o.refs || []).forEach(function (rf) { if (rf.v > hi) return; c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.moveTo(m.l, Math.round(Yv(rf.v)) + 0.5); c.lineTo(W - m.r, Math.round(Yv(rf.v)) + 0.5); c.stroke(); c.setLineDash([]); c.fillStyle = '#c9d3de'; c.textAlign = 'left'; c.fillText(rf.label, m.l + 4, Yv(rf.v) - 4); });
+      c.strokeStyle = 'rgba(111,211,255,.35)'; c.beginPath(); c.moveTo(Math.round(X(YN - 1)) + 0.5, m.t); c.lineTo(Math.round(X(YN - 1)) + 0.5, H - m.b); c.stroke();
+      ser.forEach(function (s) { if (s.band) { band(c, s.band.q5, s.band.q95, NH - 1, NALL - 1, s.color, 0.16); band(c, s.band.q17, s.band.q83, NH - 1, NALL - 1, s.color, 0.2); } });
+      c.lineJoin = 'round';
+      ser.forEach(function (s) { if (s.active) return; c.strokeStyle = s.color; c.globalAlpha = 0.8; c.lineWidth = 1.4; path(c, s.vals, NH - 1, NALL - 1); c.stroke(); c.globalAlpha = 1; });
+      c.strokeStyle = '#c9d3de'; c.lineWidth = 1.6; path(c, ser[0].vals, 0, NH - 1); c.stroke();
+      ser.forEach(function (s) { if (!s.active) return; c.strokeStyle = s.color; c.lineWidth = 2.3; path(c, s.vals, NH - 1, NALL - 1); c.stroke(); });
+      const labs = ser.map(function (s) { return { s: s, y: Yv(s.vals[NALL - 1]) }; }).sort(function (a, b) { return a.y - b.y; });
+      for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 13) labs[i].y = labs[i - 1].y + 13;
+      for (let i = labs.length - 1; i >= 0; i--) { const lim = H - m.b - 4 - (labs.length - 1 - i) * 13; if (labs[i].y > lim) labs[i].y = lim; }
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      labs.forEach(function (l) { c.fillStyle = l.s.color; c.fillRect(W - m.r + 5, l.y - 1, 8, 2); c.fillStyle = l.s.active ? '#e8eef5' : '#97a6b6'; c.font = (l.s.active ? '600 ' : '500 ') + COND; c.fillText(l.s.lab, W - m.r + 17, l.y); });
+      draw(S.year);
+    }
+    function draw(year) {
+      if (W < 10) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(base, 0, 0); ctx.setTransform(d, 0, 0, d, 0, 0);
+      const a = ser.filter(function (s) { return s.active; })[0] || ser[0], x = X(year), v = lerpArr(a.vals, year - Y0);
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, m.t); ctx.lineTo(x, H - m.b); ctx.stroke();
+      ctx.fillStyle = year >= YN - 1 ? a.color : '#c9d3de'; ctx.strokeStyle = '#04070c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, Yv(v), 4.5, 0, 6.3); ctx.fill(); ctx.stroke();
+      if (hoverYear !== null) { const hx = X(hoverYear); ctx.strokeStyle = 'rgba(111,211,255,.85)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(hx, m.t); ctx.lineTo(hx, H - m.b); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    function showTip(e) {
+      const r = canvas.getBoundingClientRect(), yr = Math.round(Y0 + (e.clientX - r.left - m.l) / (W - m.l - m.r) * (Y1 - Y0));
+      if (yr < Y0 || yr > Y1) { hoverYear = null; tip.hidden = true; draw(S.year); return; }
+      hoverYear = yr; draw(S.year); tip.textContent = ''; tip.appendChild(el('div', 't', String(yr) + (yr < YN ? ' · history' : '')));
+      const i = yr - Y0, act = ser.filter(function (s) { return s.active; })[0];
+      (yr < YN ? [{ name: 'All pathways', color: '#c9d3de', vals: ser[0].vals, band: act ? act.band : null, active: true }] : ser).forEach(function (s) {
+        const row = el('div', 'row'), k = el('i'); k.style.setProperty('--c', s.color); row.appendChild(k);
+        row.appendChild(el('span', null, s.name)); row.appendChild(el('b', null, num(s.vals[i], o.dec2) + (s.band && s.active ? ' (' + num(s.band.q5[i], 1) + '–' + num(s.band.q95[i], 1) + ')' : ''))); tip.appendChild(row);
+      });
+      tip.hidden = false; const tw = tip.offsetWidth, th = tip.offsetHeight;
+      tip.style.left = Math.max(8, Math.min(window.innerWidth - tw - 8, e.clientX - tw - 14)) + 'px'; tip.style.top = Math.max(8, e.clientY - th - 12) + 'px';
+    }
+    canvas.addEventListener('pointermove', showTip); canvas.addEventListener('pointerdown', showTip);
+    canvas.addEventListener('pointerleave', function () { hoverYear = null; tip.hidden = true; draw(S.year); });
+    return { drawBase: drawBase, draw: draw };
+  }
+  function chartSeries(field, withBand) {
+    return ['trend', 'max', 'plan', 'custom'].filter(function (k) { return S.series[k]; }).map(function (k) {
+      const s = S.series[k]; return { name: SC[k].name, short: SC[k].short, color: SC[k].color, vals: s[field], active: k === S.scen, band: withBand && k === S.scen ? s : null };
+    });
+  }
+  const chT = Chart($('c-temp'), {
+    series: function () { return chartSeries('q50', true); }, dec: 1, dec2: 2, refs: [{ v: 1.5, label: '1.5 °C' }, { v: 2, label: '2 °C' }],
+    range: function (ser) { let mx = 3; ser.forEach(function (s) { mx = Math.max(mx, s.vals[NALL - 1] + 0.3); if (s.band) for (let i = NH; i < NALL; i++) mx = Math.max(mx, s.band.q95[i] + 0.15); }); return [-0.25, Math.min(6, Math.ceil(mx * 2) / 2)]; },
+    ticks: function (lo, hi) { const t = []; for (let v = 0; v <= hi; v++) t.push(v); return t; }
+  });
+  const chE = Chart($('c-emis'), {
+    series: function () { return chartSeries('net', false); }, dec: 0, dec2: 1,
+    range: function (ser) { let mn = 0; ser.forEach(function (s) { for (let i = NH; i < NALL; i++) mn = Math.min(mn, s.vals[i]); }); return [Math.floor((mn - 2) / 10) * 10, 50]; },
+    ticks: function (lo, hi) { const t = []; for (let v = Math.ceil(lo / 10) * 10; v <= hi; v += 10) t.push(v); return t; }
+  });
+  function legends() {
+    const lg = $('lg-t'); lg.textContent = '';
+    function item(color, text, cls) { const s = el('span'), i = el('i', cls); i.style.setProperty('--c', color); s.appendChild(i); s.appendChild(document.createTextNode(text)); lg.appendChild(s); }
+    item('#c9d3de', 'History');
+    ['trend', 'max', 'plan', 'custom'].forEach(function (k) { if (S.series[k]) item(SC[k].color, SC[k].short); });
+    item(SC[S.scen].color, '5–95% and 17–83% of the ensemble', 'band');
+  }
+
+  /* ---- updates ---- */
+  let customTimer = null;
+  function queueCustom() {
+    syncLevers(); if (customTimer) return;
+    customTimer = setTimeout(function () { customTimer = null; S.series.custom = runLevers(S.lv); S.scen = 'custom'; refreshScenario(); }, 50);
+  }
+  function setScenario(k) {
+    if (k === 'custom') { if (!S.series.custom) S.series.custom = runLevers(S.lv); S.scen = 'custom'; }
+    else { S.scen = k; S.lv = Object.assign({}, LM.presets[k]); }
+    syncLevers(); refreshScenario();
+  }
+  function syncLevers() {
+    Object.keys(leverEl).forEach(function (id) {
+      const L = leverEl[id].L, v = S.lv[id]; leverEl[id].inp.value = L.years ? v : Math.round(v * 100);
+      if (L.years) leverEl[id].out.textContent = v === 0 ? 'none' : v + ' yr';
+      else { const gt = LM.effect(id, S.lv, 2050); leverEl[id].out.textContent = Math.round(v * 100) + '% · ' + (gt > 0.05 ? '−' + gt.toFixed(1) : '0') + ' Gt'; }
+    });
+  }
+  function refreshScenario() {
+    const s = active(), r = s.res;
+    Object.keys(scenBtn).forEach(function (k) { scenBtn[k].b.setAttribute('aria-checked', String(k === S.scen)); scenBtn[k].v.textContent = S.series[k] ? num(S.series[k].q50[NALL - 1], 1) + ' °C' : 'set levers'; });
+    $('scen-desc').textContent = SC[S.scen].desc;
+    $('o-2100').textContent = num(r.q50[NF - 1], 2) + ' °C (' + num(r.q5[NF - 1], 1) + '–' + num(r.q95[NF - 1], 1) + ')';
+    $('o-peak').textContent = r.stillRising ? 'still rising in 2100' : num(r.peak.q50, 2) + ' °C near ' + r.peakYear;
+    $('o-x15').textContent = r.cross15 ? String(r.cross15) : 'not before 2100'; $('o-x20').textContent = r.cross20 ? String(r.cross20) : 'not before 2100';
+    $('o-nz').textContent = s.netZero ? String(s.netZero) : 'not before 2100'; $('o-cum').textContent = Math.round(s.cum[NALL - 1]).toLocaleString('en-US') + ' Gt';
+    [['15', 1.5], ['20', 2], ['30', 3]].forEach(function (p) { const v = r.pPeak[p[1]], pc = v > 0.995 ? '>99%' : v < 0.005 ? '<1%' : Math.round(v * 100) + '%'; $('p-' + p[0]).style.width = Math.round(v * 100) + '%'; $('pv-' + p[0]).textContent = pc; });
+    const tb = $('tbl').tBodies[0]; tb.textContent = '';
+    [1900, 1950, 2000, 2025, 2030, 2040, 2050, 2060, 2070, 2080, 2090, 2100].forEach(function (y) {
+      const i = y - Y0, tr = el('tr'); [String(y), num(s.q50[i], 2), num(s.q5[i], 2) + '–' + num(s.q95[i], 2), num(s.co2[i], 0), num(s.net[i], 1), num(s.sl[i] / 10, 0)].forEach(function (t) { tr.appendChild(el('td', null, t)); }); tb.appendChild(tr);
+    });
+    legends(); chT.drawBase(); chE.drawBase(); render(true);
+  }
+  function applyLayers() {
+    Object.keys(S.layers).forEach(function (k) { if (k in globe.layers) globe.layers[k] = S.layers[k]; if (chipEl[k]) chipEl[k].setAttribute('aria-pressed', String(!!S.layers[k])); });
+    globe.setLayers();
+    const mode = S.layers.temp ? 'temp' : S.layers.rain ? 'rain' : null; $('templegend').style.display = mode ? '' : 'none';
+    if (mode) {
+      const stops = mode === 'temp' ? TEMP_STOPS.filter(function (s) { return s[0] >= -1; }) : RAIN_STOPS, a = mode === 'temp' ? -1 : -40, w = mode === 'temp' ? 9 : 80;
+      $('tempbar').style.background = 'linear-gradient(90deg,' + stops.map(function (s) { return s[1] + ' ' + ((s[0] - a) / w * 100).toFixed(1) + '%'; }).join(',') + ')';
+      const tk = $('tempticks'); tk.textContent = '';
+      (mode === 'temp' ? [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8+']] : [[-40, '−40%'], [-20, '−20%'], [0, '0'], [20, '+20%'], [40, '+40%']]).forEach(function (t, i, arr) {
+        const e = el('span', null, t[1]); e.style.left = ((t[0] - a) / w * 100) + '%'; if (i === 0 && mode === 'rain') e.style.transform = 'none'; if (i === arr.length - 1) e.style.transform = 'translateX(-100%)'; tk.appendChild(e);
+      });
+      $('tempcap').textContent = mode === 'temp' ? 'Local warming since 1850–1900, °C (CMIP6 regional pattern × global mean)' : 'Change in annual rainfall since 1850–1900: brown drier, teal wetter. Faded where under 80% of models agree.';
+    }
+    const fk = $('flowkey'); fk.textContent = '';
+    function key(color, text, cls) { const s = el('span'), i = el('i', cls); i.style.setProperty('--c', color); s.appendChild(i); s.appendChild(document.createTextNode(text)); fk.appendChild(s); }
+    if (S.layers.wind) key('#9edbff', 'Winds: NOAA GFS, 31 Jan 2014');
+    if (S.layers.ocean) key('#40ffd1', 'Currents: OSCAR, 31 Jan 2014');
+    if (S.layers.co2) key('#c98bff', 'CO₂ plumes: illustrative, scaled to national emissions');
+    if (S.layers.tipping) { key('#b9c5d2', 'Tipping element: below range', 'dm'); key('#fbb315', 'in range', 'dm f'); key('#dc3c3d', 'past central estimate', 'dm f'); }
+    if (S.layers.reefs) key('#1af2cc', 'Coral reefs: teal alive, white bleached');
+    render(true); if (globe.resize) globe.resize();
+  }
+  const cE = new Float32Array(countries.countries.length); let lastYearInt = -1, topEm = [];
+  function countryEmis(year, s) {
+    const C = countries.countries, yrs = countries.years;
+    if (year <= countries.last) { let j = 0; while (j < yrs.length - 2 && yrs[j + 1] < year) j++; const f = Math.max(0, Math.min(1, (year - yrs[j]) / (yrs[j + 1] - yrs[j]))); for (let i = 0; i < C.length; i++) cE[i] = C[i].e[j] + (C[i].e[j + 1] - C[i].e[j]) * f; }
+    else { const ratio = Math.max(0, lerpArr(s.fossil, year - Y0)) / s.fossil[countries.last - Y0], n = yrs.length - 1; for (let i = 0; i < C.length; i++) cE[i] = C[i].e[n] * ratio; }
+    let tot = 0; for (let i = 0; i < C.length; i++) tot += cE[i];
+    topEm = Array.from(cE).map(function (v, i) { return [v, i]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 5);
+    return tot / 1000;
+  }
+  const pr = { x: 0, y: 0, visible: false };
+  function render(force) {
+    const s = active(), x = S.year - Y0, t50 = lerpArr(s.q50, x), t5 = lerpArr(s.q5, x), t95 = lerpArr(s.q95, x), ice = lerpArr(s.ice, x);
+    globe.setClimate(t50, S.layers.ice ? ice : 0);
+    const yi = Math.round(S.year);
+    if (yi !== lastYearInt || force) {
+      lastYearInt = yi; const tot = countryEmis(S.year, s); globe.setEmitters(cE, tot);
+      $('r-year').textContent = String(yi); $('yr').value = yi; $('yr').setAttribute('aria-valuetext', String(yi));
+      $('r-t').textContent = signed(t50, 2); $('r-tr').textContent = '5–95%: ' + num(t5, 2) + ' to ' + num(t95, 2);
+      $('mini-y').textContent = String(yi); $('mini-t').textContent = signed(t50, 2) + ' °C'; $('mini-s').textContent = SC[S.scen].name;
+      $('g-dot').style.left = Math.max(0, Math.min(100, t50 / 4 * 100)) + '%'; $('g-band').style.left = Math.max(0, t5 / 4 * 100) + '%'; $('g-band').style.width = Math.max(0.5, Math.min(100, t95 / 4 * 100) - Math.max(0, t5 / 4 * 100)) + '%';
+      const r = s.res, st = $('status'); st.textContent = '';
+      if (yi < YN) st.appendChild(document.createTextNode('History: the forced trend, without year-to-year weather.'));
+      else if (t50 >= 2) { st.appendChild(el('b', null, 'Above 2 °C')); st.appendChild(document.createTextNode(' since ' + r.cross20 + ' on this pathway.')); }
+      else if (t50 >= 1.5) { st.appendChild(el('b', null, 'Above 1.5 °C')); st.appendChild(document.createTextNode(' since ' + r.cross15 + (r.cross20 ? '; 2 °C follows in ' + r.cross20 + '.' : '; the median stays below 2 °C.'))); }
+      else st.appendChild(document.createTextNode('Below 1.5 °C for now' + (r.cross15 ? '; crossed in ' + r.cross15 + ' on this pathway.' : '.')));
+      $('t-co2').textContent = num(lerpArr(s.co2, x), 0); $('t-co2s').textContent = 'Before industry: 278 ppm';
+      const fo = lerpArr(s.fossil, x), lu = lerpArr(s.luc, x), cdv = lerpArr(s.cdr, x);
+      $('t-net').textContent = num(fo + lu - cdv, 1); $('t-nets').textContent = 'Fossil ' + num(fo, 1) + ' · land ' + num(lu, 1) + (cdv > 0.05 ? ' · removal −' + cdv.toFixed(1) : '');
+      const sl = lerpArr(s.sl, x); $('t-sl').textContent = yi < 1905 ? '0' : '+' + num(sl / 10, 0);
+      $('t-sls').textContent = yi <= 2025 ? 'Above the 1900 level (observed)' : 'Above 1900; likely ' + num((230 + (sl - 230) * 0.75) / 10, 0) + '–' + num((230 + (sl - 230) * 1.4) / 10, 0) + ' cm';
+      $('t-ice').textContent = num(ice, 1); $('t-ices').textContent = t50 >= 2.2 ? 'Ice-free Septembers expected' : t50 >= 1.5 ? 'Inside the 1.5–2.2 °C ice-free window' : 'September minimum; 4.6 in 2025';
+      const hf = t50 <= 0 ? 1 : pw(HEAT, t50); $('t-heat').textContent = num(hf, 1) + (t50 > 4 ? '+' : ''); $('t-heats').textContent = 'A once-a-decade heat extreme of 1850–1900';
+      const cum = yi < YN ? 0 : lerpArr(s.cum, x); $('t-cum').textContent = Math.round(cum).toLocaleString('en-US');
+      [['15', 15], ['17', 17], ['20', 20]].forEach(function (b) { const f = cum / BUDGET[b[1]], e = $('b-' + b[0]); e.style.width = Math.max(0, Math.min(100, f * 100)) + '%'; e.className = 'fill' + (f >= 1 ? ' over' : ''); $('bv-' + b[0]).textContent = f >= 1 ? 'spent' : Math.max(0, Math.round(f * 100)) + '%'; });
+      TIPS.forEach(function (t, i) { tipEls[i].className = 'tp ' + (t50 >= t.b ? 'likely' : t50 >= t.lo ? 'possible' : 'below'); });
+      topEm.forEach(function (e, i) { const tx = countries.countries[e[1]].name.replace(' of America', '') + ' ' + (e[0] / 1000).toFixed(1) + ' Gt'; if (emEls[i].textContent !== tx) { emEls[i].textContent = tx; emEls[i].style.display = ''; emW[i] = emEls[i].offsetWidth; } });
+    }
+    chT.draw(S.year); chE.draw(S.year);
+  }
+  const tipW = new Float32Array(TIPS.length), emW = new Float32Array(5), boxes = []; let widthsFor = '';
+  function measureLabels() { tipEls.forEach(function (d, i) { d.classList.remove('nolabel'); d.style.display = ''; tipW[i] = d.offsetWidth; }); }
+  function free(x, y, w, h) { for (let i = 0; i < boxes.length; i++) { const b = boxes[i]; if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]) return false; } boxes.push([x, y, w, h]); return true; }
+  const tipOrder = TIPS.map(function (t, i) { return i; }); let edgeL = 0, edgeR = 1e4;
+  function placeMarkers() {
+    boxes.length = 0; const T = lerpArr(active().q50, S.year - Y0);
+    tipOrder.sort(function (a, b) { return (T >= TIPS[b].b ? 2 : T >= TIPS[b].lo ? 1 : 0) - (T >= TIPS[a].b ? 2 : T >= TIPS[a].lo ? 1 : 0) || a - b; });
+    tipOrder.forEach(function (i) {
+      const t = TIPS[i], d = tipEls[i]; globe.project(t.lon, t.lat, pr);
+      if (!S.layers.tipping || !pr.visible) { d.style.display = 'none'; return; }
+      d.style.display = ''; d.style.transform = 'translate(' + pr.x.toFixed(1) + 'px,' + (pr.y - 11).toFixed(1) + 'px)';
+      d.classList.toggle('nolabel', pr.x + tipW[i] > edgeR || !free(pr.x - 8, pr.y - 12, tipW[i] + 10, 24));
+    });
+    emEls.forEach(function (d, i) {
+      const e = topEm[i]; if (!e || !S.layers.co2 || e[0] < 150) { d.style.display = 'none'; return; }
+      const c = countries.countries[e[1]]; globe.project(c.lon, c.lat, pr);
+      const x = pr.x + globe.emitterSize(e[0]) * globe.pointScale() / 2 + 5, y = pr.y - 9;
+      if (pr.visible && x + emW[i] < edgeR && free(x - 2, y - 2, emW[i] + 4, 22)) { d.style.display = ''; d.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; } else d.style.display = 'none';
+    });
+  }
+  function setPlaying(p) { S.playing = p; $('play').textContent = p ? '❚❚' : '▶'; $('play').setAttribute('aria-label', p ? 'Pause timeline' : 'Play timeline'); }
+  globe.onFrame(function (dt) {
+    if (S.playing) { S.year += S.speed * dt; if (S.year >= Y1) { S.year = Y1; setPlaying(false); } render(false); }
+    placeMarkers();
+    if (hoverAt && !hov.hidden && ++hoverTick % 8 === 0) regionInfo(hoverAt[0], hoverAt[1]);       /* keep the card true while the globe turns or the year runs */
+  });
+
+  /* ---- controls ---- */
+  $('play').addEventListener('click', function () { if (!S.playing && S.year >= Y1 - 0.5) S.year = Y0; setPlaying(!S.playing); });
+  $('yr').addEventListener('input', function () { S.year = +$('yr').value; setPlaying(false); render(true); });
+  $('today').addEventListener('click', function () { S.year = YN; setPlaying(false); render(true); });
+  $('speed').addEventListener('change', function () { S.speed = +$('speed').value; });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { $('methods').hidden = true; hov.hidden = true; ['left', 'right'].forEach(function (w) { $(w).classList.remove('open'); $('btn-' + w).setAttribute('aria-expanded', 'false'); }); }
+    if (e.key === ' ' && !/INPUT|BUTTON|SELECT|SUMMARY|A/.test(document.activeElement.tagName)) { e.preventDefault(); $('play').click(); }
+  });
+  $('btn-methods').addEventListener('click', function () { $('methods').hidden = false; $('m-close').focus(); });
+  $('m-close').addEventListener('click', function () { $('methods').hidden = true; $('btn-methods').focus(); });
+  $('methods').addEventListener('click', function (e) { if (e.target === $('methods')) $('methods').hidden = true; });
+  function drawer(which) {
+    const other = which === 'left' ? 'right' : 'left', open = !$(which).classList.contains('open');
+    $(which).classList.toggle('open', open); $(other).classList.remove('open');
+    $('btn-' + which).setAttribute('aria-expanded', String(open)); $('btn-' + other).setAttribute('aria-expanded', 'false');
+    if (which === 'right' && open) { chT.drawBase(); chE.drawBase(); }
+  }
+  $('btn-left').addEventListener('click', function () { drawer('left'); }); $('btn-right').addEventListener('click', function () { drawer('right'); });
+  document.addEventListener('pointerdown', function (e) { if (!(e.target.closest && e.target.closest('.tp'))) { hov.hidden = true; hoverAt = null; } }, true);
+  function regionInfo(cx, cy) {
+    const p = globe.pick(cx, cy); hoverAt = p ? [cx, cy] : null; if (!p) { hov.hidden = true; return; }
+    const c = Math.max(0, Math.min(359, Math.floor(p.lon + 180))), r = Math.max(0, Math.min(179, Math.floor(90 - p.lat))), i = (r * 360 + c) * 4, reg = regions.regions[regData[i]];
+    const fac = patData[i] / 255 * 4, s = active(), x = S.year - Y0, land = regData[i + 1] > 127, T = lerpArr(s.q50, x);
+    const pp = (prData[i] / 255 * regions.precip.scale + regions.precip.offset) * T, ag = prData[i + 1] / 255;
+    hov.textContent = ''; hov.appendChild(el('b', null, (reg ? regionName(reg.n) : 'Open ocean') + ' · ' + (land ? 'land' : 'sea')));
+    hov.appendChild(el('div', 'big', signed(fac * T, 1) + ' °C in ' + Math.round(S.year)));
+    hov.appendChild(el('small', null, 'Range ' + num(fac * lerpArr(s.q5, x), 1) + ' to ' + num(fac * lerpArr(s.q95, x), 1) + ' °C. Warms ' + fac.toFixed(2) + ' times the global mean.'));
+    hov.appendChild(el('small', null, ag >= 0.8 ? 'Rainfall ' + signed(pp, 0) + '% (' + Math.round(ag * 100) + '% of models agree on the direction).' : 'Rainfall: models do not agree on the direction here.'));
+    placeCard(cx, cy);
+  }
+  globe.onHover = regionInfo; globe.onClick = regionInfo; globe.onLeave = function () { hov.hidden = true; hoverAt = null; };
+  function onResize() {
+    const sr = $('stage').getBoundingClientRect(), ar = $('app').getBoundingClientRect(); edgeL = sr.left - ar.left; edgeR = sr.right - ar.left - 4;
+    globe.resize(); chT.drawBase(); chE.drawBase();
+  }
+  window.addEventListener('resize', onResize);
+  document.addEventListener('visibilitychange', function () { globe.setPaused(document.hidden); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { chT.drawBase(); chE.drawBase(); measureLabels(); emEls.forEach(function (d, i) { d.style.display = ''; emW[i] = d.offsetWidth; }); });
+
+  measureLabels(); syncLevers(); globe.start(); applyLayers(); onResize(); refreshScenario();
+  await breathe();
+  for (let w = 0, t0 = performance.now(); w < 150 && performance.now() - t0 < 600; w += 15) { globe.warm(15); await breathe(); }   /* develop the trails before the page appears, unless the device is slow */
+  $('loading').hidden = true;
+  window.__sim = { S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, ready: true };
+  } catch (e) { fail('The page hit a problem while starting (' + (e && e.message ? e.message : e) + '). Reload to try again.'); throw e; }
+})();
+
+</script>
+</body>
+</html>
