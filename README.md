@@ -4,7 +4,7 @@ An interactive 3D Earth that runs the FaIR climate model in your browser. Pick a
 
 ![Climate Crisis Globe in 2100 on the current-trend pathway](docs/og.png)
 
-Live page: https://sesu-energy.github.io/climate-crisis-globe/
+Live page: https://climate.sesu.ai/
 
 Published by [SESU](https://sesu.ai).
 
@@ -74,7 +74,7 @@ Then open http://localhost:8000. The 3D view needs WebGL. three.js (r187) and th
 `docs/index.html` is assembled from the files in `src`:
 
 ```
-python3 build.py --public --out docs --site-url https://sesu-energy.github.io/climate-crisis-globe/
+python3 build.py --public --out docs --site-url https://climate.sesu.ai/
 ```
 
 ## Rebuilding the data

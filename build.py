@@ -2,14 +2,15 @@
 """Assemble the site: one HTML page with inlined styles and scripts, next to its images and data.
 
   python3 build.py                      private working build into dist/
-  python3 build.py --public --out docs --site-url https://sesu-energy.github.io/climate-crisis-globe/
+  python3 build.py --public --out docs --site-url https://climate.sesu.ai/
 
 --public keeps the blocks marked <!--PUBLIC: ... :PUBLIC--> in src/index.html and drops source lines marked /*PRIVATE*/.
+When the site URL is a custom domain it also writes the CNAME file that GitHub Pages reads.
 """
 import argparse, os, re, shutil
 H = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
-ap.add_argument('--public', action='store_true'); ap.add_argument('--out', default='dist'); ap.add_argument('--site-url', default='https://sesu-energy.github.io/climate-crisis-globe/')
+ap.add_argument('--public', action='store_true'); ap.add_argument('--out', default='dist'); ap.add_argument('--site-url', default='https://climate.sesu.ai/')
 args = ap.parse_args()
 src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
@@ -30,6 +31,9 @@ html = html.replace('<!--SCRIPTS-->', scripts)
 D = os.path.join(H, args.out)
 os.makedirs(os.path.join(D, 'data'), exist_ok=True); os.makedirs(os.path.join(D, 'img'), exist_ok=True)
 open(os.path.join(D, 'index.html'), 'w', encoding='utf-8').write(html)
+host = re.sub(r'^https?://', '', args.site_url).split('/')[0]
+if args.public and not host.endswith('.github.io'):
+    open(os.path.join(D, 'CNAME'), 'w', encoding='utf-8').write(host + '\n')   # the custom domain GitHub Pages serves this folder at
 for f in ('ensemble.json', 'engine.json'):
     s, d = os.path.join(H, 'data', f), os.path.join(D, 'data', f)
     if os.path.exists(s) and os.path.abspath(s) != os.path.abspath(d):
