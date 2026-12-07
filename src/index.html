@@ -232,6 +232,8 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 #gauge .mk span{position:absolute;top:-5px;left:3px;font:10px var(--f-mono);color:var(--muted)}
 #status{grid-column:1/-1;font-size:12.5px;color:var(--muted);min-height:18px}
 #status b{color:var(--text);font-weight:500}
+#r-obs{grid-column:1/-1;font-size:12px;color:var(--muted);line-height:1.4}
+#r-obs:empty{display:none}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:1px;padding:0;overflow:hidden;background:var(--rule)}
 .tile{background:rgba(9,14,21,.93);padding:9px 12px;min-width:0}
 .tile .v{font:500 19px/1.15 var(--f-mono);margin-top:4px}
@@ -266,6 +268,7 @@ th:first-child,td:first-child{text-align:left}
     <div class="warm"><div class="lbl">Global warming</div><div class="v num"><span id="r-t">–</span><small> °C</small></div><div class="r" id="r-tr">–</div></div>
     <div id="gauge" aria-hidden="true"><div class="track"></div><div class="mk" style="left:37.5%"><span>1.5</span></div><div class="mk" style="left:50%"><span>2.0</span></div><div class="band" id="g-band"></div><div class="dot" id="g-dot"></div></div>
     <div id="status"></div>
+    <div id="r-obs"></div>
   </section>
   <section class="card chart">
     <h2>Global warming, °C above 1850–1900</h2>
@@ -372,7 +375,8 @@ window.addEventListener('error', function (e) {
     <h3>Climate engine</h3>
     <p>The page runs the equations of FaIR v2.2.5 for carbon dioxide, methane, nitrous oxide, aerosols, ozone and a three-layer energy balance, with the fair-calibrate v1.4.1 ensemble: 841 parameter sets constrained to observed warming, ocean heat uptake and the IPCC AR6 assessed ranges. In this ensemble the equilibrium climate sensitivity is 3.0 °C (5–95%: 2.0–5.0) and the transient response 1.8 °C (1.3–2.4). Halogenated gases, solar and volcanic forcing are prescribed from full FaIR runs.</p>
     <p>The browser engine was checked against FaIR itself for the three preset pathways. Member by member, temperatures in 2050 and 2100 differ by less than 0.001 °C, and the ensemble percentiles agree within 0.004 °C in every year.</p>
-    <p>Temperatures are the human-caused and naturally forced trend relative to 1850–1900, without year-to-year weather. A single observed year can sit 0.1 to 0.2 °C above or below it.</p>
+    <p>Temperatures are the human-caused and naturally forced trend relative to 1850–1900, without year-to-year weather. A single observed year can sit 0.1 to 0.2 °C above or below it. WMO puts January to September 2026 at 1.47 °C, with a strong El Niño building late in the year; the page shows that figure beside the model for today.</p>
+    <p>The ensemble median puts 2025 at 1.36 °C, close to the 1.37 °C of human-caused warming in Indicators of Global Climate Change 2025. On the current trend it then warms by 0.22 °C per decade, slower than the 0.27 °C per decade that IGCC measured for 2016–2025. The median therefore crosses 1.5 °C in 2032, about two years after IGCC’s estimate of around 2030.</p>
     <h3>Pathways and levers</h3>
     <p>The three presets come from the companion report listed under Sources. <b>Current trend:</b> fossil CO₂ peaks in 2028 and falls to 20 Gt a year by 2100. <b>Renewables + capture only:</b> clean power, carbon capture and removal at their realistic maximum, everything else on trend. <b>Integrated strategy:</b> net-zero CO₂ in 2054, methane emissions down 44% by 2050, forests a net sink, 5 Gt of removal a year by 2100.</p>
     <p>Each lever scales one group of measures between the trend (0%) and the strategy (100%). The top of each slider is the ceiling taken from the literature reviewed in the report. Capture at source cannot exceed 60% of the fossil CO₂ that remains. Fossil methane falls with fossil power. Aerosol and ozone precursors follow fossil fuel use down to the non-fossil share left in FaIR’s lowest scenario, so cutting fossil fuels also removes some aerosol cooling.</p>
@@ -382,15 +386,16 @@ window.addEventListener('error', function (e) {
     <h3>Impact indicators</h3>
     <ul>
       <li><b>Sea level.</b> Observed rise to 2025 (23 cm since 1901), then 3.3 mm a year for each degree above 0.22 °C. The constants are fitted to the IPCC AR6 median projections for SSP1-2.6 and SSP2-4.5 and give 3.8 mm a year today, as observed. The range follows the AR6 likely range. Ice-sheet instability is not included, and the rise continues for centuries after 2100.</li>
-      <li><b>Arctic sea-ice minimum.</b> Anchored to NSIDC observations (4.60 million km² in 2025; 6.22 on average in 1981–2010) and to an ice-free threshold between 1.5 and 2.2 °C (Poltronieri et al. 2024).</li>
+      <li><b>Arctic sea-ice minimum.</b> Anchored to NSIDC observations (4.60 million km² in 2025; 6.22 on average in 1981–2010) and to an ice-free threshold between 1.5 and 2.2 °C (Poltronieri et al. 2024). The 2026 minimum, on 12 September, was again 4.60 million km².</li>
       <li><b>Extreme heat.</b> How often a 1-in-10-year hot extreme of 1850–1900 now occurs, interpolated from IPCC AR6 WGI Figure SPM.6: 2.8 times at 1 °C, 4.1 at 1.5 °C, 5.6 at 2 °C, 9.4 at 4 °C.</li>
       <li><b>Carbon budgets.</b> Remaining budgets from 2026 for a 50% chance: 130 Gt (1.5 °C), 500 Gt (1.7 °C) and 1,050 Gt (2 °C), from Indicators of Global Climate Change 2025.</li>
-      <li><b>Tipping elements.</b> Threshold ranges from Armstrong McKay et al. (2022). A marker turns amber when median warming enters the range and red past the central estimate. Crossing a threshold starts a change that can take decades to millennia to play out.</li>
+      <li><b>Tipping elements.</b> Threshold ranges from Armstrong McKay et al. (2022), except warm-water coral reefs. For those the page uses the Global Tipping Points Report 2025: a tipping point near 1.2 °C (1.0–1.5 °C), which the world has already passed. A marker turns amber when median warming enters the range and red past the central estimate. Crossing a threshold starts a change that can take decades to millennia to play out.</li>
       <li><b>Coral reefs.</b> Markers bleach between 1.0 and 2.0 °C so that 80% are lost at 1.5 °C and 99% at 2 °C (IPCC SR1.5: 70–90% and more than 99%).</li>
     </ul>
     <h3>Limits</h3>
     <ul>
       <li>This is an emulator-driven view. It is not a full Earth system model, and not an operational digital twin such as the EU’s Destination Earth.</li>
+      <li>Over the next decade the ensemble warms more slowly than human-caused warming has risen recently (0.22 against 0.27 °C per decade), so crossings such as 1.5 °C may come about two years earlier than shown.</li>
       <li>Future national emissions keep each country’s 2025 share of the global total.</li>
       <li>Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.</li>
     </ul>

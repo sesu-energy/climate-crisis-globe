@@ -232,6 +232,8 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 #gauge .mk span{position:absolute;top:-5px;left:3px;font:10px var(--f-mono);color:var(--muted)}
 #status{grid-column:1/-1;font-size:12.5px;color:var(--muted);min-height:18px}
 #status b{color:var(--text);font-weight:500}
+#r-obs{grid-column:1/-1;font-size:12px;color:var(--muted);line-height:1.4}
+#r-obs:empty{display:none}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:1px;padding:0;overflow:hidden;background:var(--rule)}
 .tile{background:rgba(9,14,21,.93);padding:9px 12px;min-width:0}
 .tile .v{font:500 19px/1.15 var(--f-mono);margin-top:4px}
@@ -266,6 +268,7 @@ th:first-child,td:first-child{text-align:left}
     <div class="warm"><div class="lbl">Global warming</div><div class="v num"><span id="r-t">–</span><small> °C</small></div><div class="r" id="r-tr">–</div></div>
     <div id="gauge" aria-hidden="true"><div class="track"></div><div class="mk" style="left:37.5%"><span>1.5</span></div><div class="mk" style="left:50%"><span>2.0</span></div><div class="band" id="g-band"></div><div class="dot" id="g-dot"></div></div>
     <div id="status"></div>
+    <div id="r-obs"></div>
   </section>
   <section class="card chart">
     <h2>Global warming, °C above 1850–1900</h2>
@@ -372,7 +375,8 @@ window.addEventListener('error', function (e) {
     <h3>Climate engine</h3>
     <p>The page runs the equations of FaIR v2.2.5 for carbon dioxide, methane, nitrous oxide, aerosols, ozone and a three-layer energy balance, with the fair-calibrate v1.4.1 ensemble: 841 parameter sets constrained to observed warming, ocean heat uptake and the IPCC AR6 assessed ranges. In this ensemble the equilibrium climate sensitivity is 3.0 °C (5–95%: 2.0–5.0) and the transient response 1.8 °C (1.3–2.4). Halogenated gases, solar and volcanic forcing are prescribed from full FaIR runs.</p>
     <p>The browser engine was checked against FaIR itself for the three preset pathways. Member by member, temperatures in 2050 and 2100 differ by less than 0.001 °C, and the ensemble percentiles agree within 0.004 °C in every year.</p>
-    <p>Temperatures are the human-caused and naturally forced trend relative to 1850–1900, without year-to-year weather. A single observed year can sit 0.1 to 0.2 °C above or below it.</p>
+    <p>Temperatures are the human-caused and naturally forced trend relative to 1850–1900, without year-to-year weather. A single observed year can sit 0.1 to 0.2 °C above or below it. WMO puts January to September 2026 at 1.47 °C, with a strong El Niño building late in the year; the page shows that figure beside the model for today.</p>
+    <p>The ensemble median puts 2025 at 1.36 °C, close to the 1.37 °C of human-caused warming in Indicators of Global Climate Change 2025. On the current trend it then warms by 0.22 °C per decade, slower than the 0.27 °C per decade that IGCC measured for 2016–2025. The median therefore crosses 1.5 °C in 2032, about two years after IGCC’s estimate of around 2030.</p>
     <h3>Pathways and levers</h3>
     <p>The three presets come from the companion report listed under Sources. <b>Current trend:</b> fossil CO₂ peaks in 2028 and falls to 20 Gt a year by 2100. <b>Renewables + capture only:</b> clean power, carbon capture and removal at their realistic maximum, everything else on trend. <b>Integrated strategy:</b> net-zero CO₂ in 2054, methane emissions down 44% by 2050, forests a net sink, 5 Gt of removal a year by 2100.</p>
     <p>Each lever scales one group of measures between the trend (0%) and the strategy (100%). The top of each slider is the ceiling taken from the literature reviewed in the report. Capture at source cannot exceed 60% of the fossil CO₂ that remains. Fossil methane falls with fossil power. Aerosol and ozone precursors follow fossil fuel use down to the non-fossil share left in FaIR’s lowest scenario, so cutting fossil fuels also removes some aerosol cooling.</p>
@@ -382,15 +386,16 @@ window.addEventListener('error', function (e) {
     <h3>Impact indicators</h3>
     <ul>
       <li><b>Sea level.</b> Observed rise to 2025 (23 cm since 1901), then 3.3 mm a year for each degree above 0.22 °C. The constants are fitted to the IPCC AR6 median projections for SSP1-2.6 and SSP2-4.5 and give 3.8 mm a year today, as observed. The range follows the AR6 likely range. Ice-sheet instability is not included, and the rise continues for centuries after 2100.</li>
-      <li><b>Arctic sea-ice minimum.</b> Anchored to NSIDC observations (4.60 million km² in 2025; 6.22 on average in 1981–2010) and to an ice-free threshold between 1.5 and 2.2 °C (Poltronieri et al. 2024).</li>
+      <li><b>Arctic sea-ice minimum.</b> Anchored to NSIDC observations (4.60 million km² in 2025; 6.22 on average in 1981–2010) and to an ice-free threshold between 1.5 and 2.2 °C (Poltronieri et al. 2024). The 2026 minimum, on 12 September, was again 4.60 million km².</li>
       <li><b>Extreme heat.</b> How often a 1-in-10-year hot extreme of 1850–1900 now occurs, interpolated from IPCC AR6 WGI Figure SPM.6: 2.8 times at 1 °C, 4.1 at 1.5 °C, 5.6 at 2 °C, 9.4 at 4 °C.</li>
       <li><b>Carbon budgets.</b> Remaining budgets from 2026 for a 50% chance: 130 Gt (1.5 °C), 500 Gt (1.7 °C) and 1,050 Gt (2 °C), from Indicators of Global Climate Change 2025.</li>
-      <li><b>Tipping elements.</b> Threshold ranges from Armstrong McKay et al. (2022). A marker turns amber when median warming enters the range and red past the central estimate. Crossing a threshold starts a change that can take decades to millennia to play out.</li>
+      <li><b>Tipping elements.</b> Threshold ranges from Armstrong McKay et al. (2022), except warm-water coral reefs. For those the page uses the Global Tipping Points Report 2025: a tipping point near 1.2 °C (1.0–1.5 °C), which the world has already passed. A marker turns amber when median warming enters the range and red past the central estimate. Crossing a threshold starts a change that can take decades to millennia to play out.</li>
       <li><b>Coral reefs.</b> Markers bleach between 1.0 and 2.0 °C so that 80% are lost at 1.5 °C and 99% at 2 °C (IPCC SR1.5: 70–90% and more than 99%).</li>
     </ul>
     <h3>Limits</h3>
     <ul>
       <li>This is an emulator-driven view. It is not a full Earth system model, and not an operational digital twin such as the EU’s Destination Earth.</li>
+      <li>Over the next decade the ensemble warms more slowly than human-caused warming has risen recently (0.22 against 0.27 °C per decade), so crossings such as 1.5 °C may come about two years earlier than shown.</li>
       <li>Future national emissions keep each country’s 2025 share of the global total.</li>
       <li>Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.</li>
     </ul>
@@ -1064,10 +1069,11 @@ const LEVERS = [
 ];
 const LAYERS = [['temp', 'Temperature', '#e87a40'], ['rain', 'Rainfall', '#1f8f86'], ['wind', 'Winds', '#9edbff'], ['ocean', 'Ocean currents', '#40ffd1'], ['co2', 'CO₂ plumes', '#c98bff'],
   ['ice', 'Sea ice', '#dcecff'], ['reefs', 'Coral reefs', '#1af2cc'], ['tipping', 'Tipping elements', '#fbb315'], ['night', 'Night lights', '#ffd27a'], ['borders', 'Borders', '#ffffff']];
-/* threshold ranges: Armstrong McKay et al. 2022, global warming in degC, central estimate (minimum to maximum) */
+/* threshold ranges: Armstrong McKay et al. 2022, except warm-water coral reefs from the Global Tipping Points Report 2025;
+   global warming in degC, central estimate (minimum to maximum) */
 const TIPS = [
   { n: 'Greenland ice sheet', lon: -42, lat: 72, b: 1.5, lo: 0.8, hi: 3.0 }, { n: 'West Antarctic ice sheet', lon: -105, lat: -79, b: 1.5, lo: 1.0, hi: 3.0 },
-  { n: 'Low-latitude coral reefs', lon: 148, lat: -17, b: 1.5, lo: 1.0, hi: 2.0 }, { n: 'Boreal permafrost, abrupt thaw', lon: 115, lat: 66, b: 1.5, lo: 1.0, hi: 2.3 },
+  { n: 'Warm-water coral reefs', lon: 148, lat: -17, b: 1.2, lo: 1.0, hi: 1.5 }, { n: 'Boreal permafrost, abrupt thaw', lon: 115, lat: 66, b: 1.5, lo: 1.0, hi: 2.3 },
   { n: 'Barents Sea ice', lon: 40, lat: 76, b: 1.6, lo: 1.5, hi: 1.7 }, { n: 'Labrador–Irminger Sea convection', lon: -48, lat: 58, b: 1.8, lo: 1.1, hi: 3.8 },
   { n: 'Mountain glaciers', lon: 84, lat: 30, b: 2.0, lo: 1.5, hi: 3.0 }, { n: 'West African monsoon', lon: 2, lat: 14, b: 2.8, lo: 2.0, hi: 3.5 },
   { n: 'East Antarctic subglacial basins', lon: 125, lat: -71, b: 3.0, lo: 2.0, hi: 6.0 }, { n: 'Amazon rainforest', lon: -62, lat: -5, b: 3.5, lo: 2.0, hi: 6.0 },
@@ -1085,14 +1091,24 @@ const SOURCES = [
   ['IPCC AR6 Working Group I, Chapter 9 (sea-level projections)', 'https://www.ipcc.ch/report/ar6/wg1/chapter/chapter-9/'],
   ['IPCC Special Report on Global Warming of 1.5 °C, Summary for Policymakers', 'https://www.ipcc.ch/sr15/chapter/spm/'],
   ['Armstrong McKay et al. 2022, Exceeding 1.5 °C global warming could trigger multiple climate tipping points, Science 377', 'https://doi.org/10.1126/science.abn7950'],
+  ['Lenton et al. 2025, Global Tipping Points Report 2025, University of Exeter (warm-water coral reefs)', 'https://global-tipping-points.org/'],
+  ['WMO, State of the Climate Update for COP31, 9 November 2026', 'https://wmo.int/resources/publication-series/state-of-climate-update-cop/state-of-climate-update-cop31'],
   ['Poltronieri et al. 2024, Arctic summer sea ice loss will accelerate in coming decades, Environmental Research Letters 19', 'https://doi.org/10.1088/1748-9326/ad5194'],
   ['NSIDC, Sea Ice Today', 'https://nsidc.org/sea-ice-today'],
+  ['NASA and NSIDC, Arctic sea ice reaches 2026 annual minimum extent', 'https://science.nasa.gov/science-research/earth-science/climate-science/sea-ice/arctic-sea-ice-2026-min/'],
   ['NASA Earth Observatory: Blue Marble Next Generation (April 2004) and topography', 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'],
   ['NASA Earth Observatory: Earth at Night (Black Marble) 2016', 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps'],
   ['NOAA GFS wind and OSCAR ocean-current samples, as packaged in cambecc/earth', 'https://github.com/cambecc/earth'],
   ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
   ['three.js r187 (MIT licence), loaded from cdnjs', 'https://threejs.org/'],
 ];
+/* observed values shown beside the model in today's readouts; refresh them each year (tools/ANNUAL_UPDATE.md) */
+const OBS = {
+  t: 1.47, tLabel: 'January–September 2026', tSrc: 'WMO',
+  co2: 427.7, co2Label: '2026', co2Src: 'Global Carbon Budget 2026',
+  ice: 4.6, iceLabel: '2026',
+  x15: 'around 2030', x15Src: 'IGCC 2025'
+};
 const SL_HIST = [[1850, 0], [1901, 0], [1975, 89], [1995, 123], [2015, 191], [2025, 230]];   /* mm above 1901 */
 const HEAT = [[0, 1], [1, 2.8], [1.5, 4.1], [2, 5.6], [4, 9.4]];
 const BUDGET = { 15: 130, 17: 500, 20: 1050 };
@@ -1301,7 +1317,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (f.focus === 'coast') {
       li(['Sea level, global mean: ', ['+' + num(tr.sl[iN] / 10, 0) + ' cm'], ' since 1900, ', ['+' + num(pn.sl[iE] / 10, 0) + ' to +' + num(tr.sl[iE] / 10, 0) + ' cm'], ' by 2100.']);
       const cr = TIPS[2], x = [tr.res.cross15, S.series.max.res.cross15, pn.res.cross15], same = x[0] && x[0] === x[1] && x[1] === x[2];
-      li(['Coral reefs: tipping threshold near ' + num(cr.b) + ' °C (' + num(cr.lo) + '–' + num(cr.hi) + '). The world passes 1.5 °C in ', [String(x[0] || 'no year before 2100')], same ? ' on all three pathways.' : ' on the current trend.']);
+      li(['Warm-water coral reefs: tipping point near ' + num(cr.b) + ' °C (' + num(cr.lo) + '–' + num(cr.hi) + '), ' + (T >= cr.b ? 'already passed' : 'not yet reached') + ' (Global Tipping Points Report 2025). The world passes 1.5 °C' + (cr.hi === 1.5 ? ', the top of that range,' : '') + ' in ', [String(x[0] || 'no year before 2100')], (same ? ' on all three pathways' : ' on the current trend') + ' (' + OBS.x15Src + ': ' + OBS.x15 + ').']);
     } else if (f.focus === 'north') {
       let y22 = null; for (let k = iN; k <= iE; k++) if (tr.q50[k] >= 2.2) { y22 = Y0 + k; break; }
       li(['Arctic sea ice, September: ', [num(tr.ice[iN], 1) + ' M km²'], ' now. Ice-free Septembers are expected above about 2.2 °C: ' + (y22 ? 'from ' + y22 + ' on the current trend' : 'not before 2100 on the current trend') + (pn.res.peak.q50 < 2.2 ? ', not with the integrated strategy.' : '.')]);
@@ -1431,7 +1447,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     $('scen-desc').textContent = SC[S.scen].desc;
     $('o-2100').textContent = num(r.q50[NF - 1], 2) + ' °C (' + num(r.q5[NF - 1], 1) + '–' + num(r.q95[NF - 1], 1) + ')';
     $('o-peak').textContent = r.stillRising ? 'still rising in 2100' : num(r.peak.q50, 2) + ' °C near ' + r.peakYear;
-    $('o-x15').textContent = r.cross15 ? String(r.cross15) : 'not before 2100'; $('o-x20').textContent = r.cross20 ? String(r.cross20) : 'not before 2100';
+    $('o-x15').textContent = r.cross15 ? r.cross15 + ' · ' + OBS.x15Src + ': ' + OBS.x15 : 'not before 2100'; $('o-x20').textContent = r.cross20 ? String(r.cross20) : 'not before 2100';
     $('o-nz').textContent = s.netZero ? String(s.netZero) : 'not before 2100'; $('o-cum').textContent = Math.round(s.cum[NALL - 1]).toLocaleString('en-US') + ' Gt';
     [['15', 1.5], ['20', 2], ['30', 3]].forEach(function (p) { const v = r.pPeak[p[1]], pc = v > 0.995 ? '>99%' : v < 0.005 ? '<1%' : Math.round(v * 100) + '%'; $('p-' + p[0]).style.width = Math.round(v * 100) + '%'; $('pv-' + p[0]).textContent = pc; });
     const tb = $('tbl').tBodies[0]; tb.textContent = '';
@@ -1480,19 +1496,20 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       lastYearInt = yi; const tot = countryEmis(S.year, s); globe.setEmitters(cE, tot);
       $('r-year').textContent = String(yi); $('yr').value = yi; $('yr').setAttribute('aria-valuetext', String(yi));
       $('r-t').textContent = signed(t50, 2); $('r-tr').textContent = '5–95%: ' + num(t5, 2) + ' to ' + num(t95, 2);
+      $('r-obs').textContent = yi === YN ? 'Observed ' + OBS.tLabel + ': ' + signed(OBS.t, 2) + ' °C (' + OBS.tSrc + '), weather and El Niño included' : '';
       $('mini-y').textContent = String(yi); $('mini-t').textContent = signed(t50, 2) + ' °C'; $('mini-s').textContent = SC[S.scen].name;
       $('g-dot').style.left = Math.max(0, Math.min(100, t50 / 4 * 100)) + '%'; $('g-band').style.left = Math.max(0, t5 / 4 * 100) + '%'; $('g-band').style.width = Math.max(0.5, Math.min(100, t95 / 4 * 100) - Math.max(0, t5 / 4 * 100)) + '%';
       const r = s.res, st = $('status'); st.textContent = '';
       if (yi < YN) st.appendChild(document.createTextNode('History: the forced trend, without year-to-year weather.'));
       else if (t50 >= 2) { st.appendChild(el('b', null, 'Above 2 °C')); st.appendChild(document.createTextNode(' since ' + r.cross20 + ' on this pathway.')); }
       else if (t50 >= 1.5) { st.appendChild(el('b', null, 'Above 1.5 °C')); st.appendChild(document.createTextNode(' since ' + r.cross15 + (r.cross20 ? '; 2 °C follows in ' + r.cross20 + '.' : '; the median stays below 2 °C.'))); }
-      else st.appendChild(document.createTextNode('Below 1.5 °C for now' + (r.cross15 ? '; crossed in ' + r.cross15 + ' on this pathway.' : '.')));
-      $('t-co2').textContent = num(lerpArr(s.co2, x), 0); $('t-co2s').textContent = 'Before industry: 278 ppm';
+      else st.appendChild(document.createTextNode('Below 1.5 °C for now' + (r.cross15 ? '; crossed in ' + r.cross15 + ' on this pathway, ' + OBS.x15 + ' by the ' + OBS.x15Src + ' estimate.' : '.')));
+      $('t-co2').textContent = num(lerpArr(s.co2, x), 0); $('t-co2s').textContent = yi === YN ? OBS.co2Src + ': ' + num(OBS.co2, 1) + ' in ' + OBS.co2Label + ' · 278 before industry' : 'Before industry: 278 ppm';
       const fo = lerpArr(s.fossil, x), lu = lerpArr(s.luc, x), cdv = lerpArr(s.cdr, x);
       $('t-net').textContent = num(fo + lu - cdv, 1); $('t-nets').textContent = 'Fossil ' + num(fo, 1) + ' · land ' + num(lu, 1) + (cdv > 0.05 ? ' · removal −' + cdv.toFixed(1) : '');
       const sl = lerpArr(s.sl, x); $('t-sl').textContent = yi < 1905 ? '0' : '+' + num(sl / 10, 0);
       $('t-sls').textContent = yi <= 2025 ? 'Above the 1900 level (observed)' : 'Above 1900; likely ' + num((230 + (sl - 230) * 0.75) / 10, 0) + '–' + num((230 + (sl - 230) * 1.4) / 10, 0) + ' cm';
-      $('t-ice').textContent = num(ice, 1); $('t-ices').textContent = t50 >= 2.2 ? 'Ice-free Septembers expected' : t50 >= 1.5 ? 'Inside the 1.5–2.2 °C ice-free window' : 'September minimum; 4.6 in 2025';
+      $('t-ice').textContent = num(ice, 1); $('t-ices').textContent = t50 >= 2.2 ? 'Ice-free Septembers expected' : t50 >= 1.5 ? 'Inside the 1.5–2.2 °C ice-free window' : 'September minimum; observed ' + num(OBS.ice, 1) + ' in ' + OBS.iceLabel;
       const hf = t50 <= 0 ? 1 : pw(HEAT, t50); $('t-heat').textContent = num(hf, 1) + (t50 > 4 ? '+' : ''); $('t-heats').textContent = 'A once-a-decade heat extreme of 1850–1900';
       const cum = yi < YN ? 0 : lerpArr(s.cum, x); $('t-cum').textContent = Math.round(cum).toLocaleString('en-US');
       [['15', 15], ['17', 17], ['20', 20]].forEach(function (b) { const f = cum / BUDGET[b[1]], e = $('b-' + b[0]); e.style.width = Math.max(0, Math.min(100, f * 100)) + '%'; e.className = 'fill' + (f >= 1 ? ' over' : ''); $('bv-' + b[0]).textContent = f >= 1 ? 'spent' : Math.max(0, Math.round(f * 100)) + '%'; });

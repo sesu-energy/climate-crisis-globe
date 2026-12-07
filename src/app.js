@@ -32,10 +32,11 @@ const LEVERS = [
 ];
 const LAYERS = [['temp', 'Temperature', '#e87a40'], ['rain', 'Rainfall', '#1f8f86'], ['wind', 'Winds', '#9edbff'], ['ocean', 'Ocean currents', '#40ffd1'], ['co2', 'CO₂ plumes', '#c98bff'],
   ['ice', 'Sea ice', '#dcecff'], ['reefs', 'Coral reefs', '#1af2cc'], ['tipping', 'Tipping elements', '#fbb315'], ['night', 'Night lights', '#ffd27a'], ['borders', 'Borders', '#ffffff']];
-/* threshold ranges: Armstrong McKay et al. 2022, global warming in degC, central estimate (minimum to maximum) */
+/* threshold ranges: Armstrong McKay et al. 2022, except warm-water coral reefs from the Global Tipping Points Report 2025;
+   global warming in degC, central estimate (minimum to maximum) */
 const TIPS = [
   { n: 'Greenland ice sheet', lon: -42, lat: 72, b: 1.5, lo: 0.8, hi: 3.0 }, { n: 'West Antarctic ice sheet', lon: -105, lat: -79, b: 1.5, lo: 1.0, hi: 3.0 },
-  { n: 'Low-latitude coral reefs', lon: 148, lat: -17, b: 1.5, lo: 1.0, hi: 2.0 }, { n: 'Boreal permafrost, abrupt thaw', lon: 115, lat: 66, b: 1.5, lo: 1.0, hi: 2.3 },
+  { n: 'Warm-water coral reefs', lon: 148, lat: -17, b: 1.2, lo: 1.0, hi: 1.5 }, { n: 'Boreal permafrost, abrupt thaw', lon: 115, lat: 66, b: 1.5, lo: 1.0, hi: 2.3 },
   { n: 'Barents Sea ice', lon: 40, lat: 76, b: 1.6, lo: 1.5, hi: 1.7 }, { n: 'Labrador–Irminger Sea convection', lon: -48, lat: 58, b: 1.8, lo: 1.1, hi: 3.8 },
   { n: 'Mountain glaciers', lon: 84, lat: 30, b: 2.0, lo: 1.5, hi: 3.0 }, { n: 'West African monsoon', lon: 2, lat: 14, b: 2.8, lo: 2.0, hi: 3.5 },
   { n: 'East Antarctic subglacial basins', lon: 125, lat: -71, b: 3.0, lo: 2.0, hi: 6.0 }, { n: 'Amazon rainforest', lon: -62, lat: -5, b: 3.5, lo: 2.0, hi: 6.0 },
@@ -53,14 +54,24 @@ const SOURCES = [
   ['IPCC AR6 Working Group I, Chapter 9 (sea-level projections)', 'https://www.ipcc.ch/report/ar6/wg1/chapter/chapter-9/'],
   ['IPCC Special Report on Global Warming of 1.5 °C, Summary for Policymakers', 'https://www.ipcc.ch/sr15/chapter/spm/'],
   ['Armstrong McKay et al. 2022, Exceeding 1.5 °C global warming could trigger multiple climate tipping points, Science 377', 'https://doi.org/10.1126/science.abn7950'],
+  ['Lenton et al. 2025, Global Tipping Points Report 2025, University of Exeter (warm-water coral reefs)', 'https://global-tipping-points.org/'],
+  ['WMO, State of the Climate Update for COP31, 9 November 2026', 'https://wmo.int/resources/publication-series/state-of-climate-update-cop/state-of-climate-update-cop31'],
   ['Poltronieri et al. 2024, Arctic summer sea ice loss will accelerate in coming decades, Environmental Research Letters 19', 'https://doi.org/10.1088/1748-9326/ad5194'],
   ['NSIDC, Sea Ice Today', 'https://nsidc.org/sea-ice-today'],
+  ['NASA and NSIDC, Arctic sea ice reaches 2026 annual minimum extent', 'https://science.nasa.gov/science-research/earth-science/climate-science/sea-ice/arctic-sea-ice-2026-min/'],
   ['NASA Earth Observatory: Blue Marble Next Generation (April 2004) and topography', 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'],
   ['NASA Earth Observatory: Earth at Night (Black Marble) 2016', 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps'],
   ['NOAA GFS wind and OSCAR ocean-current samples, as packaged in cambecc/earth', 'https://github.com/cambecc/earth'],
   ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
   ['three.js r187 (MIT licence), loaded from cdnjs', 'https://threejs.org/'],
 ];
+/* observed values shown beside the model in today's readouts; refresh them each year (tools/ANNUAL_UPDATE.md) */
+const OBS = {
+  t: 1.47, tLabel: 'January–September 2026', tSrc: 'WMO',
+  co2: 427.7, co2Label: '2026', co2Src: 'Global Carbon Budget 2026',
+  ice: 4.6, iceLabel: '2026',
+  x15: 'around 2030', x15Src: 'IGCC 2025'
+};
 const SL_HIST = [[1850, 0], [1901, 0], [1975, 89], [1995, 123], [2015, 191], [2025, 230]];   /* mm above 1901 */
 const HEAT = [[0, 1], [1, 2.8], [1.5, 4.1], [2, 5.6], [4, 9.4]];
 const BUDGET = { 15: 130, 17: 500, 20: 1050 };
@@ -269,7 +280,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (f.focus === 'coast') {
       li(['Sea level, global mean: ', ['+' + num(tr.sl[iN] / 10, 0) + ' cm'], ' since 1900, ', ['+' + num(pn.sl[iE] / 10, 0) + ' to +' + num(tr.sl[iE] / 10, 0) + ' cm'], ' by 2100.']);
       const cr = TIPS[2], x = [tr.res.cross15, S.series.max.res.cross15, pn.res.cross15], same = x[0] && x[0] === x[1] && x[1] === x[2];
-      li(['Coral reefs: tipping threshold near ' + num(cr.b) + ' °C (' + num(cr.lo) + '–' + num(cr.hi) + '). The world passes 1.5 °C in ', [String(x[0] || 'no year before 2100')], same ? ' on all three pathways.' : ' on the current trend.']);
+      li(['Warm-water coral reefs: tipping point near ' + num(cr.b) + ' °C (' + num(cr.lo) + '–' + num(cr.hi) + '), ' + (T >= cr.b ? 'already passed' : 'not yet reached') + ' (Global Tipping Points Report 2025). The world passes 1.5 °C' + (cr.hi === 1.5 ? ', the top of that range,' : '') + ' in ', [String(x[0] || 'no year before 2100')], (same ? ' on all three pathways' : ' on the current trend') + ' (' + OBS.x15Src + ': ' + OBS.x15 + ').']);
     } else if (f.focus === 'north') {
       let y22 = null; for (let k = iN; k <= iE; k++) if (tr.q50[k] >= 2.2) { y22 = Y0 + k; break; }
       li(['Arctic sea ice, September: ', [num(tr.ice[iN], 1) + ' M km²'], ' now. Ice-free Septembers are expected above about 2.2 °C: ' + (y22 ? 'from ' + y22 + ' on the current trend' : 'not before 2100 on the current trend') + (pn.res.peak.q50 < 2.2 ? ', not with the integrated strategy.' : '.')]);
@@ -399,7 +410,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     $('scen-desc').textContent = SC[S.scen].desc;
     $('o-2100').textContent = num(r.q50[NF - 1], 2) + ' °C (' + num(r.q5[NF - 1], 1) + '–' + num(r.q95[NF - 1], 1) + ')';
     $('o-peak').textContent = r.stillRising ? 'still rising in 2100' : num(r.peak.q50, 2) + ' °C near ' + r.peakYear;
-    $('o-x15').textContent = r.cross15 ? String(r.cross15) : 'not before 2100'; $('o-x20').textContent = r.cross20 ? String(r.cross20) : 'not before 2100';
+    $('o-x15').textContent = r.cross15 ? r.cross15 + ' · ' + OBS.x15Src + ': ' + OBS.x15 : 'not before 2100'; $('o-x20').textContent = r.cross20 ? String(r.cross20) : 'not before 2100';
     $('o-nz').textContent = s.netZero ? String(s.netZero) : 'not before 2100'; $('o-cum').textContent = Math.round(s.cum[NALL - 1]).toLocaleString('en-US') + ' Gt';
     [['15', 1.5], ['20', 2], ['30', 3]].forEach(function (p) { const v = r.pPeak[p[1]], pc = v > 0.995 ? '>99%' : v < 0.005 ? '<1%' : Math.round(v * 100) + '%'; $('p-' + p[0]).style.width = Math.round(v * 100) + '%'; $('pv-' + p[0]).textContent = pc; });
     const tb = $('tbl').tBodies[0]; tb.textContent = '';
@@ -448,19 +459,20 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       lastYearInt = yi; const tot = countryEmis(S.year, s); globe.setEmitters(cE, tot);
       $('r-year').textContent = String(yi); $('yr').value = yi; $('yr').setAttribute('aria-valuetext', String(yi));
       $('r-t').textContent = signed(t50, 2); $('r-tr').textContent = '5–95%: ' + num(t5, 2) + ' to ' + num(t95, 2);
+      $('r-obs').textContent = yi === YN ? 'Observed ' + OBS.tLabel + ': ' + signed(OBS.t, 2) + ' °C (' + OBS.tSrc + '), weather and El Niño included' : '';
       $('mini-y').textContent = String(yi); $('mini-t').textContent = signed(t50, 2) + ' °C'; $('mini-s').textContent = SC[S.scen].name;
       $('g-dot').style.left = Math.max(0, Math.min(100, t50 / 4 * 100)) + '%'; $('g-band').style.left = Math.max(0, t5 / 4 * 100) + '%'; $('g-band').style.width = Math.max(0.5, Math.min(100, t95 / 4 * 100) - Math.max(0, t5 / 4 * 100)) + '%';
       const r = s.res, st = $('status'); st.textContent = '';
       if (yi < YN) st.appendChild(document.createTextNode('History: the forced trend, without year-to-year weather.'));
       else if (t50 >= 2) { st.appendChild(el('b', null, 'Above 2 °C')); st.appendChild(document.createTextNode(' since ' + r.cross20 + ' on this pathway.')); }
       else if (t50 >= 1.5) { st.appendChild(el('b', null, 'Above 1.5 °C')); st.appendChild(document.createTextNode(' since ' + r.cross15 + (r.cross20 ? '; 2 °C follows in ' + r.cross20 + '.' : '; the median stays below 2 °C.'))); }
-      else st.appendChild(document.createTextNode('Below 1.5 °C for now' + (r.cross15 ? '; crossed in ' + r.cross15 + ' on this pathway.' : '.')));
-      $('t-co2').textContent = num(lerpArr(s.co2, x), 0); $('t-co2s').textContent = 'Before industry: 278 ppm';
+      else st.appendChild(document.createTextNode('Below 1.5 °C for now' + (r.cross15 ? '; crossed in ' + r.cross15 + ' on this pathway, ' + OBS.x15 + ' by the ' + OBS.x15Src + ' estimate.' : '.')));
+      $('t-co2').textContent = num(lerpArr(s.co2, x), 0); $('t-co2s').textContent = yi === YN ? OBS.co2Src + ': ' + num(OBS.co2, 1) + ' in ' + OBS.co2Label + ' · 278 before industry' : 'Before industry: 278 ppm';
       const fo = lerpArr(s.fossil, x), lu = lerpArr(s.luc, x), cdv = lerpArr(s.cdr, x);
       $('t-net').textContent = num(fo + lu - cdv, 1); $('t-nets').textContent = 'Fossil ' + num(fo, 1) + ' · land ' + num(lu, 1) + (cdv > 0.05 ? ' · removal −' + cdv.toFixed(1) : '');
       const sl = lerpArr(s.sl, x); $('t-sl').textContent = yi < 1905 ? '0' : '+' + num(sl / 10, 0);
       $('t-sls').textContent = yi <= 2025 ? 'Above the 1900 level (observed)' : 'Above 1900; likely ' + num((230 + (sl - 230) * 0.75) / 10, 0) + '–' + num((230 + (sl - 230) * 1.4) / 10, 0) + ' cm';
-      $('t-ice').textContent = num(ice, 1); $('t-ices').textContent = t50 >= 2.2 ? 'Ice-free Septembers expected' : t50 >= 1.5 ? 'Inside the 1.5–2.2 °C ice-free window' : 'September minimum; 4.6 in 2025';
+      $('t-ice').textContent = num(ice, 1); $('t-ices').textContent = t50 >= 2.2 ? 'Ice-free Septembers expected' : t50 >= 1.5 ? 'Inside the 1.5–2.2 °C ice-free window' : 'September minimum; observed ' + num(OBS.ice, 1) + ' in ' + OBS.iceLabel;
       const hf = t50 <= 0 ? 1 : pw(HEAT, t50); $('t-heat').textContent = num(hf, 1) + (t50 > 4 ? '+' : ''); $('t-heats').textContent = 'A once-a-decade heat extreme of 1850–1900';
       const cum = yi < YN ? 0 : lerpArr(s.cum, x); $('t-cum').textContent = Math.round(cum).toLocaleString('en-US');
       [['15', 15], ['17', 17], ['20', 20]].forEach(function (b) { const f = cum / BUDGET[b[1]], e = $('b-' + b[0]); e.style.width = Math.max(0, Math.min(100, f * 100)) + '%'; e.className = 'fill' + (f >= 1 ? ' over' : ''); $('bv-' + b[0]).textContent = f >= 1 ? 'spent' : Math.max(0, Math.round(f * 100)) + '%'; });

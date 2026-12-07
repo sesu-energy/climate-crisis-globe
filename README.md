@@ -102,12 +102,12 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
 | Time zone to place table | [IANA Time Zone Database](https://www.iana.org/time-zones) 2026e | public domain |
 | 3D rendering | [three.js](https://threejs.org/) r187, loaded from cdnjs | MIT |
 
-Impact indicators use published numbers: tipping-element thresholds from Armstrong McKay et al. (2022), extreme-heat frequencies from IPCC AR6 WGI Figure SPM.6, sea-level ranges from IPCC AR6 WGI Chapter 9, Arctic sea ice from NSIDC and Poltronieri et al. (2024), and carbon budgets from Indicators of Global Climate Change 2025. The full list with links is in the page under "Methods & sources".
+Impact indicators use published numbers: tipping-element thresholds from Armstrong McKay et al. (2022), except warm-water coral reefs from the [Global Tipping Points Report 2025](https://global-tipping-points.org/) (central estimate 1.2 °C, range 1.0–1.5 °C), extreme-heat frequencies from IPCC AR6 WGI Figure SPM.6, sea-level ranges from IPCC AR6 WGI Chapter 9, Arctic sea ice from NSIDC and Poltronieri et al. (2024), and carbon budgets from Indicators of Global Climate Change 2025. Today's readouts also show observed values beside the model: global temperature for January to September 2026 from the [WMO State of the Climate Update for COP31](https://wmo.int/resources/publication-series/state-of-climate-update-cop/state-of-climate-update-cop31), atmospheric CO₂ for 2026 from the [Global Carbon Budget 2026](https://globalcarbonbudget.org/), and the 2026 Arctic sea-ice minimum from [NASA and NSIDC](https://science.nasa.gov/science-research/earth-science/climate-science/sea-ice/arctic-sea-ice-2026-min/). The full list with links is in the page under "Methods & sources".
 
 ## Known limits
 
 - This is an emulator-driven view. It is not a full Earth system model and not an operational digital twin.
-- FaIR's median reproduces human-caused warming in 2025 at about 1.30 °C, against 1.37 °C in Indicators of Global Climate Change 2025. Future values may sit about 0.1 °C low for that reason.
+- FaIR's median puts warming in 2025 at 1.36 °C, close to the 1.37 °C of human-caused warming in Indicators of Global Climate Change 2025. On the current trend it then warms by 0.22 °C per decade over 2026–2036, slower than the 0.27 °C per decade IGCC measured for 2016–2025. The median therefore crosses 1.5 °C in 2032, about two years after IGCC's estimate of around 2030, and the page shows both.
 - How fast air pollution falls as fossil fuel use falls is an assumption of this project. It moves the peak of deep-mitigation pathways by a few tenths of a degree.
 - Regional patterns are fixed factors times global mean warming. They do not capture changes in circulation.
 - Future national emissions keep each country's 2025 share of the global total.
