@@ -1,0 +1,47 @@
+# Annual update
+
+Run this each January, after WMO confirms the global temperature of the year before. In 2026, WMO confirmed the 2025 figure on 14 January.
+
+The update keeps two things current: the year the page calls "today", and the observed numbers shown beside the model. It does not change the model or its validation.
+
+## 1. Collect the numbers
+
+Check every figure against its primary source and note the URL for the commit message.
+
+| Number | Source | Where it goes |
+| --- | --- | --- |
+| Global temperature of the past year, above 1850–1900 | WMO press release confirming the year (mid-January) | `OBS.t`, `OBS.tLabel`, `OBS.tSrc` in `src/app.js`; the Methods paragraph on observed temperature in `src/index.html` |
+| Atmospheric CO₂ | NOAA GML global annual mean (https://gml.noaa.gov/ccgg/trends/global.html); until that is out, the Global Carbon Budget projection published each November | `OBS.co2`, `OBS.co2Label`, `OBS.co2Src` |
+| Arctic sea-ice September minimum | NASA and NSIDC, late September | `OBS.ice`, `OBS.iceLabel`; the Methods line on sea ice |
+| Year in which human-caused warming reaches 1.5 °C at the current rate | Indicators of Global Climate Change, Earth System Science Data, each June | `OBS.x15`, `OBS.x15Src`; the Methods paragraph and README limit that compare it with the model |
+| Tipping thresholds | Global Tipping Points Report, when a new edition appears | `TIPS` in `src/app.js`; the Methods line on tipping elements |
+
+## 2. Move "today"
+
+1. In `src/app.js`, set `TODAY` to the new year.
+2. Keep `YN` at 2026. It is the first year of the stored ensemble state and of the pathways (`meta.y0` in `docs/data/engine.json`). Change it only after step 5.
+3. In `src/index.html`, set the placeholder year in `#mini-y`, `#r-year` and the value of the `#yr` slider to the new year.
+4. Update the README sentence that starts "Today's readouts also show observed values beside the model" to the new periods and sources.
+
+## 3. Build and check
+
+1. `python3 -I build.py --public --out docs --site-url https://climate.sesu.ai/`
+2. `node tests/test_engine.js`, `node tests/test_levers.js` and `node tests/test_places.js`. They test the model, so they must print the same numbers as before the update.
+3. Serve `docs/` locally (`python3 -m http.server 8765 --bind 127.0.0.1`) and open it in a headless browser, once plain and once with `?place=TV`. Check that:
+   - the year shows the new `TODAY`, and the Today button returns to it;
+   - the observed line under the warming gauge, the CO₂ note and the sea-ice note show the new figures;
+   - Readouts shows the 1.5 °C year with the IGCC estimate;
+   - the Tuvalu card reads correctly;
+   - the page logs no errors.
+
+   three.js loads from cdnjs. If the sandbox cannot reach it, serve the same release locally for the check, or check the 2D fallback.
+
+## 4. Publish
+
+1. Commit with author `sesu.ai <https://www.sesu.ai>`. End the message with `Research-with: Claude, AI researcher (Anthropic's AI model)`. Do not add a Co-Authored-By line or a model version.
+2. Push to `main` only if step 3 passed. GitHub Pages serves `docs/` at https://climate.sesu.ai/ within about a minute. Never force-push.
+3. If a check failed, push the work to a branch instead and leave `main` as it was.
+
+## 5. Restarting the pathways in a later year (needs FaIR)
+
+The ensemble's starting state (`docs/data/ensemble.json`: `st`, `cc`, `hm`, `hl`) and the preset pathways (`docs/data/engine.json`) begin in 2026. Restarting them in a later year means running FaIR 2.2.5 again with the scripts in `tools/fair/`, exporting a new state and new validation targets (`tests/fair_validation.json`), and confirming that `tests/test_engine.js` still agrees with FaIR. Never edit those files by hand. Until that is done, the page shows "today" as a model year on pathways that start in 2026.

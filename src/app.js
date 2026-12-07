@@ -1,6 +1,9 @@
 /* ------------------------------------------------------------------ application */
 const $ = function (id) { return document.getElementById(id); };
 const Y0 = 1850, YN = 2026, Y1 = 2100, NALL = Y1 - Y0 + 1, NH = YN - Y0, NF = Y1 - YN + 1;
+/* YN is the first model year, where the ensemble's stored state and the pathways begin. TODAY is the year the page
+   opens on and labels 'today'. Move TODAY each January (tools/ANNUAL_UPDATE.md); YN changes only with a new FaIR export. */
+const TODAY = 2026;
 function num(v, d) { if (!isFinite(v)) return '–'; const s = Math.abs(v).toFixed(d == null ? 1 : d); return (v < 0 && +s !== 0 ? '−' : '') + s; }
 function signed(v, d) { const s = num(v, d); return v >= 0 || s.charAt(0) !== '−' ? '+' + s : s; }
 function lerpArr(a, x) { const i = Math.max(0, Math.min(a.length - 1, x)), i0 = Math.floor(i), i1 = Math.min(a.length - 1, i0 + 1); return a[i0] + (a[i1] - a[i0]) * (i - i0); }
@@ -156,7 +159,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
   function runLevers(lv) { const p = LM.build(lv); return makeSeries(p, eng.run(p)); }
   const S = {
-    year: YN, playing: false, speed: 9, scen: 'trend', lv: Object.assign({}, LM.presets.trend),
+    year: TODAY, playing: false, speed: 9, scen: 'trend', lv: Object.assign({}, LM.presets.trend),
     layers: { temp: true, rain: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, tipping: true, night: false, borders: true },
     series: {}
   };
@@ -242,7 +245,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     inp.addEventListener('input', function () { S.lv[L.id] = L.years ? +inp.value : +inp.value / 100; queueCustom(); });
   });
   $('reset-levers').addEventListener('click', function () { setScenario('trend'); });
-  [[1850, '1850'], [1900, '1900', 1], [1950, '1950'], [2000, '2000', 1], [2026, 'today'], [2050, '2050', 1], [2100, '2100']].forEach(function (t) {
+  [[1850, '1850'], [1900, '1900', 1], [1950, '1950'], [2000, '2000', 1], [TODAY, 'today'], [2050, '2050', 1], [2100, '2100']].forEach(function (t) {
     const s = el('span', (t[1] === 'today' ? 'now' : '') + (t[2] ? ' opt' : ''), t[1]); s.style.left = ((t[0] - Y0) / (Y1 - Y0) * 100) + '%'; $('railticks').appendChild(s);
   });
   SOURCES.forEach(function (s) { const li = el('li'), a = el('a', null, s[0]); a.href = s[1]; li.appendChild(a); $('sources').appendChild(li); });
@@ -270,7 +273,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   /* ---- the card for the visitor's place ---- */
   function hereCard() {
     if (!place) return;
-    const tr = S.series.trend, pn = S.series.plan, iN = YN - Y0, iE = NALL - 1, T = tr.q50[iN], f = pf, card = $('here'), body = $('here-body');
+    const tr = S.series.trend, pn = S.series.plan, iN = TODAY - Y0, iE = NALL - 1, T = tr.q50[iN], f = pf, card = $('here'), body = $('here-body');
     function li(parts) { const e = el('li'); parts.forEach(function (p) { e.appendChild(typeof p === 'string' ? document.createTextNode(p) : el('b', null, p[0])); }); body.appendChild(e); return e; }
     $('here-name').textContent = place.label; $('here-reg').textContent = f.reg ? 'IPCC region: ' + regionName(f.reg.n) : 'Open ocean';
     $('here-big').textContent = signed(f.fac * T, 1) + ' °C'; $('here-fac').textContent = 'so far · ' + f.fac.toFixed(2) + ' × world';
@@ -459,7 +462,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       lastYearInt = yi; const tot = countryEmis(S.year, s); globe.setEmitters(cE, tot);
       $('r-year').textContent = String(yi); $('yr').value = yi; $('yr').setAttribute('aria-valuetext', String(yi));
       $('r-t').textContent = signed(t50, 2); $('r-tr').textContent = '5–95%: ' + num(t5, 2) + ' to ' + num(t95, 2);
-      $('r-obs').textContent = yi === YN ? 'Observed ' + OBS.tLabel + ': ' + signed(OBS.t, 2) + ' °C (' + OBS.tSrc + '), weather and El Niño included' : '';
+      $('r-obs').textContent = yi === TODAY ? 'Observed ' + OBS.tLabel + ': ' + signed(OBS.t, 2) + ' °C (' + OBS.tSrc + '), weather and El Niño included' : '';
       $('mini-y').textContent = String(yi); $('mini-t').textContent = signed(t50, 2) + ' °C'; $('mini-s').textContent = SC[S.scen].name;
       $('g-dot').style.left = Math.max(0, Math.min(100, t50 / 4 * 100)) + '%'; $('g-band').style.left = Math.max(0, t5 / 4 * 100) + '%'; $('g-band').style.width = Math.max(0.5, Math.min(100, t95 / 4 * 100) - Math.max(0, t5 / 4 * 100)) + '%';
       const r = s.res, st = $('status'); st.textContent = '';
@@ -467,7 +470,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       else if (t50 >= 2) { st.appendChild(el('b', null, 'Above 2 °C')); st.appendChild(document.createTextNode(' since ' + r.cross20 + ' on this pathway.')); }
       else if (t50 >= 1.5) { st.appendChild(el('b', null, 'Above 1.5 °C')); st.appendChild(document.createTextNode(' since ' + r.cross15 + (r.cross20 ? '; 2 °C follows in ' + r.cross20 + '.' : '; the median stays below 2 °C.'))); }
       else st.appendChild(document.createTextNode('Below 1.5 °C for now' + (r.cross15 ? '; crossed in ' + r.cross15 + ' on this pathway, ' + OBS.x15 + ' by the ' + OBS.x15Src + ' estimate.' : '.')));
-      $('t-co2').textContent = num(lerpArr(s.co2, x), 0); $('t-co2s').textContent = yi === YN ? OBS.co2Src + ': ' + num(OBS.co2, 1) + ' in ' + OBS.co2Label + ' · 278 before industry' : 'Before industry: 278 ppm';
+      $('t-co2').textContent = num(lerpArr(s.co2, x), 0); $('t-co2s').textContent = yi === TODAY ? OBS.co2Src + ': ' + num(OBS.co2, 1) + ' in ' + OBS.co2Label + ' · 278 before industry' : 'Before industry: 278 ppm';
       const fo = lerpArr(s.fossil, x), lu = lerpArr(s.luc, x), cdv = lerpArr(s.cdr, x);
       $('t-net').textContent = num(fo + lu - cdv, 1); $('t-nets').textContent = 'Fossil ' + num(fo, 1) + ' · land ' + num(lu, 1) + (cdv > 0.05 ? ' · removal −' + cdv.toFixed(1) : '');
       const sl = lerpArr(s.sl, x); $('t-sl').textContent = yi < 1905 ? '0' : '+' + num(sl / 10, 0);
@@ -516,7 +519,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   /* ---- controls ---- */
   $('play').addEventListener('click', function () { if (!S.playing && S.year >= Y1 - 0.5) S.year = Y0; setPlaying(!S.playing); });
   $('yr').addEventListener('input', function () { S.year = +$('yr').value; setPlaying(false); render(true); });
-  $('today').addEventListener('click', function () { S.year = YN; setPlaying(false); render(true); });
+  $('today').addEventListener('click', function () { S.year = TODAY; setPlaying(false); render(true); });
   $('speed').addEventListener('change', function () { S.speed = +$('speed').value; });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { $('methods').hidden = true; hov.hidden = true; ['left', 'right'].forEach(function (w) { $(w).classList.remove('open'); $('btn-' + w).setAttribute('aria-expanded', 'false'); }); }

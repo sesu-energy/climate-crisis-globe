@@ -88,6 +88,7 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
 
   The page uses them resampled to its texture sizes and otherwise unchanged.
 - `tools/fair/` holds the scripts that ran FaIR and exported the ensemble for the browser: `fair_run.py` (pathways through FaIR), `fair_export.py` and `fair_export2.py` (per-member parameters, the state in 2026, validation targets). They need FaIR 2.2.5 and a checkout of the FaIR repository for its calibration files. `pathways.json` holds the pathway definitions.
+- `tools/ANNUAL_UPDATE.md` is the January checklist: move the year the page calls today and refresh the observed values shown beside the model.
 
 ## Data sources and licences
 
