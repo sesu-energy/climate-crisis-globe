@@ -149,7 +149,7 @@ function streetKit() {
     const LB = T.labels;
     each('place', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.place.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), +p.rank || 99]); });
     each('aerodrome_label', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.place.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, 'airport', 2]); });
-    each('poi', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p), r = +p.rank || 99; if (s && r <= 30 && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), r]); });
+    each('poi', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p), r = +p.rank || 99; if (s && r <= 60 && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), r]); });
     each('mountain_peak', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s + (p.ele ? ' ' + Math.round(+p.ele).toLocaleString('en-US') + ' m' : ''), 'peak', Math.min(5, +p.rank || 5)]); });
     each('water_name', function (lay, F, p) {
       const s = name(p); if (!s) return; let q = null;
@@ -173,7 +173,7 @@ function streetKit() {
       }
     });
     LB.place.sort(function (a, b) { return a[4] - b[4]; }); LB.place.length = Math.min(LB.place.length, 70);
-    LB.poi.sort(function (a, b) { return a[4] - b[4]; }); LB.poi.length = Math.min(LB.poi.length, 90);
+    LB.poi.sort(function (a, b) { return a[4] - b[4]; }); LB.poi.length = Math.min(LB.poi.length, 400);
     LB.water.length = Math.min(LB.water.length, 24);
     LB.road.sort(function (a, b) { return b[1] - a[1] || b[8] - a[8]; });
     const seen = {}; LB.road = LB.road.filter(function (r) { seen[r[0]] = (seen[r[0]] || 0) + 1; return seen[r[0]] <= 2; }).slice(0, 150);
@@ -314,6 +314,7 @@ function streetService(o) {
   } catch (e) { inline(); }
   function init() { send({ t: 'init', json: o.json, tpl: o.tpl || null, lang: o.lang || 'en', cap: o.small ? 16 : 28 }); }
   init();
+  S.retry = function () { if (S.failed) { S.failed = false; init(); } };       /* the map server did not answer the first time: ask again */
   S.request = function (zv, x, y, prio, cb) { const id = S.next++; S.pending.set(id, cb); send({ t: 'tile', id: id, zv: zv, x: x, y: y, prio: prio }); return id; };
   S.prio = function (id, prio) { if (S.pending.has(id)) send({ t: 'prio', id: id, prio: prio }); };
   S.cancel = function (id) { if (S.pending.delete(id)) send({ t: 'cancel', id: id }); };

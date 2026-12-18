@@ -402,6 +402,7 @@ function createGlobe(canvas, A, stageEl) {
     const svc = street.svc, now = performance.now();
     if (svc && svc.errors >= 6 && !street.down) street.down = now + 60000;      /* the map server is not answering: stay with the imagery, try again in a minute */
     if (street.down && now > street.down) { street.down = 0; svc.errors = 0; }
+    if (svc && svc.failed && view.range < 0.06 && now > (street.retryAt || 0)) { if (street.retryAt) svc.retry(); street.retryAt = now + 30000; }
     const usable = !!svc && svc.ok && !street.down && !img.offline && img.mode === 'day';
     if (!usable) street.want = false; else if (view.range < STREET_ON) street.want = true; else if (view.range > STREET_ON * 1.3) street.want = false;
     const want = [];
@@ -868,6 +869,7 @@ function createGlobe(canvas, A, stageEl) {
      the more important placed first, and the rest fade. Road names follow the road's direction on screen. */
   const lab = { cv: A.labelCanvas || null, ctx: null, k: 1, tiles: new Map(), asked: new Set(), shown: new Map(), sprites: new Map(), cand: [], candKey: '', dirty: false, max: SMALL ? 22 : 46 };
   if (lab.cv) lab.ctx = lab.cv.getContext('2d');
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lab.sprites.clear(); });   /* names drawn before the page's font arrived are drawn again */
   const LFONT = '"IBM Plex Sans","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
   const LSTYLE = { place1: ['600 15px ', '#f6f9ff'], place2: ['600 13px ', '#edf3ff'], road1: ['500 12px ', '#e3ecfa'], road2: ['500 11px ', '#b9c8de'], poi: ['500 11px ', '#a9c4e6'], water: ['italic 500 12px ', '#86b9ea'] };
   const PLACE_Z = { city: [0, 13], town: [0, 14], suburb: [11, 15], quarter: [13, 16], neighbourhood: [15, 17], village: [12, 16], hamlet: [13, 16], isolated_dwelling: [14, 17], airport: [11, 15], island: [10, 15], islet: [13, 17] };
@@ -903,7 +905,7 @@ function createGlobe(canvas, A, stageEl) {
         const ab = Math.hypot((q[6] - q[4]) * Math.cos(q[3] * DEG), q[7] - q[5]) * 111195;
         out.push({ id: 'r' + q[0] + q[2].toFixed(4), text: q[0], style: q[1] >= 4 ? 'road1' : 'road2', lon: q[2], lat: q[3], prio: 1 + (7 - q[1]) * 0.1 - Math.min(0.09, q[8] / 1e5), road: [q[4], q[5], q[6], q[7], ab > 0 ? q[8] / ab : 1] });
       });
-      T.poi.forEach(function (q) { const pk = q[3] === 'peak'; if (pk ? fine >= 12 : (fine >= 15 && q[4] <= (fine === 15 ? 4 : fine === 16 ? 10 : 30))) out.push({ id: 'i' + q[2] + q[0].toFixed(4), text: q[2], style: 'poi', dot: true, lon: q[0], lat: q[1], prio: 2 + q[4] * 0.01 }); });
+      T.poi.forEach(function (q) { const pk = q[3] === 'peak'; if (pk ? fine >= 12 : (fine >= 15 && q[4] <= (fine === 15 ? 3 : fine === 16 ? 8 : 60))) out.push({ id: 'i' + q[2] + q[0].toFixed(4), text: q[2], style: 'poi', dot: true, lon: q[0], lat: q[1], prio: 2 + q[4] * 0.01 }); });
     });
     out.sort(function (a, b) { return a.prio - b.prio; }); lab.cand = out;
   }

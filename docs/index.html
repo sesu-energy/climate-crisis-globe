@@ -35,7 +35,8 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 h1,h2,h3,p,dl{margin:0}
 #app{position:relative;height:100%;display:grid;grid-template-columns:minmax(296px,336px) minmax(0,1fr) minmax(328px,388px);grid-template-rows:auto minmax(0,1fr) auto}
-#gl,#markers{position:absolute;inset:0;width:100%;height:100%}
+#gl,#lbl,#markers{position:absolute;inset:0;width:100%;height:100%}
+#lbl{pointer-events:none}
 #gl{display:block;touch-action:none;cursor:grab}
 #gl:active{cursor:grabbing}
 #markers{pointer-events:none;overflow:hidden}
@@ -57,7 +58,8 @@ body #top{padding-right:144px}
 @media (max-width:640px){#sesu{top:7px;right:10px;padding:3px 7px} #sesu img{height:30px} body .brand{padding-right:104px;min-height:38px}}
 </style>
 <div id="app">
-<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to move, scroll, pinch, double-click or press plus and minus to zoom down to satellite imagery, shift-drag to tilt, point at a place for its regional outlook."></canvas>
+<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to move, scroll, pinch, double-click or press plus and minus to zoom down to satellite imagery and a street map, shift-drag to tilt, point at a place for its regional outlook."></canvas>
+<canvas id="lbl" aria-hidden="true"></canvas>
 <div id="markers"></div>
 
 <style>
@@ -154,7 +156,7 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 #globearea{flex:1 1 auto;align-self:stretch;min-height:0;display:grid;place-items:center}
 #globemsg{display:none;max-width:38ch;text-align:center;color:var(--muted);font-size:14px;line-height:1.5;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 18px}
 .noglobe #globemsg{display:block}
-.noglobe #gl,.noglobe #markers,.noglobe #layers,.noglobe #legend,.noglobe #mini{display:none}
+.noglobe #gl,.noglobe #lbl,.noglobe #markers,.noglobe #layers,.noglobe #legend,.noglobe #mini{display:none}
 #legend{flex:none;display:flex;flex-direction:column;gap:5px;align-items:center;width:min(468px,94%);margin:0 0 6px;padding:7px 12px 6px;border-radius:10px;background:rgba(4,7,12,.58);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #legend .bar{width:100%;height:9px;border-radius:5px;border:1px solid rgba(255,255,255,.16)}
 #legend .ticks{position:relative;width:100%;height:14px;font:11px var(--f-mono);color:var(--muted)}
@@ -241,6 +243,7 @@ body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)
 #legend.veiled #flowkey,#legend.veiled #templegend{display:none!important}
 #imgcred{font:10.5px var(--f-sans);color:rgba(190,206,222,.7);text-align:center;line-height:1.3}
 #imgcred:empty{display:none}
+#imgcred a{color:inherit;pointer-events:auto;text-decoration:underline;text-decoration-color:rgba(190,206,222,.4);text-underline-offset:2px}
 #hint{position:absolute;left:50%;bottom:calc(100% + 10px);z-index:6;transform:translate(-50%,6px);display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:999px;background:rgba(8,14,22,.88);border:1px solid rgba(111,211,255,.35);box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:12.5px;color:#d6e2ee;white-space:nowrap;pointer-events:auto;opacity:0;transition:opacity .5s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
 #hint.on{opacity:1;transform:translate(-50%,0)}
 #hint[hidden]{display:none}
@@ -271,7 +274,7 @@ body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)
   </section>
   <div id="mini"><span id="mini-y">2026</span> · <span id="mini-t">–</span><small id="mini-s"></small></div>
   <div id="legend">
-    <div id="hint" hidden><span>Zoom in for NASA satellite imagery, down to 30 m</span><button id="hint-tour">▶ Take the tour</button><button id="hint-x" aria-label="Dismiss">✕</button></div>
+    <div id="hint" hidden><span>Zoom in for NASA satellite imagery, and on down to street level</span><button id="hint-tour">▶ Take the tour</button><button id="hint-x" aria-label="Dismiss">✕</button></div>
     <div id="flowkey"></div>
     <div id="templegend" style="width:100%">
       <div class="bar" id="tempbar"></div>
@@ -438,9 +441,10 @@ window.addEventListener('error', function (e) {
       <li><b>Modelled.</b> Global temperature, CO₂ concentration and radiative forcing, computed in your browser with the FaIR equations for each of 841 ensemble members; the regional pattern of warming and rainfall change from the CMIP6 Earth system models.</li>
       <li><b>Illustrative.</b> The CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model), the sea-ice cap (a schematic area, not an ice-edge forecast), the sea-level figure (a one-line emulator) and the bleaching of individual reef markers. Winds and currents are one real day and do not change with the pathway.</li>
     </ul>
-    <h3>Satellite imagery, sky and stories</h3>
+    <h3>Satellite imagery, street map, sky and stories</h3>
     <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000, with some seams and colour fringes from its source scenes; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
     <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
+    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and building outlines, lighter where the data give a taller building, with names in your browser’s language where the data have them. First the roads appear over the photograph; closer in, the photograph gives way to the map. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is the Milky Way background of NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio: the light of the Gaia DR2 stars, drawn by the studio without the brighter Hipparcos and Tycho stars. The stars brighter than magnitude 6 are drawn over it from the Yale Bright Star Catalogue, and the sky is turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
     <h3>Climate engine</h3>
@@ -639,6 +643,330 @@ window.addEventListener('error', function (e) {
 /* three.js (r187) comes from cdnjs; it is imported inside main() so the page can still show its charts if that fails */
 let THREE = null;
 const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
+/* ------------------------------------------------------------------ street maps below the satellite imagery
+   Past the 30 m Landsat mosaic the view goes on with a street map: OpenStreetMap data, served as vector tiles in the
+   OpenMapTiles schema by OpenFreeMap, and drawn here in the page's own dark style. The tiles are Web Mercator: 2^z by 2^z
+   tiles from 180°W, 85.05°N. A map tile on screen is 512 pixels; levels past 14 enlarge the data tiles of level 14. */
+const STREETS = { json: 'https://tiles.openfreemap.org/planet', minZ: 10, maxZ: 17, dataZ: 14, px: 512 };
+function mercX(lon) { return (lon + 180) / 360; }                        /* world coordinates 0..1: x eastward from the date line, y southward from 85.05°N */
+function mercY(lat) { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); }
+function mercLat(y) { return Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI; }
+/* continuous map level at which one tile pixel covers q screen pixels; mPerPx is the ground size of a CSS pixel at this latitude */
+function streetLevelFor(mPerPx, lat, q) { return Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) / (mPerPx * q)); }
+/* the block of map tiles a lens holds around a point: first column (unwrapped, so it may run past the date line), first row, and where the point sits in it */
+function streetWindow(lon, lat, z, cols, rows) {
+  const n = Math.pow(2, z), w = Math.min(cols, n), h = Math.min(rows, n);
+  const ax = mercX(((lon + 180) % 360 + 360) % 360 - 180) * n, ay = mercY(Math.max(-85, Math.min(85, lat))) * n;
+  const c0 = Math.floor(ax - w / 2 + 0.5), r0 = Math.max(0, Math.min(n - h, Math.floor(ay - h / 2 + 0.5)));
+  return { z: z, n: n, c0: c0, r0: r0, cols: w, rows: h, ax: ax, ay: ay };
+}
+
+/* Everything that reads a vector tile and draws it. The function is self-contained because it also runs inside a worker, from its own source text. */
+function streetKit() {
+  const td = new TextDecoder(), PI = Math.PI;
+  /* ---- reader for Mapbox vector tiles (protocol buffers): layers of features with packed tags and geometry ---- */
+  function readTile(u8) {
+    let p = 0; const layers = {}, end = u8.length;
+    function vi() { let x = 0, s = 1, c; do { c = u8[p++]; x += (c & 127) * s; s *= 128; } while (c & 128); return x; }
+    function skip(wt) { if (wt === 0) vi(); else if (wt === 1) p += 8; else if (wt === 2) { const l = vi(); p += l; } else if (wt === 5) p += 4; else throw new Error('vector tile: wire type ' + wt); }
+    function str() { const l = vi(), s = td.decode(u8.subarray(p, p + l)); p += l; return s; }
+    function value(e) {
+      let v = null;
+      while (p < e) {
+        const k = vi(), f = k >>> 3, wt = k & 7;
+        if (f === 1 && wt === 2) v = str();
+        else if (f === 2 && wt === 5) { v = new DataView(u8.buffer, u8.byteOffset + p, 4).getFloat32(0, true); p += 4; }
+        else if (f === 3 && wt === 1) { v = new DataView(u8.buffer, u8.byteOffset + p, 8).getFloat64(0, true); p += 8; }
+        else if ((f === 4 || f === 5) && wt === 0) v = vi();
+        else if (f === 6 && wt === 0) { const z = vi(); v = z % 2 ? -(z + 1) / 2 : z / 2; }
+        else if (f === 7 && wt === 0) v = !!vi();
+        else skip(wt);
+      }
+      p = e; return v;
+    }
+    function feature(e) {
+      const F = { type: 0, tags: null, g: null };
+      while (p < e) {
+        const k = vi(), f = k >>> 3, wt = k & 7;
+        if (f === 2 && wt === 2) { const l = vi(), ee = p + l, t = []; while (p < ee) t.push(vi()); F.tags = t; }
+        else if (f === 3 && wt === 0) F.type = vi();
+        else if (f === 4 && wt === 2) { const l = vi(); F.g = [p, p + l]; p += l; }
+        else skip(wt);
+      }
+      p = e; return F;
+    }
+    function layer(e) {
+      const L = { name: '', extent: 4096, keys: [], values: [], feats: [] };
+      while (p < e) {
+        const k = vi(), f = k >>> 3, wt = k & 7;
+        if (f === 1 && wt === 2) L.name = str();
+        else if (f === 2 && wt === 2) { const l = vi(); L.feats.push(feature(p + l)); }
+        else if (f === 3 && wt === 2) L.keys.push(str());
+        else if (f === 4 && wt === 2) { const l = vi(); L.values.push(value(p + l)); }
+        else if (f === 5 && wt === 0) L.extent = vi() || 4096;
+        else skip(wt);
+      }
+      p = e; return L;
+    }
+    while (p < end) { const k = vi(), f = k >>> 3, wt = k & 7; if (f === 3 && wt === 2) { const l = vi(), L = layer(p + l); layers[L.name] = L; } else skip(wt); }
+    return layers;
+  }
+  function props(L, F) { const o = {}, t = F.tags; if (t) for (let i = 0; i + 1 < t.length; i += 2) o[L.keys[t[i]]] = L.values[t[i + 1]]; return o; }
+  /* geometry is a run of commands (move, line, close) with zigzag-coded steps; these walk it without building arrays */
+  function box(u8, g) {
+    let p = g[0], x = 0, y = 0, b, s, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0; const e = g[1];
+    while (p < e) {
+      let c = 0; s = 0; do { b = u8[p++]; c |= (b & 127) << s; s += 7; } while (b & 128);
+      const id = c & 7; let k = c >>> 3; if (id === 7) continue; if (id !== 1 && id !== 2) break;
+      while (k-- > 0 && p < e) {
+        let v = 0; s = 0; do { b = u8[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); x += (v >>> 1) ^ -(v & 1);
+        v = 0; s = 0; do { b = u8[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); y += (v >>> 1) ^ -(v & 1);
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; n++;
+      }
+    }
+    return [x0, y0, x1, y1, n];
+  }
+  function trace(ctx, u8, g, sc, ox, oy) {
+    let p = g[0], x = 0, y = 0, b, s; const e = g[1];
+    while (p < e) {
+      let c = 0; s = 0; do { b = u8[p++]; c |= (b & 127) << s; s += 7; } while (b & 128);
+      const id = c & 7; let k = c >>> 3; if (id === 7) { ctx.closePath(); continue; } if (id !== 1 && id !== 2) break;
+      while (k-- > 0 && p < e) {
+        let v = 0; s = 0; do { b = u8[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); x += (v >>> 1) ^ -(v & 1);
+        v = 0; s = 0; do { b = u8[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); y += (v >>> 1) ^ -(v & 1);
+        if (id === 1) ctx.moveTo(ox + x * sc, oy + y * sc); else ctx.lineTo(ox + x * sc, oy + y * sc);
+      }
+    }
+  }
+  function polylines(u8, g) {
+    const out = []; let cur = null, p = g[0], x = 0, y = 0, b, s; const e = g[1];
+    while (p < e) {
+      let c = 0; s = 0; do { b = u8[p++]; c |= (b & 127) << s; s += 7; } while (b & 128);
+      const id = c & 7; let k = c >>> 3; if (id === 7) continue; if (id !== 1 && id !== 2) break;
+      while (k-- > 0 && p < e) {
+        let v = 0; s = 0; do { b = u8[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); x += (v >>> 1) ^ -(v & 1);
+        v = 0; s = 0; do { b = u8[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); y += (v >>> 1) ^ -(v & 1);
+        if (id === 1) { cur = [[x, y]]; out.push(cur); } else if (cur) cur.push([x, y]);
+      }
+    }
+    return out;
+  }
+
+  /* ---- one pass over a data tile: sort its features into the groups the style draws, and collect its names ---- */
+  const ROAD = { motorway: 7, trunk: 6, primary: 5, secondary: 4, tertiary: 3, minor: 2, busway: 2, raceway: 2, service: 1, track: 0, path: 0 };
+  const GREEN = { wood: 1, grass: 1, wetland: 1 }, GREENUSE = { cemetery: 1, pitch: 1, playground: 1, zoo: 1 }, INST = { school: 1, university: 1, college: 1, hospital: 1, kindergarten: 1, library: 1 };
+  function emptyTile(z, x, y) {
+    return { z: z, x: x, y: y, u8: null, park: [], green: [], sand: [], ice: [], inst: [], water: [], ww: [[], []], apron: [], air: [[], []], ped: [], pier: [],
+      bld: [[], [], [], []], road: [[], [], [], [], [], [], [], []], tun: [[], [], [], [], [], [], [], []], rail: [], tram: [], ferry: [], count: 0,
+      labels: { place: [], road: [], poi: [], water: [] } };
+  }
+  function prepare(u8, z, x, y, lang) {
+    const T = emptyTile(z, x, y); let L;
+    try { L = readTile(u8); } catch (e) { return T; }
+    T.u8 = u8;
+    function put(arr, lay, F) { const b = box(u8, F.g); if (b[4] > 0) { arr.push({ g: F.g, b: b, e: lay.extent }); T.count++; } }
+    function each(name, fn) { const lay = L[name]; if (lay) for (let i = 0; i < lay.feats.length; i++) { const F = lay.feats[i]; if (F.g) fn(lay, F, props(lay, F)); } }
+    each('landcover', function (lay, F, p) { if (F.type !== 3) return; if (GREEN[p.class]) put(T.green, lay, F); else if (p.class === 'sand') put(T.sand, lay, F); else if (p.class === 'ice') put(T.ice, lay, F); });
+    each('park', function (lay, F) { if (F.type === 3) put(T.park, lay, F); });
+    each('landuse', function (lay, F, p) { if (F.type !== 3) return; if (GREENUSE[p.class]) put(T.green, lay, F); else if (INST[p.class]) put(T.inst, lay, F); });
+    each('water', function (lay, F, p) { if (F.type === 3 && p.brunnel !== 'tunnel') put(T.water, lay, F); });
+    each('waterway', function (lay, F, p) { if (F.type === 2 && p.brunnel !== 'tunnel') put(T.ww[p.class === 'river' || p.class === 'canal' ? 1 : 0], lay, F); });
+    each('aeroway', function (lay, F, p) { if (F.type === 3) put(T.apron, lay, F); else if (F.type === 2) put(T.air[p.class === 'runway' ? 1 : 0], lay, F); });
+    each('building', function (lay, F, p) { if (F.type !== 3) return; const h = +p.render_height || 0; put(T.bld[h < 12 ? 0 : h < 35 ? 1 : h < 90 ? 2 : 3], lay, F); });
+    each('transportation', function (lay, F, p) {
+      const c = p.class || '';
+      if (F.type === 3) { put(c === 'pier' ? T.pier : T.ped, lay, F); return; }
+      if (F.type !== 2 || c.indexOf('_construction') > 0) return;
+      const tun = p.brunnel === 'tunnel';
+      if (c === 'rail') { if (!tun) put(T.rail, lay, F); }
+      else if (c === 'transit') { if (!tun) put(T.tram, lay, F); }
+      else if (c === 'ferry') put(T.ferry, lay, F);
+      else if (c === 'pier') put(T.road[0], lay, F);
+      else if (ROAD[c] !== undefined) { const i = p.ramp ? Math.max(Math.min(2, ROAD[c]), ROAD[c] - 1) : ROAD[c]; put((tun ? T.tun : T.road)[i], lay, F); }
+    });
+    /* names: the reader's language where the data has it, else the local name */
+    const n = Math.pow(2, z);
+    function lonOf(lay, px) { return (x + px / lay.extent) / n * 360 - 180; }
+    function latOf(lay, py) { return Math.atan(Math.sinh(PI * (1 - 2 * (y + py / lay.extent) / n))) * 180 / PI; }
+    function name(p) { return String((lang && p['name:' + lang]) || (lang === 'en' ? (p.name_en || p['name:latin']) : '') || p.name || p['name:latin'] || ''); }
+    function inside(lay, q) { return q && q[0] >= 0 && q[1] >= 0 && q[0] < lay.extent && q[1] < lay.extent; }
+    function first(F) { const q = polylines(u8, F.g); return q.length ? q[0][0] : null; }
+    const LB = T.labels;
+    each('place', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.place.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), +p.rank || 99]); });
+    each('aerodrome_label', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.place.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, 'airport', 2]); });
+    each('poi', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p), r = +p.rank || 99; if (s && r <= 60 && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), r]); });
+    each('mountain_peak', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s + (p.ele ? ' ' + Math.round(+p.ele).toLocaleString('en-US') + ' m' : ''), 'peak', Math.min(5, +p.rank || 5)]); });
+    each('water_name', function (lay, F, p) {
+      const s = name(p); if (!s) return; let q = null;
+      if (F.type === 1) q = first(F); else if (F.type === 2) { const ln = polylines(u8, F.g)[0]; if (ln) q = ln[ln.length >> 1]; }
+      if (inside(lay, q)) LB.water.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || '')]);
+    });
+    each('transportation_name', function (lay, F, p) {
+      const s = name(p), ci = ROAD[p.class]; if (F.type !== 2 || !s || ci === undefined) return;
+      const lines = polylines(u8, F.g);
+      for (let li = 0; li < lines.length; li++) {
+        const ln = lines[li], seg = []; let len = 0;
+        for (let i = 1; i < ln.length; i++) { const d = Math.hypot(ln[i][0] - ln[i - 1][0], ln[i][1] - ln[i - 1][1]); seg.push(d); len += d; }
+        if (len < 24) continue;
+        const at = function (dist) {                    /* the point this far along the line */
+          let i = 0, d = Math.max(0, Math.min(len, dist)); while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; }
+          const t = seg[i] > 0 ? d / seg[i] : 0; return [ln[i][0] + (ln[i + 1][0] - ln[i][0]) * t, ln[i][1] + (ln[i + 1][1] - ln[i][1]) * t];
+        };
+        const m = at(len / 2); if (!inside(lay, m)) continue;
+        const h = Math.min(len * 0.45, lay.extent * 0.06), a = at(len / 2 - h), b = at(len / 2 + h), la = latOf(lay, m[1]);
+        LB.road.push([s, ci, lonOf(lay, m[0]), la, lonOf(lay, a[0]), latOf(lay, a[1]), lonOf(lay, b[0]), latOf(lay, b[1]), len / lay.extent * 40075016.686 / n * Math.cos(la * PI / 180)]);
+      }
+    });
+    LB.place.sort(function (a, b) { return a[4] - b[4]; }); LB.place.length = Math.min(LB.place.length, 70);
+    LB.poi.sort(function (a, b) { return a[4] - b[4]; }); LB.poi.length = Math.min(LB.poi.length, 400);
+    LB.water.length = Math.min(LB.water.length, 24);
+    LB.road.sort(function (a, b) { return b[1] - a[1] || b[8] - a[8]; });
+    const seen = {}; LB.road = LB.road.filter(function (r) { seen[r[0]] = (seen[r[0]] || 0) + 1; return seen[r[0]] <= 2; }).slice(0, 150);
+    return T;
+  }
+
+  /* ---- the style: a dark map with pale blue buildings, warm main roads and cool side streets ----
+     Road widths follow the real road once the map is close enough; farther out they are thin bright lines. */
+  const BRIGHT = [[53, 102, 106], [74, 93, 130], [127, 149, 184], [182, 203, 234], [219, 232, 250], [255, 226, 172], [255, 208, 133], [255, 193, 95]];
+  const SLAB = [[61, 111, 115], [44, 59, 87], [52, 70, 106], [62, 84, 128], [72, 96, 143], [124, 106, 60], [147, 120, 58], [168, 134, 52]];
+  const MINW = [0.5, 0.5, 0.85, 1.25, 1.6, 2.0, 2.3, 2.6], REALW = [2.2, 4.5, 7.5, 11, 14, 18, 22, 26];
+  function render(ctx, T, zv, x, y) {
+    const S = 512, k = Math.pow(2, zv - T.z), ox = -(x - T.x * k) * S, oy = -(y - T.y * k) * S;
+    const lat = Math.atan(Math.sinh(PI * (1 - 2 * (y + 0.5) / Math.pow(2, zv)))), mpt = 78271.517 * Math.cos(lat) / Math.pow(2, zv);   /* metres per map pixel */
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, S, S); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    if (!T.u8) return;
+    function path(arr, m) {
+      let c = 0; ctx.beginPath();
+      for (let i = 0; i < arr.length; i++) {
+        const it = arr[i], sc = S * k / it.e, b = it.b;
+        if (b[2] * sc + ox < -m || b[0] * sc + ox > S + m || b[3] * sc + oy < -m || b[1] * sc + oy > S + m) continue;
+        trace(ctx, T.u8, it.g, sc, ox, oy); c++;
+      }
+      return c;
+    }
+    function fill(arr, style) { if (arr.length && path(arr, 2)) { ctx.fillStyle = style; ctx.fill(); } }
+    function stroke(arr, style, w, dash) { if (arr.length && path(arr, w + 2)) { ctx.strokeStyle = style; ctx.lineWidth = w; if (dash) ctx.setLineDash(dash); ctx.stroke(); if (dash) ctx.setLineDash([]); } }
+    fill(T.park, 'rgba(46,118,82,0.14)'); fill(T.green, 'rgba(46,118,82,0.30)'); fill(T.sand, 'rgba(214,196,150,0.16)'); fill(T.ice, 'rgba(225,238,255,0.30)'); fill(T.inst, 'rgba(150,140,205,0.07)');
+    fill(T.water, 'rgba(13,47,82,0.94)');
+    stroke(T.ww[0], 'rgba(23,80,127,0.9)', Math.max(0.6, Math.min(6, 2.5 / mpt))); stroke(T.ww[1], 'rgba(23,80,127,0.95)', Math.max(1.1, Math.min(30, 9 / mpt)));
+    fill(T.apron, 'rgba(120,140,185,0.16)'); stroke(T.air[0], 'rgb(74,90,128)', Math.max(0.8, 18 / mpt)); stroke(T.air[1], 'rgb(98,114,152)', Math.max(1.6, 45 / mpt));
+    fill(T.ped, 'rgba(150,172,205,0.10)'); fill(T.pier, 'rgba(60,76,108,0.9)');
+    if (zv >= 13) for (let h = 0; h < 4; h++) {                          /* taller buildings are drawn lighter */
+      if (!T.bld[h].length || !path(T.bld[h], 2)) continue;
+      ctx.fillStyle = 'rgba(122,156,212,' + ((zv <= 14 ? 0.15 : 0.19) + h * 0.05).toFixed(3) + ')'; ctx.fill();
+      if (zv >= 15) { ctx.strokeStyle = 'rgba(176,208,255,' + (zv === 15 ? 0.30 : zv === 16 ? 0.50 : 0.62) + ')'; ctx.lineWidth = zv === 15 ? 0.5 : zv === 16 ? 0.8 : 1; ctx.stroke(); }
+    }
+    const W = [], K = [], C = [];
+    for (let i = 0; i < 8; i++) {
+      const w = Math.max(MINW[i], REALW[i] / mpt * 0.9), t = Math.max(0, Math.min(1, (w - 2.6) / 4)), a = BRIGHT[i], b = SLAB[i];
+      W.push(w); K.push(t); C.push(Math.round(a[0] + (b[0] - a[0]) * t) + ',' + Math.round(a[1] + (b[1] - a[1]) * t) + ',' + Math.round(a[2] + (b[2] - a[2]) * t));
+    }
+    for (let i = 1; i < 8; i++) if (W[i] > 1.2) stroke(T.tun[i], 'rgba(' + C[i] + ',0.28)', W[i], [W[i] * 1.6, W[i] * 1.6]);
+    for (let i = 0; i < 8; i++) if (W[i] > 3) stroke(T.road[i], 'rgba(8,14,26,0.9)', W[i] + 2.2);
+    for (let i = 3; i < 8; i++) if (K[i] < 0.6) stroke(T.road[i], 'rgba(' + C[i] + ',' + (0.17 * (1 - K[i])).toFixed(3) + ')', W[i] * 3.4);
+    for (let i = 0; i < 8; i++) stroke(T.road[i], 'rgb(' + C[i] + ')', W[i], i === 0 && W[i] < 2.5 ? [2, 2.5] : null);
+    const rw = Math.max(0.9, Math.min(2.2, 3 / mpt));
+    stroke(T.rail, 'rgb(168,149,224)', rw, [rw * 4.5, rw * 3]); stroke(T.tram, 'rgba(168,149,224,0.7)', rw * 0.8, [rw * 3, rw * 2.5]);
+    stroke(T.ferry, 'rgba(90,150,210,0.55)', 0.8, [4, 4]);
+  }
+  return { readTile: readTile, props: props, box: box, polylines: polylines, prepare: prepare, emptyTile: emptyTile, render: render };
+}
+
+/* The tile engine: fetches and keeps the data tiles, draws map tiles on request, and hands back their pixels and names.
+   It runs in a worker where the browser allows, so the page stays smooth while a dense city is drawn. */
+function streetEngine(kit, post, makeCanvas) {
+  let tpl = null, lang = 'en', cap = 28, busy = false, cv = null, ctx = null;
+  const clock = function () { return typeof performance !== 'undefined' ? performance.now() : Date.now(); };
+  const tiles = new Map(), loading = new Map(), jobs = new Map();
+  function getData(z, x, y) {
+    const key = z + '/' + x + '/' + y;
+    if (tiles.has(key)) { const t = tiles.get(key); tiles.delete(key); tiles.set(key, t); return Promise.resolve(t); }
+    if (loading.has(key)) return loading.get(key);
+    const url = tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    const p = fetch(url).then(function (r) {
+      if (r.status === 204 || r.status === 404) return null;              /* no data here: an empty tile, not a failure */
+      if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer();
+    }).then(function (ab) {
+      if (!ab || !ab.byteLength) return null;
+      const u8 = new Uint8Array(ab);
+      if (u8[0] === 0x1f && u8[1] === 0x8b && typeof DecompressionStream !== 'undefined') return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+      return u8;
+    }).then(function (u8) {
+      const t = u8 ? kit.prepare(u8, z, x, y, lang) : kit.emptyTile(z, x, y);
+      loading.delete(key); tiles.set(key, t); while (tiles.size > cap) tiles.delete(tiles.keys().next().value); return t;
+    }, function (e) { loading.delete(key); throw e; });
+    loading.set(key, p); return p;
+  }
+  function dataOf(zv, x, y) { const dz = Math.max(0, zv - 14), n = Math.pow(2, zv - dz), dx = Math.floor(x / Math.pow(2, dz)); return [zv - dz, ((dx % n) + n) % n, Math.floor(y / Math.pow(2, dz))]; }
+  function pump() {
+    if (busy || !jobs.size || !tpl) return;
+    let job = null; jobs.forEach(function (j) { if (!job || j.prio < job.prio) job = j; });
+    busy = true; const d = dataOf(job.zv, job.x, job.y);
+    /* tiles of the next jobs start downloading while this one is drawn */
+    let ahead = 0; jobs.forEach(function (j) { if (j !== job && ahead < 3 && loading.size < 4) { const q = dataOf(j.zv, j.x, j.y); if (!tiles.has(q.join('/'))) { getData(q[0], q[1], q[2]).catch(function () {}); ahead++; } } });
+    getData(d[0], d[1], d[2]).then(function (T) {
+      if (!jobs.has(job.id)) return;                                      /* cancelled while its data loaded */
+      jobs.delete(job.id);
+      if (!cv) { cv = makeCanvas(512, 512); ctx = cv.getContext('2d', { willReadFrequently: true }); }
+      const n = Math.pow(2, job.zv), xw = ((job.x % n) + n) % n, t0 = clock();
+      kit.render(ctx, T, job.zv, xw, job.y);
+      const px = ctx.getImageData(0, 0, 512, 512).data;
+      post({ t: 'tile', id: job.id, ok: true, px: px.buffer, features: T.count, ms: clock() - t0 }, [px.buffer]);
+    }).catch(function () { if (jobs.delete(job.id)) post({ t: 'tile', id: job.id, ok: false }); })
+      .then(function () { busy = false; pump(); });
+  }
+  return function handle(m) {
+    if (m.t === 'init') {
+      lang = m.lang || 'en'; cap = m.cap || 28;
+      if (m.tpl) { tpl = m.tpl; post({ t: 'ready', ok: true }); pump(); return; }
+      fetch(m.json).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function (j) {
+        if (!j || !j.tiles || !j.tiles[0]) throw new Error('no tile address');
+        tpl = j.tiles[0]; post({ t: 'ready', ok: true, maxzoom: j.maxzoom }); pump();
+      }).catch(function (e) { post({ t: 'ready', ok: false, why: String(e && e.message || e) }); });
+    } else if (m.t === 'tile') { jobs.set(m.id, m); pump(); }
+    else if (m.t === 'prio') { const j = jobs.get(m.id); if (j) j.prio = m.prio; }
+    else if (m.t === 'cancel') jobs.delete(m.id);
+    else if (m.t === 'labels') {
+      if (!tpl) { post({ t: 'labels', key: m.key, ok: false }); return; }
+      getData(m.z, m.x, m.y).then(function (T) { post({ t: 'labels', key: m.key, ok: true, labels: T.labels }); }, function () { post({ t: 'labels', key: m.key, ok: false }); });
+    }
+  };
+}
+
+/* The page's side of the engine: starts it (in a worker if possible), and matches answers to requests. */
+function streetService(o) {
+  const S = { ok: false, failed: false, worker: false, pending: new Map(), labelCb: new Map(), next: 1, done: 0, errors: 0, features: 0, ms: 0, msMax: 0 };
+  let send = null;
+  function onMsg(m) {
+    if (m.t === 'ready') { S.ok = !!m.ok; S.failed = !m.ok; if (o.onReady) o.onReady(S.ok); }
+    else if (m.t === 'tile') {
+      const cb = S.pending.get(m.id); S.pending.delete(m.id);
+      if (m.ok) { S.done++; S.errors = 0; S.features = m.features || 0; S.ms += ((m.ms || 0) - S.ms) * 0.2; S.msMax = Math.max(S.msMax, m.ms || 0); } else S.errors++;
+      if (cb) cb(m.ok ? new Uint8Array(m.px) : null);
+    } else if (m.t === 'labels') { const cb = S.labelCb.get(m.key); S.labelCb.delete(m.key); if (cb) cb(m.ok ? m.labels : null); }
+  }
+  function inline() {
+    const handle = streetEngine(streetKit(), function (m) { setTimeout(function () { onMsg(m); }, 0); }, function (w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
+    send = function (m) { handle(m); }; S.worker = false;
+  }
+  try {
+    if (o.noWorker || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') throw new Error('no worker');
+    const src = 'const kit = (' + streetKit.toString() + ')();\nconst handle = (' + streetEngine.toString() + ')(kit, function (m, tr) { self.postMessage(m, tr || []); }, function (w, h) { return new OffscreenCanvas(w, h); });\nself.onmessage = function (e) { handle(e.data); };';
+    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = function (e) { onMsg(e.data); };
+    w.onerror = function () { if (!S.ok && !S.failed) { inline(); init(); } };   /* a worker that cannot start: draw on the page instead */
+    send = function (m) { w.postMessage(m); }; S.worker = true;
+  } catch (e) { inline(); }
+  function init() { send({ t: 'init', json: o.json, tpl: o.tpl || null, lang: o.lang || 'en', cap: o.small ? 16 : 28 }); }
+  init();
+  S.retry = function () { if (S.failed) { S.failed = false; init(); } };       /* the map server did not answer the first time: ask again */
+  S.request = function (zv, x, y, prio, cb) { const id = S.next++; S.pending.set(id, cb); send({ t: 'tile', id: id, zv: zv, x: x, y: y, prio: prio }); return id; };
+  S.prio = function (id, prio) { if (S.pending.has(id)) send({ t: 'prio', id: id, prio: prio }); };
+  S.cancel = function (id) { if (S.pending.delete(id)) send({ t: 'cancel', id: id }); };
+  S.labels = function (z, x, y, cb) { const key = z + '/' + x + '/' + y; if (S.labelCb.has(key)) return; S.labelCb.set(key, cb); send({ t: 'labels', key: key, z: z, x: x, y: y }); };
+  return S;
+}
+
 /* ------------------------------------------------------------------ globe renderer (three.js) */
 const DEG = Math.PI / 180;
 function ll2v(lon, lat, r, out) {
@@ -719,7 +1047,10 @@ const GLSL_NOISE = [
   'float vnoise3(vec3 p){ vec3 i = floor(p), f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);',
   '  return mix(mix(mix(hash13(i), hash13(i + vec3(1.0, 0.0, 0.0)), u.x), mix(hash13(i + vec3(0.0, 1.0, 0.0)), hash13(i + vec3(1.0, 1.0, 0.0)), u.x), u.y),',
   '             mix(mix(hash13(i + vec3(0.0, 0.0, 1.0)), hash13(i + vec3(1.0, 0.0, 1.0)), u.x), mix(hash13(i + vec3(0.0, 1.0, 1.0)), hash13(i + vec3(1.0, 1.0, 1.0)), u.x), u.y), u.z); }',
-  'float imod(float x, float y){ return x - y * floor(x / y + 1e-4); }'
+  'float imod(float x, float y){ return x - y * floor(x / y + 1e-4); }',
+  /* arctangent to about 1e-7 radians on every graphics chip: built-in asin and atan can be off by a kilometre on the ground */
+  'float atanU(float a){ float o = 0.0; if (a > 0.2679492) { o = 0.5235988; a = (a * 1.7320508 - 1.0) / (1.7320508 + a); } float s = a * a; return o + a * (1.0 - s * (0.3333333 - s * (0.2 - s * (0.1428571 - s * 0.1111111)))); }',
+  'float atan2A(float y, float x){ float ax = abs(x), ay = abs(y), mx = max(ax, ay), r = mx > 0.0 ? atanU(min(ax, ay) / mx) : 0.0; if (ay > ax) r = 1.5707963 - r; if (x < 0.0) r = 3.1415927 - r; return y < 0.0 ? -r : r; }'
 ].join('\n');
 
 function createGlobe(canvas, A, stageEl) {
@@ -993,6 +1324,92 @@ function createGlobe(canvas, A, stageEl) {
     }
   }
 
+  /* ---- street map: three lenses of map tiles in Web Mercator, drawn by the street engine and laid over the imagery near the ground ----
+     They work like the imagery lenses (ring buffers with a table of what each slot holds), but hold colour with transparency. */
+  const SC = 4, SR = 4, STREET_MIN = 0.00012, STREET_ON = 0.0085, PATCH_ON = A.noPatch ? 0 : 0.028;
+  const street = { svc: null, level: 0, want: false, down: 0, jobs: 0, cache: new Map(), vis: 0, shown: 0 };
+  function makeStreetLens() {
+    const rt = new THREE.WebGLRenderTarget(SC * STREETS.px, SR * STREETS.px, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const data = new Float32Array(SC * SR * 4); data.fill(-1);
+    const info = new THREE.DataTexture(data, SC, SR, THREE.RGBAFormat, THREE.FloatType); info.minFilter = info.magFilter = THREE.NearestFilter; info.needsUpdate = true;
+    const slots = []; for (let i = 0; i < SC * SR; i++) slots.push({ key: null, ck: null, col: 0, row: 0, state: 0, reveal: 0, prio: 0, job: 0, retry: 0 });
+    return { rt: rt, info: info, data: data, slots: slots, level: -1, u: new THREE.Vector4(0, 0, 0, 0), o: new THREE.Vector2(0, 0), shown: 0 };
+  }
+  const sLenses = [makeStreetLens(), makeStreetLens(), makeStreetLens()];
+  const blitPxMat = new THREE.ShaderMaterial({
+    uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c = texture2D(t, vec2(vUv.x, 1.0 - vUv.y)); gl_FragColor = vec4(c.rgb * c.a, c.a); }'
+  });
+  function clearStreetSlot(L, i) {
+    const s = L.slots[i]; if (s.job) { street.svc.cancel(s.job); s.job = 0; street.jobs--; }
+    s.key = null; s.state = 0; s.reveal = 0; L.data[i * 4] = L.data[i * 4 + 1] = L.data[i * 4 + 2] = -1; L.info.needsUpdate = true;
+  }
+  function assignStreetLens(L, z) { for (let i = 0; i < L.slots.length; i++) clearStreetSlot(L, i); L.level = z; L.shown = 0; L.u.set(0, 0, 0, 0); }
+  function showStreetTile(L, i, px, quick) {       /* pixels as the engine drew them, top row first, colour not yet multiplied by its transparency */
+    const s = L.slots[i], sc = i % SC, sr = Math.floor(i / SC), T = STREETS.px;
+    const tx = new THREE.DataTexture(px, T, T, THREE.RGBAFormat, THREE.UnsignedByteType); tx.minFilter = tx.magFilter = THREE.NearestFilter; tx.needsUpdate = true;
+    blitPxMat.uniforms.t.value = tx; blitQuad.material = blitPxMat;
+    const ac = renderer.autoClear; renderer.autoClear = false;
+    L.rt.viewport.set(sc * T, (SR - 1 - sr) * T, T, T); renderer.setRenderTarget(L.rt); renderer.render(blitScene, ortho); renderer.setRenderTarget(null);
+    L.rt.viewport.set(0, 0, L.rt.width, L.rt.height); renderer.autoClear = ac; blitQuad.material = blitMat; tx.dispose();
+    s.state = 3; s.reveal = quick ? 0.7 : 0.001; L.data[i * 4] = s.col; L.data[i * 4 + 1] = s.row; L.data[i * 4 + 2] = s.reveal; L.info.needsUpdate = true;
+  }
+  function loadStreetSlot(L, i) {
+    const s = L.slots[i], key = s.key;
+    if (street.cache.has(s.ck)) { const px = street.cache.get(s.ck); street.cache.delete(s.ck); street.cache.set(s.ck, px); showStreetTile(L, i, px, true); return; }
+    s.state = 2; street.jobs++;
+    s.job = street.svc.request(L.level, s.col, s.row, s.prio, function (px) {
+      if (s.key !== key) return;                    /* the slot moved on; its job was cancelled and counted then */
+      s.job = 0; street.jobs--;
+      if (!px) { s.state = 4; s.retry = performance.now() + 8000; return; }
+      street.cache.set(s.ck, px); if (street.cache.size > (SMALL ? 20 : 40)) street.cache.delete(street.cache.keys().next().value);
+      showStreetTile(L, i, px, false);
+    });
+  }
+  function updateStreets(dt, lon, lat, mPerPx) {
+    const svc = street.svc, now = performance.now();
+    if (svc && svc.errors >= 6 && !street.down) street.down = now + 60000;      /* the map server is not answering: stay with the imagery, try again in a minute */
+    if (street.down && now > street.down) { street.down = 0; svc.errors = 0; }
+    if (svc && svc.failed && view.range < 0.06 && now > (street.retryAt || 0)) { if (street.retryAt) svc.retry(); street.retryAt = now + 30000; }
+    const usable = !!svc && svc.ok && !street.down && !img.offline && img.mode === 'day';
+    if (!usable) street.want = false; else if (view.range < STREET_ON) street.want = true; else if (view.range > STREET_ON * 1.3) street.want = false;
+    const want = [];
+    if (street.want) {
+      const lc = streetLevelFor(mPerPx, lat, SMALL ? 1.15 : 0.9), need = Math.ceil(lc - 0.1);
+      if (need > street.level || lc < street.level - 1.25) street.level = need;
+      const fine = Math.max(STREETS.minZ, Math.min(STREETS.maxZ, street.level));
+      for (let z = Math.max(STREETS.minZ, fine - 2); z <= fine; z++) want.push(z);
+    }
+    const free = []; sLenses.forEach(function (L) { if (want.indexOf(L.level) < 0) free.push(L); });
+    want.forEach(function (z) { if (!sLenses.some(function (L) { return L.level === z; })) { const L = free.shift(); if (L) assignStreetLens(L, z); } });
+    free.forEach(function (L) { if (L.level >= 0) assignStreetLens(L, -1); });
+    const queued = []; let best = 0;
+    sLenses.forEach(function (L) {
+      if (L.level < 0) { L.u.set(0, 0, 0, 0); return; }
+      const w = streetWindow(lon, lat, L.level, SC, SR);
+      L.u.set(w.n / (2 * Math.PI), w.c0, w.r0, 1); L.o.set(w.ax - w.c0, w.ay - w.r0);
+      let shown = 0;
+      for (let j = 0; j < w.rows; j++) for (let k = 0; k < w.cols; k++) {
+        const uc = w.c0 + k, r = w.r0 + j, i = wrapIdx(r, SR) * SC + wrapIdx(uc, SC), sl = L.slots[i], key = L.level + '/' + uc + '/' + r;
+        if (sl.key !== key) { clearStreetSlot(L, i); sl.key = key; sl.ck = L.level + '/' + wrapIdx(uc, w.n) + '/' + r; sl.col = uc; sl.row = r; sl.state = 1; }
+        if (sl.state === 4 && now > sl.retry) sl.state = 1;
+        if (sl.state === 1) { sl.prio = Math.hypot(uc + 0.5 - w.ax, r + 0.5 - w.ay) + (L.level - want[0]) * 0.9; queued.push([L, i]); }
+        if (sl.state === 3) {
+          shown++;
+          if (sl.reveal < 1) { sl.reveal = Math.min(1, sl.reveal + dt / (A.reduceMotion ? 0.15 : 0.8)); L.data[i * 4 + 2] = sl.reveal; L.info.needsUpdate = true; }
+        }
+      }
+      L.shown = shown / (w.rows * w.cols); if (L.shown > 0.3) best = Math.max(best, L.level);
+    });
+    street.shown = best;
+    if (view.fly && view.fly.t < 0.82) return;
+    if (queued.length && street.jobs < 5) {
+      queued.sort(function (a, b) { return a[0].slots[a[1]].prio - b[0].slots[b[1]].prio; });
+      for (let q = 0; q < queued.length && street.jobs < 5; q++) loadStreetSlot(queued[q][0], queued[q][1]);
+    }
+  }
+
   /* ---- globe surface ---- */
   const U = {
     tBase: { value: baseRT.texture }, tNight: { value: tex.night }, tTopo: { value: tex.topo }, tPattern: { value: tex.pattern }, tPrecip: { value: tex.precip }, tMask: { value: tex.mask },
@@ -1002,14 +1419,22 @@ function createGlobe(canvas, A, stageEl) {
     tL0: { value: lenses[0].rt.texture }, tL1: { value: lenses[1].rt.texture }, tL2: { value: lenses[2].rt.texture },
     tI0: { value: lenses[0].info }, tI1: { value: lenses[1].info }, tI2: { value: lenses[2].info },
     uL0: { value: new THREE.Vector4() }, uL1: { value: new THREE.Vector4() }, uL2: { value: new THREE.Vector4() }, uLs: { value: new THREE.Vector3() },
-    uOpen: { value: 0 }, uOpenAx: { value: new THREE.Vector3(1, 0, 0) }, uData: { value: 0 }, uBump: { value: 1.3 }, uAtmH: { value: 0.0095 }, uHazeK: { value: 5.5 }
+    uOpen: { value: 0 }, uOpenAx: { value: new THREE.Vector3(1, 0, 0) }, uData: { value: 0 }, uBump: { value: 1.3 }, uAtmH: { value: 0.0095 }, uHazeK: { value: 5.5 },
+    tS0: { value: sLenses[0].rt.texture }, tS1: { value: sLenses[1].rt.texture }, tS2: { value: sLenses[2].rt.texture },
+    tJ0: { value: sLenses[0].info }, tJ1: { value: sLenses[1].info }, tJ2: { value: sLenses[2].info },
+    uS0: { value: new THREE.Vector4() }, uS1: { value: new THREE.Vector4() }, uS2: { value: new THREE.Vector4() },
+    uO0: { value: new THREE.Vector2() }, uO1: { value: new THREE.Vector2() }, uO2: { value: new THREE.Vector2() },
+    uStreet: { value: 0 }, uStreetBg: { value: 0 }, uFog: { value: 0 }, uA: { value: new THREE.Vector4(0, 1, 0, 0) }
   };
-  const globeMat = new THREE.ShaderMaterial({
-    uniforms: U,
-    vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: [
-      '#define LC ' + LC.toFixed(1), '#define LR ' + LR.toFixed(1),
-      'uniform sampler2D tBase, tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tTrail, tL0, tL1, tL2, tI0, tI1, tI2;',
+  /* The surface shader comes in two builds. The globe build draws the whole Earth with its data layers. The patch build draws the
+     ground near the camera once it is close: there the data layers have lifted, and the street map takes their place. */
+  function surfaceShader(patch) {
+    const G = function (s) { return patch ? null : s; }, P = function (s) { return patch ? s : null; };
+    return [
+      '#define LC ' + LC.toFixed(1), '#define LR ' + LR.toFixed(1), '#define SC ' + SC.toFixed(1), '#define SR ' + SR.toFixed(1),
+      'uniform sampler2D tBase, tL0, tL1, tL2, tI0, tI1, tI2;',
+      G('uniform sampler2D tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tTrail;'),
+      P('uniform sampler2D tS0, tS1, tS2, tJ0, tJ1, tJ2; uniform vec4 uS0, uS1, uS2; uniform vec2 uO0, uO1, uO2; uniform float uStreet, uStreetBg, uFog; varying vec2 vM; varying vec3 vV;'),
       'uniform vec4 uL0, uL1, uL2; uniform vec3 uLs, uSun, uCam, uIceC, uPlume, uOpenAx;',
       'uniform float uT, uMode, uNight, uTrailOn, uIceOn, uIceR, uOpen, uData, uBump, uAtmH, uHazeK; varying vec2 vUv; varying vec3 vW;',
       GLSL_NOISE,
@@ -1035,52 +1460,85 @@ function createGlobe(canvas, A, stageEl) {
       '  }',
       '  return vec4(col, a);',
       '}',
+      /* one street lens: m is the Mercator offset of this point from the point in view, exact to millimetres; a finer lens replaces a coarser one */
+      P('void streetAt(sampler2D atlas, sampler2D info, vec4 S, vec2 O, vec2 m, inout vec4 st, inout float cov, inout float glow){'),
+      P('  if (S.w < 0.5) return;'),
+      P('  vec2 f = vec2(m.x, -m.y) * S.x + O, t = floor(f);'),
+      P('  if (t.x < 0.0 || t.y < 0.0 || t.x > SC - 0.5 || t.y > SR - 0.5) return;'),
+      P('  float c = S.y + t.x, r = S.z + t.y;'),
+      P('  ivec2 s = ivec2(int(imod(c, SC) + 0.5), int(imod(r, SR) + 0.5));'),
+      P('  vec4 inf = texelFetch(info, s, 0);'),
+      P('  if (inf.z <= 0.0 || abs(inf.x - c) > 0.5 || abs(inf.y - r) > 0.5) return;'),
+      P('  vec2 q = clamp(f - t, vec2(0.5 / 512.0), vec2(1.0 - 0.5 / 512.0));'),
+      P('  vec4 tx = textureLod(atlas, vec2((float(s.x) + q.x) / SC, 1.0 - (float(s.y) + q.y) / SR), 0.0);'),
+      P('  float a = 1.0 - smoothstep(1.7, 3.3, max(length(dFdx(f)), length(dFdy(f))) * 512.0);'),
+      P('  if (inf.z < 0.999) {'),
+      P('    float th = 0.52 * length(q - 0.5) * 1.414 + 0.48 * vnoise((vec2(s) + q) * 7.0);'),
+      P('    float k = inf.z * 1.3 - 0.15;'),
+      P('    glow += a * exp(-pow((k - th) / 0.045, 2.0)) * (1.0 - inf.z);'),
+      P('    a *= smoothstep(th - 0.035, th + 0.035, k);'),
+      P('  }'),
+      P('  st = mix(st, tx, a); cov = mix(cov, 1.0, a);'),
+      P('}'),
       'void main(){',
       '  vec3 P = normalize(vW);',
-      '  float lat = degrees(asin(clamp(P.y, -1.0, 1.0))), lon = degrees(atan(-P.z, P.x)); vec2 ll = vec2(lon, lat);',
+      P('  if (dot(P, uCam) < 0.9999995) discard;'),
+      '  float lat = degrees(atan2A(P.y, length(P.xz))), lon = degrees(atan2A(-P.z, P.x)); vec2 ll = vec2(lon, lat);',
       '  vec2 uvP = vec2((lon + 180.0) / 360.0, (lat + 90.0) / 180.0), gx = dFdx(vUv), gy = dFdy(vUv);',
+      P('  gx = clamp(gx, vec2(-0.01), vec2(0.01)); gy = clamp(gy, vec2(-0.01), vec2(0.01));'),
       '  float dpp = length(fwidth(vW)) * 57.2958;',
-      '  vec3 dayB = textureGrad(tBase, uvP, gx, gy).rgb, nightB = (uNight > 0.5 || uOpen < 0.999) ? textureGrad(tNight, uvP, gx, gy).rgb : vec3(0.0);',
-      '  float glow = 0.0; vec3 im = uNight > 0.5 ? nightB : dayB; vec4 l;',
+      G('  vec3 dayB = textureGrad(tBase, uvP, gx, gy).rgb, nightB = (uNight > 0.5 || uOpen < 0.999) ? textureGrad(tNight, uvP, gx, gy).rgb : vec3(0.0);'),
+      G('  float glow = 0.0; vec3 im = uNight > 0.5 ? nightB : dayB; vec4 l;'),
+      P('  vec3 dayB = textureGrad(tBase, uvP, gx, gy).rgb; float glow = 0.0; vec3 im = dayB; vec4 l;'),
       '  l = lensAt(tL0, tI0, uL0, uLs.x, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
       '  l = lensAt(tL1, tI1, uL1, uLs.y, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
       '  l = lensAt(tL2, tI2, uL2, uLs.z, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
-      '  float e = 1.0 / 2048.0;',
-      '  float hx = texture2D(tTopo, vUv + vec2(e, 0.0)).r - texture2D(tTopo, vUv - vec2(e, 0.0)).r;',
-      '  float hy = texture2D(tTopo, vUv + vec2(0.0, e)).r - texture2D(tTopo, vUv - vec2(0.0, e)).r;',
-      '  vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), P) + vec3(1e-5, 0.0, 0.0)); vec3 north = cross(P, east);',
-      '  vec3 nb = normalize(P - uBump * (hx * east + hy * north));',
+      G('  float e = 1.0 / 2048.0;'),
+      G('  float hx = texture2D(tTopo, vUv + vec2(e, 0.0)).r - texture2D(tTopo, vUv - vec2(e, 0.0)).r;'),
+      G('  float hy = texture2D(tTopo, vUv + vec2(0.0, e)).r - texture2D(tTopo, vUv - vec2(0.0, e)).r;'),
+      G('  vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), P) + vec3(1e-5, 0.0, 0.0)); vec3 north = cross(P, east);'),
+      G('  vec3 nb = normalize(P - uBump * (hx * east + hy * north));'),
+      P('  vec3 nb = P;'),
       '  float diff = clamp(dot(nb, uSun), 0.0, 1.0); float lit = 0.58 + 0.60 * diff;',
-      '  vec3 col = uNight > 0.5 ? im * 1.25 + dayB * 0.03 : im * lit;',
+      G('  vec3 col = uNight > 0.5 ? im * 1.25 + dayB * 0.03 : im * lit;'),
+      P('  vec3 col = im * lit;'),
       /* the data veil: overlays thin out in an organic pattern as the camera comes close, and return as it pulls away */
-      '  float dv = uData;',
-      '  if (uData > 0.001 && uData < 0.999) { float dn = vnoise3(P * 9.0) * 0.62 + vnoise3(P * 33.0) * 0.38; dv = smoothstep(dn - 0.1, dn + 0.1, uData * 1.22 - 0.11); }',
-      '  float lum = dot(col, vec3(0.299, 0.587, 0.114)); vec3 tc = vec3(0.0); float a = 0.0;',
-      '  if (uMode > 1.5) {',
-      '    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;',
-      '    tc = texture2D(tCmapP, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.5)).rgb;',
-      '    a = smoothstep(1.5, 9.0, abs(dP)) * 0.86 * mix(0.28, 1.0, smoothstep(0.66, 0.80, pp.g));',
-      '  } else if (uMode > 0.5) {',
-      '    float dT = texture2D(tPattern, vUv).r * 4.0 * uT;',
-      '    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.5)).rgb;',
-      '    a = smoothstep(0.15, 2.3, abs(dT)) * 0.84;',
-      '  }',
-      '  col = mix(col, tc * (0.50 + 0.85 * lum) * (0.80 + 0.35 * diff), a * dv);',
-      '  float land = texture2D(tMask, vUv).r; float ang = acos(clamp(dot(P, uIceC), -1.0, 1.0));',
-      '  float ice = (1.0 - smoothstep(uIceR - 0.035, uIceR + 0.02, ang)) * (1.0 - smoothstep(0.35, 0.65, land)) * uIceOn * step(0.001, uIceR);',
-      '  col = mix(col, vec3(0.88, 0.94, 1.0) * (0.70 + 0.36 * diff), ice * 0.88 * dv);',
-      '  vec2 px = vec2(1.0 / 2048.0, 1.0 / 1024.0);',
-      '  vec4 tr = texture2D(tTrail, vUv) * 0.52 + (texture2D(tTrail, vUv + vec2(px.x, 0.0)) + texture2D(tTrail, vUv - vec2(px.x, 0.0)) + texture2D(tTrail, vUv + vec2(0.0, px.y)) + texture2D(tTrail, vUv - vec2(0.0, px.y))) * 0.24;',
-      '  tr *= uTrailOn * dv * dv; float pl = 1.0 - exp(-2.8 * tr.a);',
-      '  col = mix(col, uPlume * (0.74 + 0.36 * diff), pl * 0.76);',
-      '  col = 1.0 - (1.0 - col) * (1.0 - clamp(tr.rgb * 1.5, 0.0, 1.0));',
+      G('  float dv = uData;'),
+      G('  if (uData > 0.001 && uData < 0.999) { float dn = vnoise3(P * 9.0) * 0.62 + vnoise3(P * 33.0) * 0.38; dv = smoothstep(dn - 0.1, dn + 0.1, uData * 1.22 - 0.11); }'),
+      G('  float lum = dot(col, vec3(0.299, 0.587, 0.114)); vec3 tc = vec3(0.0); float a = 0.0;'),
+      G('  if (uMode > 1.5) {'),
+      G('    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;'),
+      G('    tc = texture2D(tCmapP, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.5)).rgb;'),
+      G('    a = smoothstep(1.5, 9.0, abs(dP)) * 0.86 * mix(0.28, 1.0, smoothstep(0.66, 0.80, pp.g));'),
+      G('  } else if (uMode > 0.5) {'),
+      G('    float dT = texture2D(tPattern, vUv).r * 4.0 * uT;'),
+      G('    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.5)).rgb;'),
+      G('    a = smoothstep(0.15, 2.3, abs(dT)) * 0.84;'),
+      G('  }'),
+      G('  col = mix(col, tc * (0.50 + 0.85 * lum) * (0.80 + 0.35 * diff), a * dv);'),
+      G('  float land = texture2D(tMask, vUv).r; float ang = acos(clamp(dot(P, uIceC), -1.0, 1.0));'),
+      G('  float ice = (1.0 - smoothstep(uIceR - 0.035, uIceR + 0.02, ang)) * (1.0 - smoothstep(0.35, 0.65, land)) * uIceOn * step(0.001, uIceR);'),
+      G('  col = mix(col, vec3(0.88, 0.94, 1.0) * (0.70 + 0.36 * diff), ice * 0.88 * dv);'),
+      G('  vec2 px = vec2(1.0 / 2048.0, 1.0 / 1024.0);'),
+      G('  vec4 tr = texture2D(tTrail, vUv) * 0.52 + (texture2D(tTrail, vUv + vec2(px.x, 0.0)) + texture2D(tTrail, vUv - vec2(px.x, 0.0)) + texture2D(tTrail, vUv + vec2(0.0, px.y)) + texture2D(tTrail, vUv - vec2(0.0, px.y))) * 0.24;'),
+      G('  tr *= uTrailOn * dv * dv; float pl = 1.0 - exp(-2.8 * tr.a);'),
+      G('  col = mix(col, uPlume * (0.74 + 0.36 * diff), pl * 0.76);'),
+      G('  col = 1.0 - (1.0 - col) * (1.0 - clamp(tr.rgb * 1.5, 0.0, 1.0));'),
       /* the opening: day breaks over the night side, a warm terminator sweeping from east to west */
-      '  if (uOpen < 0.999) {',
-      '    float sw = dot(P, uOpenAx) + (vnoise3(P * 4.0) - 0.5) * 0.22, edge = mix(1.3, -1.3, uOpen);',
-      '    col = mix(nightB * 1.25, col, smoothstep(edge - 0.1, edge + 0.1, sw));',
-      '    col += vec3(1.0, 0.55, 0.22) * exp(-pow((sw - edge) / 0.075, 2.0)) * 0.6 * (1.0 - uOpen * 0.5);',
-      '  }',
+      G('  if (uOpen < 0.999) {'),
+      G('    float sw = dot(P, uOpenAx) + (vnoise3(P * 4.0) - 0.5) * 0.22, edge = mix(1.3, -1.3, uOpen);'),
+      G('    col = mix(nightB * 1.25, col, smoothstep(edge - 0.1, edge + 0.1, sw));'),
+      G('    col += vec3(1.0, 0.55, 0.22) * exp(-pow((sw - edge) / 0.075, 2.0)) * 0.6 * (1.0 - uOpen * 0.5);'),
+      G('  }'),
       '  col += glow * vec3(0.55, 0.86, 1.0) * 0.6;',
+      /* the street map: the photograph darkens into the map's ground, and roads, water and buildings are laid over it */
+      P('  if (uStreet > 0.002) {'),
+      P('    vec4 st = vec4(0.0); float cov = 0.0, sg = 0.0;'),
+      P('    streetAt(tS0, tJ0, uS0, uO0, vM, st, cov, sg); streetAt(tS1, tJ1, uS1, uO1, vM, st, cov, sg); streetAt(tS2, tJ2, uS2, uO2, vM, st, cov, sg);'),
+      P('    col = mix(col, vec3(0.039, 0.071, 0.125) + col * 0.10, cov * uStreetBg * uStreet);'),
+      P('    col = col * (1.0 - st.a * uStreet) + st.rgb * uStreet;'),
+      P('    col += sg * vec3(0.55, 0.86, 1.0) * 0.5 * uStreet;'),
+      P('  }'),
       /* air between the camera and the ground: an exponential atmosphere, thicker along slant paths and toward the limb */
       '  vec3 tc2 = uCam - vW; vec3 vd = normalize(tc2); float mu = max(dot(P, vd), 0.0);',
       '  float camH = max(length(uCam) - 1.0, 0.0);',
@@ -1088,12 +1546,59 @@ function createGlobe(canvas, A, stageEl) {
       '  float haze = 1.0 - exp(-od * uHazeK);',
       '  vec3 hz = vec3(0.30, 0.54, 1.0) * (0.32 + 0.8 * clamp(dot(P, uSun) * 0.6 + 0.45, 0.0, 1.0)) * (uNight > 0.5 ? 0.28 : 1.0);',
       '  col = mix(col, hz, clamp(haze, 0.0, 0.92));',
+      /* close to the ground the far distance fades into the air, as it does from a low-flying aircraft */
+      P('  if (uFog > 0.002) { float fd = length(vV) / max(camH, 1e-6); col = mix(col, hz * 0.55, uFog * (1.0 - exp(-pow(fd / 7.0, 2.0)))); }'),
       '  gl_FragColor = vec4(col, 1.0);',
-      '}'].join('\n')
+      '}'].filter(function (l) { return l !== null; }).join('\n');
+  }
+  const globeMat = new THREE.ShaderMaterial({
+    uniforms: U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
+    vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: surfaceShader(false)
   });
   /* a light mesh for the whole globe, a dense one when the horizon is close enough for its facets to show */
   const globeGeoFar = new THREE.SphereGeometry(1, 160, 100), globeGeoNear = new THREE.SphereGeometry(1, SMALL ? 224 : 320, SMALL ? 140 : 200);
   const globe = new THREE.Mesh(globeGeoFar, globeMat); scene.add(globe);
+
+  /* ---- the ground patch: the exact sphere around the point in view, for close range ----
+     Near the ground a globe of single-precision numbers is too coarse: its vertices and its longitudes come in steps of about half a
+     metre. The patch is a fan of rings around the point in view, stored relative to that point (east, north, up, in Earth radii), so
+     positions near the centre are exact to millimetres. Its vertex shader also works out, from those small numbers alone, how far
+     each vertex lies from the centre in Web Mercator, which is what places the street map. */
+  const patchGeo = (function () {
+    const M = SMALL ? 64 : 96, g = 1.11, s0 = 4e-7, sMax = 0.30, rings = Math.ceil(Math.log(sMax / s0) / Math.log(g)) + 1;
+    const pos = new Float32Array((1 + rings * M) * 3), idx = new Uint16Array((M + (rings - 1) * M * 2) * 3); let q = 0;
+    for (let i = 0; i < rings; i++) {
+      const s = Math.min(sMax, s0 * Math.pow(g, i)), sn = Math.sin(s), up = -2 * Math.pow(Math.sin(s / 2), 2);
+      for (let j = 0; j < M; j++) { const th = 2 * Math.PI * j / M, k = (1 + i * M + j) * 3; pos[k] = sn * Math.sin(th); pos[k + 1] = sn * Math.cos(th); pos[k + 2] = up; }
+    }
+    for (let j = 0; j < M; j++) { idx[q++] = 0; idx[q++] = 1 + (j + 1) % M; idx[q++] = 1 + j; }
+    for (let i = 0; i + 1 < rings; i++) for (let j = 0; j < M; j++) {
+      const a = 1 + i * M + j, b = 1 + i * M + (j + 1) % M, c = a + M, d = b + M;
+      idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c;
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); return geo;
+  })();
+  const patchMat = new THREE.ShaderMaterial({
+    uniforms: U,
+    vertexShader: [
+      'uniform vec4 uA; varying vec2 vUv; varying vec3 vW; varying vec2 vM; varying vec3 vV;',
+      'void main(){',
+      '  vec3 p = position;',
+      '  vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;',
+      '  vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = mv.xyz; gl_Position = projectionMatrix * mv;',
+      /* uA: sine and cosine of the latitude in view, then its longitude and latitude in radians */
+      '  float xr = (1.0 + p.z) * uA.y - p.y * uA.x, rho = sqrt(xr * xr + p.x * p.x);',
+      '  float t = p.x / max(abs(xr), 1e-9), dl = (xr > 0.0 && abs(t) < 0.05) ? t * (1.0 - t * t * (0.3333333 - t * t * 0.2)) : atan(p.x, xr);',
+      '  float d = (p.z * uA.x + p.y * uA.y) / max(rho * uA.y, 1e-9);',
+      '  float my = abs(d) < 0.05 ? d * (1.0 - d * d * (0.1666667 - d * d * 0.075)) : sign(d) * log(abs(d) + sqrt(d * d + 1.0));',
+      '  vM = vec2(dl, clamp(my, -8.0, 8.0));',
+      '  float la = asin(clamp((1.0 + p.z) * uA.x + p.y * uA.y, -1.0, 1.0));',
+      '  vUv = vec2((uA.z + dl) / 6.2831853 + 0.5, la / 3.1415927 + 0.5);',
+      '}'].join('\n'),
+    fragmentShader: surfaceShader(true)
+  });
+  const patch = new THREE.Mesh(patchGeo, patchMat); patch.frustumCulled = false; patch.matrixAutoUpdate = false; patch.renderOrder = -1; patch.visible = false; scene.add(patch);
 
   /* ---- atmosphere: single scattering through an exponential shell, drawn where it is seen against space ---- */
   const ATM_R = 1.075;
@@ -1230,6 +1735,7 @@ function createGlobe(canvas, A, stageEl) {
     const r = canvas.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height);
     dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(dpr); renderer.setSize(width, height, false);
+    if (lab.cv) { const k = Math.min(2, window.devicePixelRatio || 1); if (k !== lab.k) lab.sprites.clear(); lab.k = k; lab.cv.width = Math.round(width * k); lab.cv.height = Math.round(height * k); }
     camera.aspect = width / height;
     const s = stageEl.getBoundingClientRect();
     const freeW = Math.max(160, s.width), freeH = Math.max(160, s.height);
@@ -1247,7 +1753,8 @@ function createGlobe(canvas, A, stageEl) {
     focus.ox = focus.x; focus.oy = focus.y;
     camera.setViewOffset(width, height, width / 2 - focus.x, height / 2 - focus.y, width, height); camera.updateProjectionMatrix();
   }
-  function autoTilt(r) { const k = 1 - smooth(0.012, 0.42, r); return 52 * Math.pow(k, 1.3); }
+  /* the view leans toward the horizon as it comes down, and straightens a little again over the street map, where a map reads best */
+  function autoTilt(r) { const k = 1 - smooth(0.012, 0.42, r); return 52 * Math.pow(k, 1.3) * (1 - 0.3 * smooth(0.006, 0.0008, r)); }
   function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function groundDegPerPx() { return view.range * 2 * Math.tan(camera.fov * DEG / 2) / height / DEG; }
 
@@ -1326,6 +1833,100 @@ function createGlobe(canvas, A, stageEl) {
     pv.project(camera); out.x = (pv.x * 0.5 + 0.5) * width; out.y = (-pv.y * 0.5 + 0.5) * height; out.visible = vis && pv.z < 1; return out;
   }
 
+  /* ---- names on the street map: places, roads and points of interest, drawn upright on a canvas over the globe ----
+     The street engine hands over the names of each data tile; every frame the ones that fit the zoom are projected to the screen,
+     the more important placed first, and the rest fade. Road names follow the road's direction on screen. */
+  const lab = { cv: A.labelCanvas || null, ctx: null, k: 1, tiles: new Map(), asked: new Set(), shown: new Map(), sprites: new Map(), cand: [], candKey: '', dirty: false, max: SMALL ? 22 : 46 };
+  if (lab.cv) lab.ctx = lab.cv.getContext('2d');
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lab.sprites.clear(); });   /* names drawn before the page's font arrived are drawn again */
+  const LFONT = '"IBM Plex Sans","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
+  const LSTYLE = { place1: ['600 15px ', '#f6f9ff'], place2: ['600 13px ', '#edf3ff'], road1: ['500 12px ', '#e3ecfa'], road2: ['500 11px ', '#b9c8de'], poi: ['500 11px ', '#a9c4e6'], water: ['italic 500 12px ', '#86b9ea'] };
+  const PLACE_Z = { city: [0, 13], town: [0, 14], suburb: [11, 15], quarter: [13, 16], neighbourhood: [15, 17], village: [12, 16], hamlet: [13, 16], isolated_dwelling: [14, 17], airport: [11, 15], island: [10, 15], islet: [13, 17] };
+  const ROAD_Z = [17, 17, 15, 14, 13, 12, 12, 12];
+  function labelSprite(text, style, dot) {         /* a name is drawn once, with a dark halo, and then stamped */
+    const key = style + '|' + text; let sp = lab.sprites.get(key); if (sp) return sp;
+    const st = LSTYLE[style], c = document.createElement('canvas'), x = c.getContext('2d'), k = lab.k;
+    x.font = st[0] + LFONT; const w = Math.ceil(x.measureText(text).width) + 10, h = dot ? 31 : 22, ty = dot ? 20 : 11;
+    c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); x.scale(k, k); x.font = st[0] + LFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    if (dot) { x.beginPath(); x.arc(w / 2, 4.5, 2.4, 0, 6.2832); x.fillStyle = '#7fe0ff'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.stroke(); }
+    x.lineWidth = 3.2; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.strokeText(text, w / 2, ty); x.fillStyle = st[1]; x.fillText(text, w / 2, ty);
+    sp = { c: c, w: w, h: h, ay: dot ? 4.5 : 11 }; lab.sprites.set(key, sp); if (lab.sprites.size > 500) lab.sprites.delete(lab.sprites.keys().next().value); return sp;
+  }
+  function labelCandidates(fine) {                 /* the names of the data tiles around the point in view that belong to this zoom, most important first */
+    const zd = Math.min(STREETS.dataZ, fine), n = Math.pow(2, zd), cx = Math.floor(mercX(((view.lon + 180) % 360 + 360) % 360 - 180) * n), cy = Math.floor(mercY(Math.max(-85, Math.min(85, view.lat))) * n);
+    const have = []; let key = fine + ':';
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = wrapIdx(cx + dx, n), y = cy + dy; if (y < 0 || y >= n) continue;
+      const k = zd + '/' + x + '/' + y, T = lab.tiles.get(k);
+      if (T) { have.push(T); key += k + ' '; }
+      else if (!lab.asked.has(k)) {
+        lab.asked.add(k);
+        street.svc.labels(zd, x, y, function (L) { lab.asked.delete(k); if (L) { lab.tiles.set(k, L); if (lab.tiles.size > 60) lab.tiles.delete(lab.tiles.keys().next().value); } });
+      }
+    }
+    if (key === lab.candKey) return;
+    lab.candKey = key; const out = [];
+    have.forEach(function (T) {
+      T.place.forEach(function (q) { const zr = PLACE_Z[q[3]]; if (zr && fine >= zr[0] && fine <= zr[1]) out.push({ id: 'p' + q[2] + q[0].toFixed(4), text: q[2], style: q[3] === 'quarter' || q[3] === 'neighbourhood' || q[3] === 'hamlet' ? 'place2' : 'place1', lon: q[0], lat: q[1], prio: q[4] * 0.01 }); });
+      T.water.forEach(function (q) { out.push({ id: 'w' + q[2] + q[0].toFixed(4), text: q[2], style: 'water', lon: q[0], lat: q[1], prio: 1.5 }); });
+      T.road.forEach(function (q) {
+        if (fine < ROAD_Z[q[1]]) return;
+        const ab = Math.hypot((q[6] - q[4]) * Math.cos(q[3] * DEG), q[7] - q[5]) * 111195;
+        out.push({ id: 'r' + q[0] + q[2].toFixed(4), text: q[0], style: q[1] >= 4 ? 'road1' : 'road2', lon: q[2], lat: q[3], prio: 1 + (7 - q[1]) * 0.1 - Math.min(0.09, q[8] / 1e5), road: [q[4], q[5], q[6], q[7], ab > 0 ? q[8] / ab : 1] });
+      });
+      T.poi.forEach(function (q) { const pk = q[3] === 'peak'; if (pk ? fine >= 12 : (fine >= 15 && q[4] <= (fine === 15 ? 3 : fine === 16 ? 8 : 60))) out.push({ id: 'i' + q[2] + q[0].toFixed(4), text: q[2], style: 'poi', dot: true, lon: q[0], lat: q[1], prio: 2 + q[4] * 0.01 }); });
+    });
+    out.sort(function (a, b) { return a.prio - b.prio; }); lab.cand = out;
+  }
+  const lv = new THREE.Vector3(), lq = [0, 0];
+  function labelPoint(lon, lat, out) {              /* screen position of a point on the ground, false when it is over the horizon or off the canvas */
+    ll2v(lon, lat, 1, lv); if (lv.dot(camera.position) < 1) return false;
+    lv.project(camera); if (lv.z > 1 || lv.z < -1) return false;
+    out[0] = (lv.x * 0.5 + 0.5) * width; out[1] = (-lv.y * 0.5 + 0.5) * height; return true;
+  }
+  function updateLabels(dt) {
+    if (!lab.ctx) return;
+    const fine = street.shown, on = !!street.svc && street.vis > 0.02 && fine >= STREETS.minZ && !(view.fly && view.fly.t < 0.9);
+    if (!on && !lab.shown.size) { if (lab.dirty) { lab.ctx.setTransform(1, 0, 0, 1, 0, 0); lab.ctx.clearRect(0, 0, lab.cv.width, lab.cv.height); lab.dirty = false; } return; }
+    lab.shown.forEach(function (e) { e.on = false; });
+    if (on) {
+      labelCandidates(fine);
+      const boxes = [], roadAt = {}; let count = 0;
+      const place = function (c) {
+        if (count >= lab.max || !labelPoint(c.lon, c.lat, lq)) return;
+        const x = lq[0], y = lq[1]; if (x < -40 || y < -20 || x > width + 40 || y > height + 20) return;
+        const sp = labelSprite(c.text, c.style, c.dot); let ang = 0, hw = sp.w / 2, hh = 11;
+        if (c.road) {
+          if (!labelPoint(c.road[0], c.road[1], lq)) return; const xa = lq[0], ya = lq[1];
+          if (!labelPoint(c.road[2], c.road[3], lq)) return;
+          if (Math.hypot(lq[0] - xa, lq[1] - ya) * c.road[4] < sp.w * 1.15) return;               /* the road is shorter on screen than its name */
+          ang = Math.atan2(lq[1] - ya, lq[0] - xa); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+          const ca = Math.abs(Math.cos(ang)), sa = Math.abs(Math.sin(ang)); hw = ca * sp.w / 2 + sa * 11; hh = sa * sp.w / 2 + ca * 11;
+          const prev = roadAt[c.text]; if (prev) for (let i = 0; i < prev.length; i += 2) if (Math.hypot(prev[i] - x, prev[i + 1] - y) < 260) return;
+        }
+        const y0 = c.dot ? y - 6 : y - hh, y1 = c.dot ? y + 27 : y + hh;
+        for (let i = 0; i < boxes.length; i += 4) if (x - hw < boxes[i + 2] && x + hw > boxes[i] && y0 < boxes[i + 3] && y1 > boxes[i + 1]) return;
+        boxes.push(x - hw - 3, y0 - 2, x + hw + 3, y1 + 2); count++;
+        if (c.road) (roadAt[c.text] = roadAt[c.text] || []).push(x, y);
+        let e = lab.shown.get(c.id); if (!e) { e = { a: 0 }; lab.shown.set(c.id, e); }
+        e.on = true; e.x = x; e.y = y; e.ang = ang; e.sp = sp;
+      };
+      /* names already on screen keep their place; new ones take what room is left */
+      for (let i = 0; i < lab.cand.length; i++) if (lab.shown.has(lab.cand[i].id)) place(lab.cand[i]);
+      for (let i = 0; i < lab.cand.length; i++) if (!lab.shown.has(lab.cand[i].id)) place(lab.cand[i]);
+    }
+    const ctx = lab.ctx, k = lab.k, step = dt / (A.reduceMotion ? 0.05 : 0.22);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, lab.cv.width, lab.cv.height); lab.dirty = false;
+    lab.shown.forEach(function (e, id) {
+      e.a = Math.max(0, Math.min(1, e.a + (e.on ? step : -step * 1.6)));
+      if (e.a <= 0 && !e.on) { lab.shown.delete(id); return; }
+      const c = Math.cos(e.ang) * k, sn = Math.sin(e.ang) * k;
+      ctx.globalAlpha = e.a * Math.min(1, street.vis * 1.5); ctx.setTransform(c, sn, -sn, c, e.x * k, e.y * k);
+      ctx.drawImage(e.sp.c, -e.sp.w / 2, -e.sp.ay, e.sp.w, e.sp.h); lab.dirty = true;
+    });
+    ctx.globalAlpha = 1;
+  }
+
   /* ---- flights: along the great circle, rising when the hop is long, settling at the new distance ---- */
   const fa = new THREE.Vector3(), fb = new THREE.Vector3(), fp = new THREE.Vector3();
   function flyTo(lon, lat, range, o) {
@@ -1362,7 +1963,10 @@ function createGlobe(canvas, A, stageEl) {
     camera.position.set(T0.x * (1 + view.range * Math.cos(t)) - hx * view.range * Math.sin(t), T0.y * (1 + view.range * Math.cos(t)) - hy * view.range * Math.sin(t), T0.z * (1 + view.range * Math.cos(t)) - hz * view.range * Math.sin(t));
     camera.up.set(hx, hy, hz); camera.lookAt(T0);
     const alt = camera.position.length() - 1;
-    camera.near = Math.max(0.0002, alt * 0.35); camera.far = camera.position.length() + 1.2; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    camera.near = Math.max(2e-6, alt * 0.3); camera.far = camera.position.length() + 1.2; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    /* the ground patch sits at the point in view, with its axes east, north and up */
+    patch.matrix.makeBasis(Ee, Nn, T0).setPosition(T0); patch.matrixWorldNeedsUpdate = true;
+    U.uA.value.set(Math.sin(la), Math.cos(la), (((view.lon + 180) % 360 + 360) % 360 - 180) * DEG, la);
     view.zoom = view.baseDist / camera.position.length();
   }
 
@@ -1394,7 +1998,8 @@ function createGlobe(canvas, A, stageEl) {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     if (!paused && dt < 0.1) { govT += dt; govN++; if (govN >= 90) { const avg = govT / govN; if (avg > 0.030) { if (load <= 0.31 && dprCap > 1 && avg > 0.036) { dprCap = 1; resize(); } load = Math.max(0.3, load * 0.75); } else if (avg < 0.019 && load < 1) load = Math.min(1, load * 1.12); govT = 0; govN = 0; } }
     /* imagery limits how close the camera may come */
-    view.minRange = img.offline ? 0.25 : img.mode === 'night' ? 0.03 : 0.0075;
+    view.minRange = img.offline ? 0.25 : img.mode === 'night' ? 0.03 : (street.svc && street.svc.ok && !street.down ? STREET_MIN : 0.0075);
+    if (!street.svc && A.streets && view.range < 0.06) street.svc = streetService({ json: A.streets.json, tpl: A.streets.tpl, lang: A.streets.lang, small: SMALL, noWorker: A.streets.noWorker });
     if (view.fly) stepFly(dt);
     else if (!drag.on) {
       if (Math.abs(view.vlon) + Math.abs(view.vlat) > 1e-6) {
@@ -1412,6 +2017,8 @@ function createGlobe(canvas, A, stageEl) {
     focus.x += (fx - focus.x) * fk; focus.y += (fy - focus.y) * fk; applyFocus(false);
     placeCamera();
     const near = view.range < 0.45; if ((globe.geometry === globeGeoNear) !== near) globe.geometry = near ? globeGeoNear : globeGeoFar;
+    const patchOn = view.range < PATCH_ON && !layers.night && open.sweep >= 1;
+    if (patch.visible !== patchOn) { patch.visible = patchOn; globe.visible = !patchOn; }
     sky.position.copy(camera.position); if (starPts) starPts.position.copy(camera.position); starMat.uniforms.uDpr.value = dpr;
     U.uCam.value.copy(camera.position);
     camV.copy(camera.position).normalize();
@@ -1443,6 +2050,14 @@ function createGlobe(canvas, A, stageEl) {
     U.tL1.value = order[1].rt.texture; U.tI1.value = order[1].info; U.uL1.value.copy(order[1].u);
     U.tL2.value = order[2].rt.texture; U.tI2.value = order[2].info; U.uL2.value.copy(order[2].u);
     U.uLs.value.set(order[0].src && order[0].src.sparse ? 1 : 0, order[1].src && order[1].src.sparse ? 1 : 0, order[2].src && order[2].src.sparse ? 1 : 0);
+    /* street map: below the old limit of the imagery the roads come in over the photograph, and closer still the photograph gives way to the map */
+    updateStreets(dt, view.lon, view.lat, view.range * 6371008.8 * 2 * Math.tan(camera.fov * DEG / 2) / height);
+    const so = sLenses.slice().sort(function (a, b) { return a.level - b.level; });
+    U.tS0.value = so[0].rt.texture; U.tJ0.value = so[0].info; U.uS0.value.copy(so[0].u); U.uO0.value.copy(so[0].o);
+    U.tS1.value = so[1].rt.texture; U.tJ1.value = so[1].info; U.uS1.value.copy(so[1].u); U.uO1.value.copy(so[1].o);
+    U.tS2.value = so[2].rt.texture; U.tJ2.value = so[2].info; U.uS2.value.copy(so[2].u); U.uO2.value.copy(so[2].o);
+    street.vis = street.want ? smooth(0.0075, 0.0056, view.range) : 0;
+    U.uStreet.value = street.vis; U.uStreetBg.value = 0.9 * smooth(0.0052, 0.002, view.range); U.uFog.value = 0.9 * smooth(0.0052, 0.002, view.range);
     /* flows only run while the data can be seen */
     const anyFlow = (layers.wind || layers.ocean || layers.co2) && dataVis > 0.01;
     if (anyFlow && !paused) { flowClock += dt; let nst = 0; while (flowClock >= FLOW_DT && nst < 3) { flowStep(); flowClock -= FLOW_DT; nst++; } if (flowClock > FLOW_DT) flowClock = 0; }
@@ -1450,6 +2065,7 @@ function createGlobe(canvas, A, stageEl) {
     const px = dpr * Math.pow(view.zoom, 0.6) * (height / 900 + 0.35);
     eMat.uniforms.uPx.value = px; rMat.uniforms.uPx.value = px;
     renderer.render(scene, camera);
+    updateLabels(dt);
     if (frameCb) frameCb(dt);
   }
 
@@ -1478,8 +2094,9 @@ function createGlobe(canvas, A, stageEl) {
     altitudeKm: function () { return (camera.position.length() - 1) * 6371; },
     imagery: function () {
       let best = null; lenses.forEach(function (L) { if (L.level >= 0 && L.shown > 0.35 && (!best || L.level > best.level)) best = L; });
-      return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight };
+      return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight + street.jobs };
     },
+    streets: function () { const v = street.svc; return { ok: !!(v && v.ok), on: street.vis > 0.02 && street.shown > 0, vis: street.vis, level: street.shown, want: street.level, worker: v ? v.worker : null, done: v ? v.done : 0, errors: v ? v.errors : 0, ms: v ? +v.ms.toFixed(1) : 0, msMax: v ? +v.msMax.toFixed(1) : 0, features: v ? v.features : 0, jobs: street.jobs, down: !!street.down, patch: patch.visible }; },
     start: function () { resize(); api.setLayers(); placeCamera(); last = performance.now(); requestAnimationFrame(frame); }
   };
   window.addEventListener('resize', resize);
@@ -1633,6 +2250,8 @@ const SOURCES = [
   ['NSIDC, Sea Ice Today', 'https://nsidc.org/sea-ice-today'],
   ['NASA and NSIDC, Arctic sea ice reaches 2026 annual minimum extent', 'https://science.nasa.gov/science-research/earth-science/climate-science/sea-ice/arctic-sea-ice-2026-min/'],
   ['NASA Global Imagery Browse Services (GIBS): Blue Marble shaded relief and bathymetry (500 m), Black Marble 2016 and Landsat Global WELD annual mosaic', 'https://nasa-gibs.github.io/gibs-api-docs/'],
+  ['OpenStreetMap contributors: the data of the street map below the imagery (Open Database Licence)', 'https://www.openstreetmap.org/copyright'],
+  ['OpenFreeMap: vector tiles of OpenStreetMap data in the OpenMapTiles schema', 'https://openfreemap.org/'],
   ['NASA Scientific Visualization Studio, Deep Star Maps 2020: the Milky Way background (Gaia DR2 stars, without the Hipparcos and Tycho stars)', 'https://svs.gsfc.nasa.gov/4851/'],
   ['Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991): the stars brighter than magnitude 6, as JSON by B. Wade (MIT)', 'https://github.com/brettonw/YaleBrightStarCatalog'],
   ['NASA Image and Video Library: the photographs in the stories (credits in each story)', 'https://images.nasa.gov/'],
@@ -1700,7 +2319,7 @@ function nullGlobe() {
   let cb = null, last = performance.now();
   return {
     view: { auto: false }, layers: {}, pick: function () { return null; }, project: function (lon, lat, out) { out.x = out.y = 0; out.visible = false; return out; },
-    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, holdData: function () {}, loadSky: function () {}, imagery: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
+    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, holdData: function () {}, loadSky: function () {}, imagery: function () { return null; }, streets: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
     resize: function () {}, setLayers: function () {}, setClimate: function () {}, setEmitters: function () {}, setPaused: function () {}, warm: function () {},
     pointScale: function () { return 1; }, emitterSize: function () { return 0; }, onFrame: function (f) { cb = f; },
     start: function () { requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (cb) cb(dt); }); }
@@ -1774,7 +2393,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   let globe = null, noGlobe = THREE ? '' : 'the three.js library could not be loaded from cdnjs.cloudflare.com';
   if (THREE) try {
     globe = createGlobe($('gl'), { img: im, wind: wind, cur: cur, vector: vector, countries: countries, maskData: maskData, baseTiles: baseTiles, tileBase: TILE_BASE,
-      fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce }, $('globearea'));
+      fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce, labelCanvas: $('lbl'), noPatch: /[?&]patch=off/.test(location.search),
+      /* the street map below the imagery: OpenStreetMap data from OpenFreeMap; ?tiles=local reads a local copy for tests, ?streets=off leaves it out */
+      streets: /[?&]streets=off/.test(location.search) ? null : { json: STREETS.json, tpl: TILE_BASE ? new URL('tiles/streets/', location.href).href + '{z}/{x}/{y}.pbf' : null,
+        lang: (navigator.language || 'en').slice(0, 2).toLowerCase(), noWorker: /[?&]streets=inline/.test(location.search) } }, $('globearea'));
   } catch (e) { globe = null; noGlobe = 'WebGL is not available in this browser'; }
   if (!globe) {
     globe = nullGlobe(); document.body.classList.add('noglobe');
@@ -2198,15 +2820,25 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   $('st-close').addEventListener('click', function () { if (tour.on) endTour(false); closeStory(); });
   globe.onUser = function () { if (tour.on) endTour(false); hideHint(); };
   /* which imagery is on screen, and from how high */
+  let credKey = null, credAlt = null;
   function credit() {
     const im = globe.imagery(); if (!im) return;
-    const alt = globe.altitudeKm(), at = alt < 1000 ? Math.round(alt) + ' km' : (Math.round(alt / 10) * 10).toLocaleString('en-US') + ' km';
+    const st = globe.streets ? globe.streets() : null, map = !!(st && st.on), alt = globe.altitudeKm();
+    const at = alt < 0.995 ? Math.round(alt * 100) * 10 + ' m' : alt < 9.95 ? alt.toFixed(1) + ' km' : alt < 1000 ? Math.round(alt) + ' km' : (Math.round(alt / 10) * 10).toLocaleString('en-US') + ' km';
     let t;
     if (im.offline || (im.fallback && im.level <= 2)) t = 'NASA Blue Marble, April 2004';
-    else if (im.src && im.src.sparse) t = 'Landsat (Global WELD, about 2000), 30 m';
+    else if (im.src && im.src.sparse) t = map ? 'Landsat, about 2000' : 'Landsat (Global WELD, about 2000), 30 m';
     else t = im.src.label + (im.level >= 6 ? ', ' + im.src.res : '');
-    const tx = 'Imagery: ' + t + ' · altitude ' + at;
-    if ($('imgcred').textContent !== tx) $('imgcred').textContent = tx;
+    const key = (map ? 'map|' : '') + t, box = $('imgcred');
+    if (key !== credKey) {                        /* the credits are rebuilt only when they change, so their links stay clickable */
+      credKey = key; box.textContent = '';
+      if (map) {
+        const a = function (txt, href) { const e = el('a', null, txt); e.href = href; e.target = '_blank'; e.rel = 'noopener'; return e; };
+        box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'), ' · ');
+      }
+      credAlt = document.createTextNode(''); box.append('Imagery: ' + t + ' · altitude ', credAlt);
+    }
+    if (credAlt.nodeValue !== at) credAlt.nodeValue = at;
   }
   let legendVeiled = false;
   function veilLegend() {                         /* the colour key goes with the data it explains */

@@ -50,6 +50,13 @@ NASA Global Imagery Browse Services (GIBS), https://nasa-gibs.github.io/gibs-api
   Imagery Browse Services (GIBS), part of NASA's Earth Science Data and
   Information System (ESDIS).
 
+OpenStreetMap, https://www.openstreetmap.org/copyright
+  Below the satellite imagery the page draws a street map from OpenStreetMap
+  data, (c) OpenStreetMap contributors, available under the Open Database
+  Licence. The page fetches the data as vector tiles in the OpenMapTiles
+  schema ((c) OpenMapTiles, https://openmaptiles.org/) from OpenFreeMap
+  (https://openfreemap.org/). No map tiles are stored in this repository.
+
 NASA Scientific Visualization Studio, Deep Star Maps 2020,
 https://svs.gsfc.nasa.gov/4851/. Credit: NASA/Goddard Space Flight Center
 Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.

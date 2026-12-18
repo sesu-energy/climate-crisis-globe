@@ -14,7 +14,7 @@ Published by [SESU](https://sesu.ai).
 - Build your own pathway with levers for clean electricity, electrification, efficiency, industry, carbon capture, carbon removal, methane, forests and other gases, plus a delay in years.
 - Scrub or play the timeline from 1850 to 2100 and read the ensemble median with its 5–95% range.
 - Switch map layers on and off, and point at a region for its local outlook.
-- Zoom from orbit down to a few tens of kilometres. Imagery streams from NASA GIBS as you go: the Blue Marble at 500 m, then the Landsat Global WELD mosaic at 30 m over land, each tile revealed in place as it arrives. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt.
+- Zoom from orbit down to street level. Imagery streams from NASA GIBS as you go: the Blue Marble at 500 m, then the Landsat Global WELD mosaic at 30 m over land, each tile revealed in place as it arrives. Below about 30 km a street map takes over, drawn in the browser from OpenStreetMap data: first the roads over the photograph, then water, parks, building outlines and names, down to about 600 m above the ground. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt.
 - Open nine stories, from Ulaanbaatar to Tuvalu, each with a NASA photograph and the model's numbers for that place, or take them as a guided tour.
 - Start where you are: the page reads the time zone set on your device, centres the globe on your country and opens on what matters most there (sea level and reefs for small islands, Arctic sea ice for the far north, rainfall where it dries, the nearest tipping element elsewhere). Nothing is sent anywhere. Add `?place=TV` or `?place=47.9,106.9` to the address to open on another place, or `?place=off` to switch this off.
 
@@ -24,7 +24,7 @@ Every change reruns 841 ensemble members in the browser. One run takes about 30�
 
 | Kind | What it covers |
 | --- | --- |
-| Observed | Satellite imagery streamed from NASA GIBS: Blue Marble with shaded relief and bathymetry (500 m), Black Marble 2016 (500 m) and the Landsat Global WELD annual mosaic (30 m, around 2000). The story photographs (NASA Image and Video Library). Wind field (NOAA GFS analysis, 10 m wind, 31 January 2014). Ocean surface currents (NASA/ESR OSCAR, 31 January 2014). Coastlines, borders and reefs (Natural Earth). National fossil CO₂ emissions to 2025 (Global Carbon Project via Our World in Data). |
+| Observed | Satellite imagery streamed from NASA GIBS: Blue Marble with shaded relief and bathymetry (500 m), Black Marble 2016 (500 m) and the Landsat Global WELD annual mosaic (30 m, around 2000). The street map below the imagery (OpenStreetMap data as mapped today, served as vector tiles by OpenFreeMap). The story photographs (NASA Image and Video Library). Wind field (NOAA GFS analysis, 10 m wind, 31 January 2014). Ocean surface currents (NASA/ESR OSCAR, 31 January 2014). Coastlines, borders and reefs (Natural Earth). National fossil CO₂ emissions to 2025 (Global Carbon Project via Our World in Data). |
 | Modelled | Global temperature, CO₂ concentration and radiative forcing, from the FaIR equations for each of 841 ensemble members. Regional warming and rainfall change, from CMIP6 Earth system models (35 models for temperature, 34 for precipitation) scaled by global mean warming. |
 | Illustrative | CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model). Sea-ice cap (a schematic area, not an ice-edge forecast). Sea level (a one-line emulator fitted to IPCC AR6). Bleaching of individual reef markers. |
 
@@ -48,7 +48,11 @@ Run the checks with Node:
 node tests/test_engine.js
 node tests/test_levers.js
 node tests/test_places.js
+node tests/test_tiles.js
+node tests/test_streets.js
 ```
+
+The first three test the climate model. The last two test the tile arithmetic of the imagery and the street map, the vector tile reader and the single-precision placement of the map near the ground.
 
 Preset results in 2100, median with the 5–95% range:
 
@@ -69,7 +73,7 @@ cd docs
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The 3D view needs WebGL. three.js (r187) and the fonts load from public CDNs, and the satellite tiles from NASA GIBS; if GIBS cannot be reached the globe uses its bundled Blue Marble and stops zooming further in, and if three.js cannot load the page falls back to a 2D view with the charts and readouts. For offline tests, `?tiles=local` reads tiles from a `tiles/` folder laid out like GIBS (`tiles/<layer>/<level>/<row>/<column>.<ext>`).
+Then open http://localhost:8000. The 3D view needs WebGL. three.js (r187) and the fonts load from public CDNs, the satellite tiles from NASA GIBS and the street map tiles from OpenFreeMap; if GIBS cannot be reached the globe uses its bundled Blue Marble and stops zooming further in, if OpenFreeMap cannot be reached the view stops at the imagery, and if three.js cannot load the page falls back to a 2D view with the charts and readouts. For offline tests, `?tiles=local` reads tiles from a `tiles/` folder laid out like GIBS (`tiles/<layer>/<level>/<row>/<column>.<ext>`), and street map tiles from `tiles/streets/<level>/<column>/<row>.pbf`; `?streets=off` leaves the street map out.
 
 ## Build
 
@@ -107,6 +111,7 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
 | Regional temperature and rainfall patterns | [IPCC WGI Atlas](https://github.com/IPCC-WG1/Atlas), CMIP6 on the AR6 reference regions | CC BY 4.0 |
 | National CO₂ emissions | [Our World in Data](https://github.com/owid/co2-data), from the Global Carbon Project | CC BY 4.0 |
 | Satellite imagery | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/): BlueMarble_ShadedRelief_Bathymetry, VIIRS_Black_Marble (2016) and Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual (time step 1999-12-01), streamed by the page | NASA; see the acknowledgment below |
+| Street map | [OpenStreetMap](https://www.openstreetmap.org/copyright) data, fetched by the page as vector tiles in the [OpenMapTiles](https://openmaptiles.org/) schema from [OpenFreeMap](https://openfreemap.org/) | © OpenStreetMap contributors, Open Database Licence; © OpenMapTiles |
 | Sky | NASA Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/), Milky Way background (Gaia DR2) | Credit: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC |
 | Bright stars | Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), as JSON from [brettonw/YaleBrightStarCatalog](https://github.com/brettonw/YaleBrightStarCatalog) | MIT (JSON) |
 | Story photographs | [NASA Image and Video Library](https://images.nasa.gov/); each story names the photograph and its credit | Credit: NASA |
@@ -128,6 +133,7 @@ Impact indicators use published numbers: tipping-element thresholds from Armstro
 - Regional patterns are fixed factors times global mean warming. They do not capture changes in circulation.
 - Future national emissions keep each country's 2025 share of the global total.
 - The 30 m Landsat imagery is a mosaic from around 2000, so cities, forests and coasts appear as they were then. The story photographs show the places, not the model.
+- The street map shows the world as mapped today, over a photograph of about 2000. It comes from OpenFreeMap's public server, which runs without a service guarantee; when it does not answer, zooming stops at the imagery. Buildings are flat outlines.
 - Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.
 
 ## Research with Claude, AI researcher

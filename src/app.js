@@ -64,6 +64,8 @@ const SOURCES = [
   ['NSIDC, Sea Ice Today', 'https://nsidc.org/sea-ice-today'],
   ['NASA and NSIDC, Arctic sea ice reaches 2026 annual minimum extent', 'https://science.nasa.gov/science-research/earth-science/climate-science/sea-ice/arctic-sea-ice-2026-min/'],
   ['NASA Global Imagery Browse Services (GIBS): Blue Marble shaded relief and bathymetry (500 m), Black Marble 2016 and Landsat Global WELD annual mosaic', 'https://nasa-gibs.github.io/gibs-api-docs/'],
+  ['OpenStreetMap contributors: the data of the street map below the imagery (Open Database Licence)', 'https://www.openstreetmap.org/copyright'],
+  ['OpenFreeMap: vector tiles of OpenStreetMap data in the OpenMapTiles schema', 'https://openfreemap.org/'],
   ['NASA Scientific Visualization Studio, Deep Star Maps 2020: the Milky Way background (Gaia DR2 stars, without the Hipparcos and Tycho stars)', 'https://svs.gsfc.nasa.gov/4851/'],
   ['Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991): the stars brighter than magnitude 6, as JSON by B. Wade (MIT)', 'https://github.com/brettonw/YaleBrightStarCatalog'],
   ['NASA Image and Video Library: the photographs in the stories (credits in each story)', 'https://images.nasa.gov/'],

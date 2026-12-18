@@ -26,13 +26,13 @@ Check every figure against its primary source and note the URL for the commit me
 ## 3. Build and check
 
 1. `python3 -I build.py --public --out docs --site-url https://climate.sesu.ai/`
-2. `node tests/test_engine.js`, `node tests/test_levers.js`, `node tests/test_places.js` and `node tests/test_tiles.js`. The first three test the model, so they must print the same numbers as before the update.
+2. `node tests/test_engine.js`, `node tests/test_levers.js`, `node tests/test_places.js`, `node tests/test_tiles.js` and `node tests/test_streets.js`. The first three test the model, so they must print the same numbers as before the update.
 3. Serve `docs/` locally (`python3 -m http.server 8765 --bind 127.0.0.1`) and open it in a headless browser, once plain and once with `?place=TV`. Check that:
    - the year shows the new `TODAY`, and the Today button returns to it;
    - the observed line under the warming gauge, the CO₂ note and the sea-ice note show the new figures;
    - Readouts shows the 1.5 °C year with the IGCC estimate;
    - the Tuvalu card reads correctly;
-   - the page logs no errors other than failed requests to gibs.earthdata.nasa.gov. The satellite tiles stream from NASA GIBS, which a sandbox often cannot reach; the page then shows its bundled Blue Marble, and that is expected.
+   - the page logs no errors other than failed requests to gibs.earthdata.nasa.gov. The satellite tiles stream from NASA GIBS, which a sandbox often cannot reach; the page then shows its bundled Blue Marble, and that is expected. The street map (tiles.openfreemap.org) only loads when the view goes below the imagery, which this check does not do.
 
    three.js loads from cdnjs. If the sandbox cannot reach it, serve the same release locally for the check, or check the 2D fallback.
 
