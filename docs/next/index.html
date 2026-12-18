@@ -916,6 +916,7 @@ function createGlobe(canvas, A, stageEl) {
       }).catch(function () { if (s.key === key) s.state = 4; });
     }
     if (blobs.has(url)) { const b = blobs.get(url); blobs.delete(url); blobs.set(url, b); done(b); return; }
+    if (warming.has(url)) { warming.get(url).then(function (b) { if (b) done(b); else if (s.key === key) s.state = 1; }); return; }
     const ctrl = new AbortController(); s.ctrl = ctrl; inFlight++;
     fetch(url, { signal: ctrl.signal, mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }).then(function (b) {
       if (s.ctrl === ctrl) { s.ctrl = null; inFlight--; }
@@ -928,6 +929,31 @@ function createGlobe(canvas, A, stageEl) {
       img.fail++; if (img.fail > 10 && img.ok === 0) img.offline = true;
     });
   }
+  /* before a flight lands, the tiles of its destination are fetched ahead, so the place comes in sharp on arrival */
+  const warming = new Map(), warmQ = [];
+  function warm(url) {
+    inFlight++;
+    const p = fetch(url, { mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+      .then(function (b) { img.ok++; blobs.set(url, b); if (blobs.size > BLOB_MAX) blobs.delete(blobs.keys().next().value); return b; })
+      .catch(function () { return null; }).then(function (b) { inFlight--; warming.delete(url); return b; });
+    warming.set(url, p);
+  }
+  function lensLevels(fine) {                     /* three levels around the need; under the land-only Landsat levels, the finest Blue Marble for the sea */
+    const want = [], bm = tileSource(img.mode, fine).sparse ? 7 : -1;
+    if (bm > 0 && fine >= 9) want.push(bm, fine - 1, fine); else for (let z = Math.max(BASE_Z + 1, fine - 2); z <= fine; z++) want.push(z);
+    return want;
+  }
+  function warmView(lon, lat, range) {
+    warmQ.length = 0; if (img.offline) return;
+    const dpp = range * 2 * Math.tan(camera.fov * DEG / 2) / height / DEG, top = maxImageryLevel(img.mode);
+    const fine = Math.max(BASE_Z, Math.min(top, Math.ceil(levelFor(dpp, SMALL ? 1.0 : 1.25) - 0.1)));
+    if (fine <= BASE_Z) return;
+    lensLevels(fine).forEach(function (z) {
+      const w = lensWindow(lon, lat, z, LC, LR), sp = tileSpan(z), fx = (lon + 180) / sp, fy = (90 - lat) / sp, src = tileSource(img.mode, z), list = [];
+      for (let j = 0; j < w.rows; j++) for (let k = 0; k < w.cols; k++) { const uc = w.c0 + k, r = w.r0 + j; list.push([Math.hypot(uc + 0.5 - fx, (r + 0.5 - fy) * 1.3), tileUrl(src, z, r, wrapIdx(uc, w.nC), A.tileBase)]); }
+      list.sort(function (a, b) { return a[0] - b[0]; }).slice(0, SMALL ? 8 : 18).forEach(function (t) { warmQ.push(t[1]); });
+    });
+  }
   let lensLevel = BASE_Z, lensCenter = [0, 0];
   function updateLenses(dt, lon, lat, degPerPx) {
     if (img.offline) { lenses.forEach(function (L) { if (L.level >= 0) assignLens(L, -1); }); return; }
@@ -936,9 +962,7 @@ function createGlobe(canvas, A, stageEl) {
     if (need > lensLevel || lc < lensLevel - 1.25) lensLevel = need;                                  /* finer at once, coarser only past a margin */
     const fine = Math.max(BASE_Z, Math.min(top, lensLevel));
     /* three levels around the need; once the land-only Landsat levels are in use, one lens keeps the finest Blue Marble under them for the sea */
-    const want = [], bm = tileSource(img.mode, fine).sparse ? 7 : -1;
-    if (bm > 0 && fine >= 9) want.push(bm, fine - 1, fine); else for (let z = Math.max(BASE_Z + 1, fine - 2); z <= fine; z++) want.push(z);
-    const free = [];
+    const want = lensLevels(fine), free = [];
     lenses.forEach(function (L) { if (want.indexOf(L.level) < 0) free.push(L); });
     want.forEach(function (z) { if (!lenses.some(function (L) { return L.level === z; })) { const L = free.shift(); if (L) assignLens(L, z); } });
     free.forEach(function (L) { if (L.level >= 0) assignLens(L, -1); });
@@ -962,6 +986,8 @@ function createGlobe(canvas, A, stageEl) {
       }
       L.shown = shown / (w.rows * w.cols);
     });
+    while (inFlight < MAXF && warmQ.length) { const u = warmQ.shift(); if (!blobs.has(u) && !warming.has(u)) warm(u); }
+    if (view.fly && view.fly.t < 0.82) return;     /* mid-flight the ground races past: wait, and let the destination load */
     if (inFlight < MAXF && queued.length) {
       queued.sort(function (a, b) { return a[0].slots[a[1]].prio - b[0].slots[b[1]].prio; });
       for (let q = 0; q < queued.length && inFlight < MAXF; q++) loadSlot(queued[q][0], queued[q][1]);
@@ -1314,6 +1340,7 @@ function createGlobe(canvas, A, stageEl) {
       const dur = A.reduceMotion ? 0.01 : (o.duration || Math.min(7.5, 1.8 + ang * 1.4 + Math.abs(L1 - L0) * 0.2 + hop * 0.7));
       if (!o.keepAuto) view.auto = false; view.vlon = view.vlat = 0;
       view.fly = { a: a, b: b, ang: ang, L0: L0, L1: L1, hop: hop, t: 0, dur: dur, h0: view.heading, tu0: view.tiltUser, done: function (ok) { view.fly = null; resolve(ok); } };
+      warmView(lon, lat, r1);
     });
   }
   function stepFly(dt) {
