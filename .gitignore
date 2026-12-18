@@ -5,3 +5,4 @@ work/
 sources/
 shots/
 .DS_Store
+dist/

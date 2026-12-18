@@ -3,6 +3,9 @@
 
   python3 build.py                      private working build into dist/
   python3 build.py --public --out docs --site-url https://climate.sesu.ai/
+  python3 build.py --public --preview --out docs/next     preview page that loads its data and images from the live site's folders
+
+--copy-assets also copies docs/data and docs/img into the output folder, for a self-contained local build.
 
 --public keeps the blocks marked <!--PUBLIC: ... :PUBLIC--> in src/index.html and drops source lines marked /*PRIVATE*/.
 When the site URL is a custom domain it also writes the CNAME file that GitHub Pages reads.
@@ -11,6 +14,7 @@ import argparse, os, re, shutil
 H = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
 ap.add_argument('--public', action='store_true'); ap.add_argument('--out', default='dist'); ap.add_argument('--site-url', default='https://climate.sesu.ai/')
+ap.add_argument('--preview', action='store_true'); ap.add_argument('--copy-assets', action='store_true')
 args = ap.parse_args()
 src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
@@ -22,6 +26,10 @@ else:
     html = re.sub(r'<!--PUBLIC:.*?:PUBLIC-->\n?', '', html, flags=re.S)
     app = app.replace('/*PRIVATE*/ ', '')
 assert 'PUBLIC:' not in html and '{{SITE_URL}}' not in html and '/*PRIVATE*/' not in app
+if args.preview:                                  # a page one folder down: noindex, and data and images from the folder above
+    assert app.count("const AP = '';") == 1
+    app = app.replace("const AP = '';", "const AP = '../';")
+    html = html.replace('<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"', 1).replace('src="img/', 'src="../img/').replace('content="{{SITE_URL}}og.png"', 'content="' + args.site_url.rstrip('/') + '/og.png"')
 for name, code in (('engine', engine), ('globe', globe), ('levers', levers), ('app', app)):
     assert '</script' not in code.lower(), name
 scripts = ('<script>\n' + engine + '\n</script>\n<script type="module">\n/* three.js (r187) comes from cdnjs; it is imported inside main() so the page can still show its charts if that fails */\nlet THREE = null;\nconst THREE_URL = \'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js\';\n'
@@ -32,13 +40,19 @@ D = os.path.join(H, args.out)
 os.makedirs(os.path.join(D, 'data'), exist_ok=True); os.makedirs(os.path.join(D, 'img'), exist_ok=True)
 open(os.path.join(D, 'index.html'), 'w', encoding='utf-8').write(html)
 host = re.sub(r'^https?://', '', args.site_url).split('/')[0]
-if args.public and not host.endswith('.github.io'):
+if args.public and not args.preview and not host.endswith('.github.io'):
     open(os.path.join(D, 'CNAME'), 'w', encoding='utf-8').write(host + '\n')   # the custom domain GitHub Pages serves this folder at
 for f in ('ensemble.json', 'engine.json'):
     s, d = os.path.join(H, 'data', f), os.path.join(D, 'data', f)
     if os.path.exists(s) and os.path.abspath(s) != os.path.abspath(d):
         shutil.copyfile(s, d)
-shutil.copyfile(os.path.join(H, 'brand', 'sesu_logo.png'), os.path.join(D, 'img', 'sesu_logo.png'))   # SESU mark, the owner's own logo file, unmodified
+if not args.preview:
+    shutil.copyfile(os.path.join(H, 'brand', 'sesu_logo.png'), os.path.join(D, 'img', 'sesu_logo.png'))   # SESU mark, the owner's own logo file, unmodified
+else:
+    shutil.rmtree(os.path.join(D, 'data')); shutil.rmtree(os.path.join(D, 'img'))
+if args.copy_assets and os.path.abspath(D) != os.path.abspath(os.path.join(H, 'docs')):
+    for sub in ('data', 'img'):
+        shutil.copytree(os.path.join(H, 'docs', sub), os.path.join(D, sub), dirs_exist_ok=True)
 tot = 0
 for root, _, files in os.walk(D):
     for f in sorted(files):

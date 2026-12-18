@@ -1,5 +1,6 @@
 /* ------------------------------------------------------------------ application */
 const $ = function (id) { return document.getElementById(id); };
+const AP = '';                  /* where the data and img folders are, relative to this page; the preview build sets '../' */
 const Y0 = 1850, YN = 2026, Y1 = 2100, NALL = Y1 - Y0 + 1, NH = YN - Y0, NF = Y1 - YN + 1;
 /* YN is the first model year, where the ensemble's stored state and the pathways begin. TODAY is the year the page
    opens on and labels 'today'. Move TODAY each January (tools/ANNUAL_UPDATE.md); YN changes only with a new FaIR export. */
@@ -62,7 +63,10 @@ const SOURCES = [
   ['Poltronieri et al. 2024, Arctic summer sea ice loss will accelerate in coming decades, Environmental Research Letters 19', 'https://doi.org/10.1088/1748-9326/ad5194'],
   ['NSIDC, Sea Ice Today', 'https://nsidc.org/sea-ice-today'],
   ['NASA and NSIDC, Arctic sea ice reaches 2026 annual minimum extent', 'https://science.nasa.gov/science-research/earth-science/climate-science/sea-ice/arctic-sea-ice-2026-min/'],
-  ['NASA Earth Observatory: Blue Marble Next Generation (April 2004) and topography', 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'],
+  ['NASA Global Imagery Browse Services (GIBS): Blue Marble shaded relief and bathymetry (500 m), Black Marble 2016 and Landsat Global WELD annual mosaic', 'https://nasa-gibs.github.io/gibs-api-docs/'],
+  ['NASA Scientific Visualization Studio, Deep Star Maps 2020 (Hipparcos-2, Tycho-2 and Gaia DR2)', 'https://svs.gsfc.nasa.gov/4851/'],
+  ['NASA Image and Video Library: the photographs in the stories (credits in each story)', 'https://images.nasa.gov/'],
+  ['NASA Earth Observatory: Blue Marble Next Generation (April 2004) and topography, used if the imagery service cannot be reached', 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'],
   ['NASA Earth Observatory: Earth at Night (Black Marble) 2016', 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps'],
   ['NOAA GFS wind and OSCAR ocean-current samples, as packaged in cambecc/earth', 'https://github.com/cambecc/earth'],
   ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
@@ -75,6 +79,27 @@ const OBS = {
   ice: 4.6, iceLabel: '2026',
   x15: 'around 2030', x15Src: 'IGCC 2025'
 };
+/* places to visit, each with a NASA photograph (images.nasa.gov) and live numbers from the model; the tour follows this order */
+const STORIES = [
+  { id: 'mongolia', kick: 'Emissions', name: 'Mongolia', place: 'Ulaanbaatar', lon: 106.92, lat: 47.92, range: 0.03, cc: 'MN', facts: 'emissions',
+    cap: 'Ulaanbaatar at about 12:42 a.m. local time on 14 March 2026, photographed from the International Space Station.', credit: 'NASA/Jessica Meir', nasa: 'iss074e0381391' },
+  { id: 'himalaya', kick: 'Tipping element', name: 'Mountain glaciers', place: 'Mount Everest, Himalaya', lon: 86.925, lat: 27.988, range: 0.035, tip: 6,
+    cap: 'Clouds gather on Nepal’s side of the Himalaya, with Mount Everest at the centre. Photographed from the International Space Station on 13 April 2023.', credit: 'NASA', nasa: 'iss069e003192' },
+  { id: 'permafrost', kick: 'Tipping element', name: 'Boreal permafrost', place: 'Lena River delta, Siberia', lon: 126.15, lat: 72.2, range: 0.07, tip: 3,
+    cap: 'The Lena River delta on 27 July 2000, in a false-colour Landsat 7 image.', credit: 'NASA', nasa: 'GSFC_20171208_Archive_e002160' },
+  { id: 'seaice', kick: 'Tipping element', name: 'Arctic sea ice', place: 'Chukchi Sea', lon: -166, lat: 72.5, range: 0.12, tip: 4, facts: 'ice',
+    cap: 'Melt ponds on sea ice in the Chukchi Sea on 4 July 2010, during NASA’s ICESCAPE mission. The people on the ice give the scale.', credit: 'NASA/Kathryn Hansen', nasa: '201007040006HQ' },
+  { id: 'greenland', kick: 'Tipping element', name: 'Greenland ice sheet', place: 'K.J.V. Steenstrup Glacier, south-east Greenland', lon: -34.57, lat: 66.53, range: 0.05, tip: 0,
+    cap: 'Steenstrup Glacier on 11 September 2016, seen from a NASA Operation IceBridge flight, with the Denmark Strait behind.', credit: 'NASA/John Sonntag', nasa: 'GSFC_20171208_Archive_e000213' },
+  { id: 'amazon', kick: 'Tipping element', name: 'Amazon rainforest', place: 'Rondônia, Brazil', lon: -63.0, lat: -10.0, range: 0.05, tip: 9, facts: 'rain',
+    cap: 'Forest cleared for farms along roads in Rondônia, western Brazil, photographed by the crew of Space Shuttle mission STS-46 in 1992.', credit: 'NASA', nasa: 'sts046-103-053' },
+  { id: 'antarctica', kick: 'Tipping element', name: 'West Antarctic ice sheet', place: 'Pine Island Glacier', lon: -101.0, lat: -75.1, range: 0.09, tip: 1,
+    cap: 'A rift spreading across the ice shelf of Pine Island Glacier, photographed from NASA’s DC-8 on 26 October 2011.', credit: 'NASA/DMS (Operation IceBridge)', nasa: 'GSFC_20171208_Archive_e001867' },
+  { id: 'reef', kick: 'Tipping element', name: 'Warm-water coral reefs', place: 'Great Barrier Reef, Queensland', lon: 145.4, lat: -15.6, range: 0.1, tip: 2, facts: 'reef',
+    cap: 'The northern Great Barrier Reef along the Queensland coast, photographed by the crew of Space Shuttle mission STS-72 in January 1996.', credit: 'NASA', nasa: 'sts072-727-085' },
+  { id: 'tuvalu', kick: 'Sea level', name: 'Tuvalu', place: 'Nukulaelae Atoll', lon: 179.81, lat: -9.38, range: 0.016, facts: 'sea',
+    cap: 'Nukulaelae Atoll, with Niuoko, Tuvalu’s easternmost islet, photographed from the International Space Station on 4 September 2022.', credit: 'NASA', nasa: 'iss067e315980' }
+];
 const SL_HIST = [[1850, 0], [1901, 0], [1975, 89], [1995, 123], [2015, 191], [2025, 230]];   /* mm above 1901 */
 const HEAT = [[0, 1], [1, 2.8], [1.5, 4.1], [2, 5.6], [4, 9.4]];
 const BUDGET = { 15: 130, 17: 500, 20: 1050 };
@@ -94,7 +119,7 @@ function monotone(xs, ys) {
 /* September Arctic sea-ice minimum, million km2, against global warming: pre-industrial guess, 1981-2010 mean, 2025, then the ice-free window */
 const iceArea = monotone([0, 0.65, 1.36, 1.85, 2.2], [7.6, 6.22, 4.60, 1.0, 0]);
 
-const loadbar = document.querySelector('#loadbar div'); let loaded = 0; const TOTAL = 16;
+const loadbar = document.querySelector('#loadbar div'); let loaded = 0; const TOTAL = 15;
 function tick() { loaded++; loadbar.style.width = Math.round(100 * loaded / TOTAL) + '%'; }
 function getJSON(p) { return fetch(p).then(function (r) { if (!r.ok) throw new Error('could not load ' + p); return r.json(); }).then(function (j) { tick(); return j; }); }
 function loadImg(p) { return new Promise(function (res, rej) { const im = new Image(); im.onload = function () { tick(); res(im); }; im.onerror = function () { rej(new Error('could not load ' + p)); }; im.src = p; }); }
@@ -105,6 +130,7 @@ function nullGlobe() {
   let cb = null, last = performance.now();
   return {
     view: { auto: false }, layers: {}, pick: function () { return null; }, project: function (lon, lat, out) { out.x = out.y = 0; out.visible = false; return out; },
+    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, loadSky: function () {}, imagery: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
     resize: function () {}, setLayers: function () {}, setClimate: function () {}, setEmitters: function () {}, setPaused: function () {}, warm: function () {},
     pointScale: function () { return 1; }, emitterSize: function () { return 0; }, onFrame: function (f) { cb = f; },
     start: function () { requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (cb) cb(dt); }); }
@@ -117,13 +143,19 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
 (async function main() {
   let cfg, ens, regions, countries, vector, fmeta, places, im;
   const threeLoad = import(THREE_URL).then(function (m) { THREE = m; }).catch(function () { THREE = null; });
+  /* the coarse satellite base comes straight from NASA GIBS while the rest of the page loads; ?tiles=local reads a local copy for tests */
+  const TILE_BASE = (function () { try { return new URLSearchParams(location.search).get('tiles') === 'local' ? 'tiles/' : null; } catch (e) { return null; } })();
+  const baseTiles = baseTileList().map(function (t) {
+    const blob = fetch(tileUrl(tileSource('day', t[0]), t[0], t[1], t[2], TILE_BASE), { mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); });
+    blob.catch(function () {}); return { row: t[1], col: t[2], blob: blob };
+  });
   try {
-    const jsonLoad = Promise.all(['data/engine.json', 'data/ensemble.json', 'data/regions.json', 'data/countries.json', 'data/vector.json', 'data/flow_meta.json', 'data/places.json'].map(getJSON));
+    const jsonLoad = Promise.all(['engine', 'ensemble', 'regions', 'countries', 'vector', 'flow_meta', 'places'].map(function (n) { return getJSON(AP + 'data/' + n + '.json'); }));
     await pageLoaded(); await breathe();                 /* the page itself finishes loading first; images and the heavy work follow */
     const js = await jsonLoad;
     cfg = js[0]; ens = js[1]; regions = js[2]; countries = js[3]; vector = js[4]; fmeta = js[5]; places = js[6];
-    const files = { day: 'earth_day.jpg', night: 'earth_night.jpg', topo: 'earth_topo.jpg', mask: 'landmask.png', wind: 'wind.png', cur: 'currents.png', pattern: 'pattern_tas.png', regions: 'regions.png', precip: 'pattern_pr.png' };
-    const keys = Object.keys(files), got = await Promise.all(keys.map(function (k) { return loadImg('img/' + files[k]); })); im = {}; keys.forEach(function (k, i) { im[k] = got[i]; });
+    const files = { night: 'earth_night.jpg', topo: 'earth_topo.jpg', mask: 'landmask.png', wind: 'wind.png', cur: 'currents.png', pattern: 'pattern_tas.png', regions: 'regions.png', precip: 'pattern_pr.png' };
+    const keys = Object.keys(files), got = await Promise.all(keys.map(function (k) { return loadImg(AP + 'img/' + files[k]); })); im = {}; keys.forEach(function (k, i) { im[k] = got[i]; });
   } catch (e) { fail('The page could not load its data files (' + e.message + '). Reload to try again.'); return; }
   await threeLoad;
   try {
@@ -167,15 +199,17 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   function active() { return S.series[S.scen]; }
 
   /* ---- globe ---- */
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bigScreen = Math.min(window.innerWidth, window.innerHeight) >= 600 && (navigator.hardwareConcurrency || 8) > 4;
   let globe = null, noGlobe = THREE ? '' : 'the three.js library could not be loaded from cdnjs.cloudflare.com';
   if (THREE) try {
-    globe = createGlobe($('gl'), { img: im, wind: wind, cur: cur, vector: vector, countries: countries, maskData: maskData }, $('globearea'));
+    globe = createGlobe($('gl'), { img: im, wind: wind, cur: cur, vector: vector, countries: countries, maskData: maskData, baseTiles: baseTiles, tileBase: TILE_BASE,
+      fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce }, $('globearea'));
   } catch (e) { globe = null; noGlobe = 'WebGL is not available in this browser'; }
   if (!globe) {
     globe = nullGlobe(); document.body.classList.add('noglobe');
     $('globemsg').textContent = 'The 3D globe could not start here: ' + noGlobe + '. The pathways, levers, charts and readouts still work.';
   }
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) { globe.view.auto = false; S.layers.wind = false; S.layers.co2 = false; }
 
   /* ---- the visitor's place: read from the time zone set on the device, looked up in the page's own table; nothing is sent anywhere ---- */
@@ -264,7 +298,9 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       hoverAt = null; placeCard(e.clientX, e.clientY);
     }
     d.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') show(e); }); d.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hov.hidden = true; });
-    d.addEventListener('click', show);
+    const st = STORIES.filter(function (q) { return TIPS[q.tip] === t; })[0];
+    if (st) d.classList.add('has-story');
+    d.addEventListener('click', function (e) { if (st) { hov.hidden = true; visit(st); } else show(e); });
     return d;
   });
   const emEls = [0, 1, 2, 3, 4].map(function () { const d = el('div', 'em'); markerBox.appendChild(d); return d; });
@@ -481,6 +517,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       [['15', 15], ['17', 17], ['20', 20]].forEach(function (b) { const f = cum / BUDGET[b[1]], e = $('b-' + b[0]); e.style.width = Math.max(0, Math.min(100, f * 100)) + '%'; e.className = 'fill' + (f >= 1 ? ' over' : ''); $('bv-' + b[0]).textContent = f >= 1 ? 'spent' : Math.max(0, Math.round(f * 100)) + '%'; });
       TIPS.forEach(function (t, i) { tipEls[i].className = 'tp ' + (t50 >= t.b ? 'likely' : t50 >= t.lo ? 'possible' : 'below'); });
       topEm.forEach(function (e, i) { const tx = countries.countries[e[1]].name.replace(' of America', '') + ' ' + (e[0] / 1000).toFixed(1) + ' Gt'; if (emEls[i].textContent !== tx) { emEls[i].textContent = tx; emEls[i].style.display = ''; emW[i] = emEls[i].offsetWidth; } });
+      if (story.cur) storyFacts(story.cur);
     }
     chT.draw(S.year); chE.draw(S.year);
   }
@@ -513,8 +550,98 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   globe.onFrame(function (dt) {
     if (S.playing) { S.year += S.speed * dt; if (S.year >= Y1) { S.year = Y1; setPlaying(false); } render(false); }
     placeMarkers();
+    if (++story.tick % 12 === 0) storyWatch(); if (story.tick % 20 === 0) { credit(); veilLegend(); }
     if (hoverAt && !hov.hidden && ++hoverTick % 8 === 0) regionInfo(hoverAt[0], hoverAt[1]);       /* keep the card true while the globe turns or the year runs */
   });
+
+  /* ---- stories: fly to a place, unveil its NASA photograph and the model's numbers for it ---- */
+  const story = { cur: null, auto: false, dismissed: null, tick: 0 }, tour = { on: false, i: 0, timer: 0 }, stEl = $('story');
+  const home = { lon: globe.view.lon, lat: globe.view.lat };
+  function tipLine(t, T) { return ['Threshold ' + num(t.b) + ' °C (' + num(t.lo) + '–' + num(t.hi) + '). At ', [signed(T, 2) + ' °C'], ' in ' + Math.round(S.year) + ': ' + (T >= t.b ? 'past the central estimate.' : T >= t.lo ? 'inside the range where tipping becomes possible.' : 'below the estimated range.')]; }
+  function storyFacts(s) {
+    const body = $('st-facts'); body.textContent = '';
+    function li(parts) { const e = el('li'); parts.forEach(function (p) { e.appendChild(typeof p === 'string' ? document.createTextNode(p) : el('b', null, p[0])); }); body.appendChild(e); }
+    const a = active(), tr = S.series.trend, pn = S.series.plan, x = S.year - Y0, T = lerpArr(a.q50, x), iE = NALL - 1, f = placeFacts(s), yr = String(Math.round(S.year));
+    if (s.tip != null) li(tipLine(TIPS[s.tip], T));
+    if (s.facts === 'reef') li(['The world passes 1.5 °C, the top of that range, in ', [String(tr.res.cross15 || 'no year before 2100')], ' on the current trend (' + OBS.x15Src + ': ' + OBS.x15 + ').']);
+    if (s.facts === 'ice') { let y22 = null; for (let k = TODAY - Y0; k <= iE; k++) if (tr.q50[k] >= 2.2) { y22 = Y0 + k; break; } li(['September sea ice: ', [num(lerpArr(a.ice, x), 1) + ' M km²'], ' in ' + yr + '. Ice-free Septembers are expected above about 2.2 °C: ' + (y22 ? 'from ' + y22 + ' on the current trend.' : 'not before 2100 on the current trend.')]); }
+    if (s.facts === 'sea') li(['Sea level, global mean: ', ['+' + num(lerpArr(a.sl, x) / 10, 0) + ' cm'], ' since 1900 in ' + yr + '; ', ['+' + num(pn.sl[iE] / 10, 0) + ' to +' + num(tr.sl[iE] / 10, 0) + ' cm'], ' by 2100 across the pathways.']);
+    if (s.facts === 'emissions') { const a3 = places.a3[s.cc], cn = countries.countries.filter(function (k) { return k.iso === a3; })[0], n = countries.years.length - 1; if (cn) li([s.name + ' emitted ', [num(cn.e[n], 1) + ' Mt'], ' of fossil CO₂ in ' + countries.last + ', ' + (100 * cn.e[n] / countries.world[n]).toFixed(2) + '% of the world total.']); }
+    if (s.facts === 'rain' && f.ag >= 0.8) li(['Rainfall here: ', [signed(f.pr * tr.q50[iE], 0) + '%'], ' by 2100 on the current trend; ' + Math.round(f.ag * 100) + '% of models agree on the direction.']);
+    li(['Local warming here: ', [signed(f.fac * T, 1) + ' °C'], ' in ' + yr + '; by 2100 ', [signed(f.fac * tr.q50[iE], 1) + ' °C'], ' on the current trend, ', [signed(f.fac * pn.q50[iE], 1) + ' °C'], ' with the integrated strategy.']);
+  }
+  function openStory(s, o) {
+    o = o || {}; story.cur = s; story.auto = !!o.auto; story.dismissed = null;
+    const old = $('st-img'), pic = el('img'); pic.id = 'st-img'; pic.alt = s.cap; pic.decoding = 'async'; old.parentNode.replaceChild(pic, old);
+    stEl.classList.remove('show'); stEl.hidden = false; $('here').hidden = true;
+    $('st-kick').textContent = s.kick; $('st-name').textContent = s.name; $('st-place').textContent = s.place; $('st-credit').textContent = 'Photo: ' + s.credit;
+    const cap = $('st-cap'); cap.textContent = s.cap + ' '; const a = el('a', null, 'NASA image ' + s.nasa); a.href = 'https://images.nasa.gov/details/' + s.nasa; a.target = '_blank'; a.rel = 'noopener'; cap.appendChild(a);
+    storyFacts(s);
+    $('st-count').textContent = tour.on ? (STORIES.indexOf(s) + 1) + ' of ' + STORIES.length : ''; $('st-next').hidden = !tour.on;
+    requestAnimationFrame(function () { stEl.classList.add('on'); focusBeside(); });
+    let shown = false; function reveal() { if (shown || story.cur !== s) return; shown = true; requestAnimationFrame(function () { requestAnimationFrame(function () { stEl.classList.add('show'); }); }); }
+    pic.onload = reveal; pic.onerror = reveal; pic.src = AP + 'img/stories/' + s.id + '.jpg'; if (pic.complete && pic.naturalWidth) reveal();
+  }
+  function closeStory(keep) {
+    if (!story.cur) return; if (!keep) story.dismissed = story.cur.id;
+    story.cur = null; stEl.classList.remove('on', 'show'); globe.setFocus(null, null);
+    setTimeout(function () { if (!story.cur) { stEl.hidden = true; if (place) $('here').hidden = false; } }, 450);
+  }
+  function focusBeside() {                       /* slide the place in view out from under the story card */
+    if (!story.cur) return;
+    const ar = $('app').getBoundingClientRect(), gr = $('gl').getBoundingClientRect(), sr = $('stage').getBoundingClientRect();
+    stEl.style.setProperty('--cine-left', Math.round(ar.left - sr.left + 16) + 'px');
+    const cr = stEl.getBoundingClientRect(), cine = document.body.classList.contains('cinema'), cl = cine ? ar.left + 16 : cr.left, crr = cl + cr.width;
+    if (window.matchMedia('(max-width:640px)').matches) { globe.setFocus(null, (sr.top + cr.top) / 2 - gr.top); return; }
+    const right = (cine ? ar.right : sr.right) - 8;
+    globe.setFocus(Math.min(right - 40, Math.max(crr + 40, (crr + right) / 2)) - gr.left, null);
+  }
+  function visit(s) { if (tour.on) endTour(false); globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (ok) openStory(s); }); }
+  function storyWatch() {                        /* coming close to a story place unveils it; moving away puts it back */
+    if (tour.on || !(globe.view.range > 0)) return;
+    const v = globe.view, r = v.range; let best = null, bd = 1e9;
+    STORIES.forEach(function (s) { const d = gcKm(v.lat, v.lon, s.lat, s.lon) / 6371; if (d < bd) { bd = d; best = s; } });
+    const lim = Math.max(0.05, Math.min(0.5, r * 0.9));
+    if (story.dismissed && (!best || best.id !== story.dismissed || bd > lim * 2.5 || r > 0.8)) story.dismissed = null;
+    if (r < 0.45 && best && bd < lim && story.dismissed !== best.id) { if (story.cur !== best) openStory(best, { auto: true }); }
+    else if (story.cur && story.auto && (bd > lim * 1.8 || r > 0.75)) closeStory(true);
+  }
+  function setTourBtn() { $('btn-tour').textContent = tour.on ? '■ End tour' : '▶ Tour'; $('btn-tour').setAttribute('aria-pressed', String(tour.on)); }
+  function goTour() {
+    const s = STORIES[tour.i]; clearTimeout(tour.timer); if (story.cur) closeStory(true);
+    globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (!ok || !tour.on) return; openStory(s, { tour: true }); tour.timer = setTimeout(nextTour, 12500); });
+  }
+  function nextTour() { if (!tour.on) return; if (tour.i >= STORIES.length - 1) { endTour(true); return; } tour.i++; goTour(); }
+  function startTour() { tour.on = true; tour.i = 0; setPlaying(false); setTourBtn(); hideHint(); document.body.classList.add('cinema'); goTour(); }
+  function endTour(done) {
+    tour.on = false; clearTimeout(tour.timer); setTourBtn(); $('st-next').hidden = true; $('st-count').textContent = ''; document.body.classList.remove('cinema');
+    if (done) { closeStory(true); globe.flyTo(home.lon, home.lat, globe.defaultRange()); } else setTimeout(focusBeside, 50);
+  }
+  $('btn-tour').addEventListener('click', function () { if (tour.on) endTour(false); else startTour(); });
+  $('st-next').addEventListener('click', function () { nextTour(); });
+  $('st-close').addEventListener('click', function () { if (tour.on) endTour(false); closeStory(); });
+  globe.onUser = function () { if (tour.on) endTour(false); hideHint(); };
+  /* which imagery is on screen, and from how high */
+  function credit() {
+    const im = globe.imagery(); if (!im) return;
+    const alt = globe.altitudeKm(), at = alt < 1000 ? Math.round(alt) + ' km' : (Math.round(alt / 10) * 10).toLocaleString('en-US') + ' km';
+    let t;
+    if (im.offline || (im.fallback && im.level <= 2)) t = 'NASA Blue Marble, April 2004';
+    else if (im.src && im.src.sparse) t = 'Landsat, Global WELD mosaic (about 2000), 30 m · NASA Blue Marble';
+    else t = im.src.label + (im.level >= 6 ? ', ' + im.src.res : '');
+    const tx = 'Imagery: ' + t + ' · altitude ' + at;
+    if ($('imgcred').textContent !== tx) $('imgcred').textContent = tx;
+  }
+  let legendVeiled = false;
+  function veilLegend() {                         /* the colour key goes with the data it explains */
+    const dv = globe.dataVisible ? globe.dataVisible() : 1, lg = $('legend'); lg.style.setProperty('--dv', dv.toFixed(2));
+    if (!legendVeiled && dv < 0.04) { legendVeiled = true; lg.classList.add('veiled'); } else if (legendVeiled && dv > 0.1) { legendVeiled = false; lg.classList.remove('veiled'); }
+  }
+  let hintTimer = 0;
+  function showHint() { const h = $('hint'); h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintTimer = setTimeout(hideHint, 11000); }
+  function hideHint() { const h = $('hint'); clearTimeout(hintTimer); if (h.hidden) return; h.classList.remove('on'); setTimeout(function () { h.hidden = true; }, 500); }
+  $('hint-tour').addEventListener('click', function () { startTour(); });
+  $('hint-x').addEventListener('click', hideHint);
 
   /* ---- controls ---- */
   $('play').addEventListener('click', function () { if (!S.playing && S.year >= Y1 - 0.5) S.year = Y0; setPlaying(!S.playing); });
@@ -522,7 +649,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   $('today').addEventListener('click', function () { S.year = TODAY; setPlaying(false); render(true); });
   $('speed').addEventListener('change', function () { S.speed = +$('speed').value; });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { $('methods').hidden = true; hov.hidden = true; ['left', 'right'].forEach(function (w) { $(w).classList.remove('open'); $('btn-' + w).setAttribute('aria-expanded', 'false'); }); }
+    if (e.key === 'Escape') { $('methods').hidden = true; hov.hidden = true; if (tour.on) endTour(false); else if (story.cur) closeStory(); ['left', 'right'].forEach(function (w) { $(w).classList.remove('open'); $('btn-' + w).setAttribute('aria-expanded', 'false'); }); }
     if (e.key === ' ' && !/INPUT|BUTTON|SELECT|SUMMARY|A/.test(document.activeElement.tagName)) { e.preventDefault(); $('play').click(); }
   });
   $('btn-methods').addEventListener('click', function () { $('methods').hidden = false; $('m-close').focus(); });
@@ -550,7 +677,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   globe.onHover = regionInfo; globe.onClick = regionInfo; globe.onLeave = function () { hov.hidden = true; hoverAt = null; };
   function onResize() {
     const sr = $('stage').getBoundingClientRect(), ar = $('app').getBoundingClientRect(); edgeL = sr.left - ar.left; edgeR = sr.right - ar.left - 4;
-    globe.resize(); chT.drawBase(); chE.drawBase();
+    globe.resize(); chT.drawBase(); chE.drawBase(); focusBeside();
   }
   window.addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', function () { globe.setPaused(document.hidden); });
@@ -560,6 +687,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   await breathe();
   for (let w = 0, t0 = performance.now(); w < 150 && performance.now() - t0 < 600; w += 15) { globe.warm(15); await breathe(); }   /* develop the trails before the page appears, unless the device is slow */
   $('loading').hidden = true;
-  window.__sim = { S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
+  globe.startOpening();
+  fetch(AP + 'data/stars.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && globe.setStars) globe.setStars(j.stars); }).catch(function () {});
+  setTimeout(showHint, reduce ? 600 : 5600);
+  if (bigScreen && !reduce) setTimeout(function () { globe.loadSky(AP + 'img/sky_4k.jpg'); }, 7000);
+  window.__sim = { S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
   } catch (e) { fail('The page hit a problem while starting (' + (e && e.message ? e.message : e) + '). Reload to try again.'); throw e; }
 })();
