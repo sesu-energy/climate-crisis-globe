@@ -384,7 +384,7 @@ function createGlobe(canvas, A, stageEl) {
       '  vec2 f = clamp(vec2(fx - floor(fx), fy - r), vec2(0.5 / 512.0), vec2(1.0 - 0.5 / 512.0));',
       '  vec3 col = textureLod(atlas, vec2((float(s.x) + f.x) / LC, 1.0 - (float(s.y) + f.y) / LR), 0.0).rgb;',
       '  float a = 1.0 - smoothstep(1.35, 2.7, dpp * 512.0 / L.x);',
-      '  if (sparse > 0.5) a *= smoothstep(0.02, 0.06, max(col.r, max(col.g, col.b)));',
+      '  if (sparse > 0.5) a *= smoothstep(0.012, 0.035, max(col.r, max(col.g, col.b)));',
       '  if (inf.z < 0.999) {',
       '    float th = 0.52 * length(f - 0.5) * 1.414 + 0.48 * vnoise(vec2(fx, fy) * 7.0);',
       '    float k = inf.z * 1.3 - 0.15;',
