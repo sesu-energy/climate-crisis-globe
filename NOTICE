@@ -54,8 +54,9 @@ NASA Scientific Visualization Studio, Deep Star Maps 2020,
 https://svs.gsfc.nasa.gov/4851/. Credit: NASA/Goddard Space Flight Center
 Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.
   docs/img/sky_4k.jpg and docs/img/sky_2k.jpg are derived from
-  starmap_2020_8k.exr: point stars removed, resampled and tone-mapped
-  (tools/build_imagery.py).
+  milkyway_2020_8k.exr, the Milky Way background without the Hipparcos
+  and Tycho stars: faint leftover stars and grain smoothed, resampled and
+  tone-mapped (tools/build_imagery.py).
 
 Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), as
 converted to JSON by Bretton Wade (https://github.com/brettonw/YaleBrightStarCatalog,

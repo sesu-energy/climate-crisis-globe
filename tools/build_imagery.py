@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Builds the sky, the bright-star list and the story photographs under docs/ (python3 tools/build_imagery.py [sky] [stars] [stories]).
 
-sky      NASA SVS Deep Star Maps 2020 (https://svs.gsfc.nasa.gov/4851/), file starmap_2020_8k.exr, passed with --exr PATH.
-         Point stars are removed (a 9-pixel morphological opening on luminance), so the texture keeps the Milky Way's glow and the
-         page draws the bright stars itself; then the map is resampled to 4096 and 2048 pixels wide, exposed x9, gamma 2.2.
-         Writes docs/img/sky_4k.jpg and docs/img/sky_2k.jpg. Credit: NASA/Goddard Space Flight Center Scientific Visualization
-         Studio; Gaia DR2: ESA/Gaia/DPAC.
+sky      NASA SVS Deep Star Maps 2020 (https://svs.gsfc.nasa.gov/4851/), file milkyway_2020_8k.exr (the Milky Way with the
+         stars taken out by NASA), passed with --exr PATH. A 5-pixel median removes the faint stars left in it, grain is smoothed
+         where the sky is faint, the black point is set at the faintest 30 % of the sky, and the map is resampled to 4096 and
+         2048 pixels wide, exposed x3.6, gamma 2.2. The page draws the bright stars itself (see stars). Writes docs/img/sky_4k.jpg
+         and docs/img/sky_2k.jpg. Credit: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC.
 stars    Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), as converted to JSON by Bretton Wade
          (https://github.com/brettonw/YaleBrightStarCatalog, MIT): stars to magnitude 6.0 with right ascension, declination,
          V magnitude and temperature. Writes docs/data/stars.json.
@@ -53,18 +53,28 @@ def read_exr(path):
     return out.transpose(0, 2, 1).astype(np.float32), [c[0] for c in chans]
 
 
+def wrapped(f, a, pad=16):
+    """Applies an image filter to an equirectangular map with its left and right edges joined, so 0h of right ascension leaves no seam."""
+    return np.ascontiguousarray(f(np.concatenate([a[:, -pad:], a, a[:, :pad]], axis=1))[:, pad:-pad])
+
+
 def sky(exr):
     import cv2
     im, names = read_exr(exr)
-    im = im[..., [names.index('R'), names.index('G'), names.index('B')]]
+    im = np.ascontiguousarray(im[..., [names.index('R'), names.index('G'), names.index('B')]])
     Hh = im.shape[0]; im[:6] = im[6].mean(axis=0); im[Hh - 6:] = im[Hh - 7].mean(axis=0)      # the pole rows of the map carry smeared values
-    lum = im.mean(axis=2)
-    op = cv2.GaussianBlur(cv2.morphologyEx(lum, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))), (0, 0), 1.2)
-    glow = cv2.GaussianBlur(im * np.clip(op / np.maximum(lum, 1e-6), 0, 1)[..., None], (0, 0), 1.0)
+    im = wrapped(lambda x: cv2.medianBlur(x, 5), im)               # faint stars left in the map, and its fine grain
+    a = cv2.resize(im, (4096, 2048), interpolation=cv2.INTER_AREA); del im
+    lum = a.mean(axis=2)
+    soft = wrapped(lambda x: cv2.GaussianBlur(x, (0, 0), 1.1), a)  # grain is smoothed only where the sky is faint
+    k = np.clip((lum - 0.004) / 0.016, 0, 1); k = (k * k * (3 - 2 * k))[..., None]
+    a = soft + (a - soft) * k
+    a = np.maximum(a - np.percentile(lum, 30), 0)                   # black point at the faintest 30 % of the sky
     for w, name in ((4096, 'sky_4k.jpg'), (2048, 'sky_2k.jpg')):
-        a = cv2.resize(glow, (w, w // 2), interpolation=cv2.INTER_AREA)
-        t = (np.clip(a * 9.0, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)[..., ::-1]
-        cv2.imwrite(os.path.join(IMG, name), t, [cv2.IMWRITE_JPEG_QUALITY, 88, cv2.IMWRITE_JPEG_PROGRESSIVE, 1]); print('wrote', name)
+        b = a if w == 4096 else cv2.resize(a, (w, w // 2), interpolation=cv2.INTER_AREA)
+        t = (np.clip(b * 3.6, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)[..., ::-1]
+        cv2.imwrite(os.path.join(IMG, name), t, [cv2.IMWRITE_JPEG_QUALITY, 88, cv2.IMWRITE_JPEG_PROGRESSIVE, 1])
+        print('wrote', name, os.path.getsize(os.path.join(IMG, name)) // 1024, 'KB')
 
 
 def stars():
@@ -99,7 +109,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('steps', nargs='*', default=['stars', 'stories']); ap.add_argument('--exr')
     a = ap.parse_args()
     if 'sky' in a.steps:
-        if not a.exr: sys.exit('sky needs --exr path/to/starmap_2020_8k.exr from https://svs.gsfc.nasa.gov/4851/')
+        if not a.exr: sys.exit('sky needs --exr path/to/milkyway_2020_8k.exr from https://svs.gsfc.nasa.gov/4851/')
         sky(a.exr)
     if 'stars' in a.steps: stars()
     if 'stories' in a.steps: stories()

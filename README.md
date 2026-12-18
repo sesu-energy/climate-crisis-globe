@@ -95,7 +95,7 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
   - [gebco_08_rev_elev_5400x2700.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/topography/gebco_08_rev_elev_5400x2700.jpg) (topography)
 
   The page uses them resampled to its texture sizes and otherwise unchanged.
-- `tools/build_imagery.py` rebuilds the sky from NASA's [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) (`starmap_2020_8k.exr`, point stars removed so the page can draw the bright stars itself), the list of stars brighter than magnitude 6 from the Yale Bright Star Catalogue, and the story photographs from the NASA Image and Video Library.
+- `tools/build_imagery.py` rebuilds the sky from NASA's [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) (`milkyway_2020_8k.exr`, the Milky Way background without the bright stars, which the page draws itself), the list of stars brighter than magnitude 6 from the Yale Bright Star Catalogue, and the story photographs from the NASA Image and Video Library.
 - `tools/fair/` holds the scripts that ran FaIR and exported the ensemble for the browser: `fair_run.py` (pathways through FaIR), `fair_export.py` and `fair_export2.py` (per-member parameters, the state in 2026, validation targets). They need FaIR 2.2.5 and a checkout of the FaIR repository for its calibration files. `pathways.json` holds the pathway definitions.
 - `tools/ANNUAL_UPDATE.md` is the January checklist: move the year the page calls today and refresh the observed values shown beside the model.
 
@@ -107,7 +107,7 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
 | Regional temperature and rainfall patterns | [IPCC WGI Atlas](https://github.com/IPCC-WG1/Atlas), CMIP6 on the AR6 reference regions | CC BY 4.0 |
 | National CO₂ emissions | [Our World in Data](https://github.com/owid/co2-data), from the Global Carbon Project | CC BY 4.0 |
 | Satellite imagery | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/): BlueMarble_ShadedRelief_Bathymetry, VIIRS_Black_Marble (2016) and Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual (time step 1999-12-01), streamed by the page | NASA; see the acknowledgment below |
-| Sky | NASA Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) (Hipparcos-2, Tycho-2, Gaia DR2) | Credit: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC |
+| Sky | NASA Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/), Milky Way background (Gaia DR2) | Credit: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC |
 | Bright stars | Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), as JSON from [brettonw/YaleBrightStarCatalog](https://github.com/brettonw/YaleBrightStarCatalog) | MIT (JSON) |
 | Story photographs | [NASA Image and Video Library](https://images.nasa.gov/); each story names the photograph and its credit | Credit: NASA |
 | Fallback base map, night lights, topography | NASA Earth Observatory: [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) (April 2004) with its [topography map](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps), and [Earth at Night 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps) | Credit: NASA. See the [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) |
