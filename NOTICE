@@ -43,6 +43,38 @@ NASA Earth Observatory imagery. Credit: NASA.
     https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps
   NASA does not endorse this project.
 
+NASA Global Imagery Browse Services (GIBS), https://nasa-gibs.github.io/gibs-api-docs/
+  The page streams Blue Marble, Black Marble 2016 and Landsat Global WELD
+  tiles from GIBS; no GIBS tiles are stored in this repository. We
+  acknowledge the use of imagery provided by services from NASA's Global
+  Imagery Browse Services (GIBS), part of NASA's Earth Science Data and
+  Information System (ESDIS).
+
+NASA Scientific Visualization Studio, Deep Star Maps 2020,
+https://svs.gsfc.nasa.gov/4851/. Credit: NASA/Goddard Space Flight Center
+Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.
+  docs/img/sky_4k.jpg and docs/img/sky_2k.jpg are derived from
+  starmap_2020_8k.exr: point stars removed, resampled and tone-mapped
+  (tools/build_imagery.py).
+
+Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), as
+converted to JSON by Bretton Wade (https://github.com/brettonw/YaleBrightStarCatalog,
+MIT License).
+  docs/data/stars.json is derived from it.
+
+NASA Image and Video Library (https://images.nasa.gov/). Credit: NASA.
+  docs/img/stories/ holds these photographs, cropped and resized:
+    mongolia.jpg    iss074e0381391, NASA/Jessica Meir
+    himalaya.jpg    iss069e003192, NASA
+    permafrost.jpg  GSFC_20171208_Archive_e002160, NASA (Landsat 7)
+    seaice.jpg      201007040006HQ, NASA/Kathryn Hansen
+    greenland.jpg   GSFC_20171208_Archive_e000213, NASA/John Sonntag
+    amazon.jpg      sts046-103-053, NASA
+    antarctica.jpg  GSFC_20171208_Archive_e001867, NASA/DMS
+    reef.jpg        sts072-727-085, NASA
+    tuvalu.jpg      iss067e315980, NASA
+  NASA does not endorse this project.
+
 NOAA GFS wind and NASA/ESR OSCAR ocean-current samples, as packaged in
 cambecc/earth (https://github.com/cambecc/earth, MIT License).
   docs/img/wind.png, docs/img/currents.png and docs/data/flow_meta.json are

@@ -130,7 +130,7 @@ function nullGlobe() {
   let cb = null, last = performance.now();
   return {
     view: { auto: false }, layers: {}, pick: function () { return null; }, project: function (lon, lat, out) { out.x = out.y = 0; out.visible = false; return out; },
-    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, loadSky: function () {}, imagery: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
+    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, holdData: function () {}, loadSky: function () {}, imagery: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
     resize: function () {}, setLayers: function () {}, setClimate: function () {}, setEmitters: function () {}, setPaused: function () {}, warm: function () {},
     pointScale: function () { return 1; }, emitterSize: function () { return 0; }, onFrame: function (f) { cb = f; },
     start: function () { requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (cb) cb(dt); }); }
@@ -249,7 +249,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   if (place) {
     try { place.name = place.cc ? new Intl.DisplayNames(['en'], { type: 'region' }).of(place.cc) : null; } catch (e) { place.name = place.cc; }
     place.label = place.name || (pf.reg ? regionName(pf.reg.n) : 'This place');
-    if (globe.view) { globe.view.lon = place.lon; globe.view.lat = Math.max(-62, Math.min(66, place.lat)); globe.view.auto = false; }
+    if (globe.view) { globe.view.lon = place.lon; globe.view.lat = Math.max(-62, Math.min(66, place.lat)); globe.view.auto = false; if (globe.view.goal) { globe.view.goal.lon = globe.view.lon; globe.view.goal.lat = globe.view.lat; } }
     if (pf.focus === 'coast') S.layers.reefs = true;
     if (pf.focus === 'dry') { S.layers.rain = true; S.layers.temp = false; }
   }
@@ -612,9 +612,9 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (!ok || !tour.on) return; openStory(s, { tour: true }); tour.timer = setTimeout(nextTour, 12500); });
   }
   function nextTour() { if (!tour.on) return; if (tour.i >= STORIES.length - 1) { endTour(true); return; } tour.i++; goTour(); }
-  function startTour() { tour.on = true; tour.i = 0; setPlaying(false); setTourBtn(); hideHint(); document.body.classList.add('cinema'); goTour(); }
+  function startTour() { tour.on = true; tour.i = 0; setPlaying(false); setTourBtn(); hideHint(); document.body.classList.add('cinema'); globe.holdData(true); goTour(); }
   function endTour(done) {
-    tour.on = false; clearTimeout(tour.timer); setTourBtn(); $('st-next').hidden = true; $('st-count').textContent = ''; document.body.classList.remove('cinema');
+    tour.on = false; clearTimeout(tour.timer); setTourBtn(); $('st-next').hidden = true; $('st-count').textContent = ''; document.body.classList.remove('cinema'); globe.holdData(false);
     if (done) { closeStory(true); globe.flyTo(home.lon, home.lat, globe.defaultRange()); } else setTimeout(focusBeside, 50);
   }
   $('btn-tour').addEventListener('click', function () { if (tour.on) endTour(false); else startTour(); });
@@ -627,7 +627,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const alt = globe.altitudeKm(), at = alt < 1000 ? Math.round(alt) + ' km' : (Math.round(alt / 10) * 10).toLocaleString('en-US') + ' km';
     let t;
     if (im.offline || (im.fallback && im.level <= 2)) t = 'NASA Blue Marble, April 2004';
-    else if (im.src && im.src.sparse) t = 'Landsat, Global WELD mosaic (about 2000), 30 m · NASA Blue Marble';
+    else if (im.src && im.src.sparse) t = 'Landsat (Global WELD, about 2000), 30 m';
     else t = im.src.label + (im.level >= 6 ? ', ' + im.src.res : '');
     const tx = 'Imagery: ' + t + ' · altitude ' + at;
     if ($('imgcred').textContent !== tx) $('imgcred').textContent = tx;
@@ -638,7 +638,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (!legendVeiled && dv < 0.04) { legendVeiled = true; lg.classList.add('veiled'); } else if (legendVeiled && dv > 0.1) { legendVeiled = false; lg.classList.remove('veiled'); }
   }
   let hintTimer = 0;
-  function showHint() { const h = $('hint'); h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintTimer = setTimeout(hideHint, 11000); }
+  function showHint() { const h = $('hint'), im = globe.imagery(); if (!im || im.offline || tour.on) return; h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintTimer = setTimeout(hideHint, 11000); }
   function hideHint() { const h = $('hint'); clearTimeout(hintTimer); if (h.hidden) return; h.classList.remove('on'); setTimeout(function () { h.hidden = true; }, 500); }
   $('hint-tour').addEventListener('click', function () { startTour(); });
   $('hint-x').addEventListener('click', hideHint);

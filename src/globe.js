@@ -232,7 +232,7 @@ function createGlobe(canvas, A, stageEl) {
     t.blob.then(function (b) { return createImageBitmap(b); }).then(function (bm) {
       drawBaseTile(bm, t.row, t.col); baseKeep.push([bm, t.row, t.col]); img.base++; img.ok++;
       if (img.base === A.baseTiles.length) { img.baseReady = true; baseKeep.forEach(function (k) { if (!img.fallback && k[0].close) k[0].close(); }); }
-    }).catch(function () { img.baseFail++; img.fail++; useFallback(); });
+    }).catch(function () { img.baseFail++; img.fail++; if (img.baseFail === A.baseTiles.length) img.offline = true; useFallback(); });
   });
   if (!A.baseTiles || !A.baseTiles.length) useFallback();
 
@@ -373,7 +373,7 @@ function createGlobe(canvas, A, stageEl) {
       '  float lat = degrees(asin(clamp(P.y, -1.0, 1.0))), lon = degrees(atan(-P.z, P.x)); vec2 ll = vec2(lon, lat);',
       '  vec2 uvP = vec2((lon + 180.0) / 360.0, (lat + 90.0) / 180.0), gx = dFdx(vUv), gy = dFdy(vUv);',
       '  float dpp = length(fwidth(vW)) * 57.2958;',
-      '  vec3 nightB = textureGrad(tNight, uvP, gx, gy).rgb, dayB = textureGrad(tBase, uvP, gx, gy).rgb;',
+      '  vec3 dayB = textureGrad(tBase, uvP, gx, gy).rgb, nightB = (uNight > 0.5 || uOpen < 0.999) ? textureGrad(tNight, uvP, gx, gy).rgb : vec3(0.0);',
       '  float glow = 0.0; vec3 im = uNight > 0.5 ? nightB : dayB; vec4 l;',
       '  l = lensAt(tL0, tI0, uL0, uLs.x, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
       '  l = lensAt(tL1, tI1, uL1, uLs.y, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
@@ -424,7 +424,9 @@ function createGlobe(canvas, A, stageEl) {
       '  gl_FragColor = vec4(col, 1.0);',
       '}'].join('\n')
   });
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(1, SMALL ? 192 : 288, SMALL ? 120 : 180), globeMat); scene.add(globe);
+  /* a light mesh for the whole globe, a dense one when the horizon is close enough for its facets to show */
+  const globeGeoFar = new THREE.SphereGeometry(1, 160, 100), globeGeoNear = new THREE.SphereGeometry(1, SMALL ? 224 : 320, SMALL ? 140 : 200);
+  const globe = new THREE.Mesh(globeGeoFar, globeMat); scene.add(globe);
 
   /* ---- atmosphere: single scattering through an exponential shell, drawn where it is seen against space ---- */
   const ATM_R = 1.075;
@@ -440,8 +442,8 @@ function createGlobe(canvas, A, stageEl) {
       '  vec2 ta = rs(uCam, d, ' + ATM_R.toFixed(3) + '); float t0 = max(ta.x, 0.0), t1 = ta.y;',
       '  vec2 tp = rs(uCam, d, 1.0); if (tp.x > 0.0) t1 = min(t1, tp.x);',
       '  if (t1 <= t0) discard;',
-      '  float ds = (t1 - t0) / 12.0, od = 0.0, sum = 0.0;',
-      '  for (int i = 0; i < 12; i++) {',
+      '  float ds = (t1 - t0) / 9.0, od = 0.0, sum = 0.0;',
+      '  for (int i = 0; i < 9; i++) {',
       '    vec3 p = uCam + d * (t0 + ds * (float(i) + 0.5));',
       '    float rho = exp(-(length(p) - 1.0) / uH) * ds;',
       '    od += rho;',
@@ -453,7 +455,7 @@ function createGlobe(canvas, A, stageEl) {
       '  gl_FragColor = vec4(c, 1.0);',
       '}'].join('\n')
   });
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(ATM_R, 160, 100), atmMat); atmo.renderOrder = 2; scene.add(atmo);
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(ATM_R, 128, 80), atmMat); atmo.renderOrder = 2; scene.add(atmo);
 
   /* ---- the sky: NASA's Deep Star Maps 2020, turned to the real sidereal time ---- */
   const GMST0 = gmstDeg(Date.now()), skyU = { tSky: { value: null }, uGMST: { value: GMST0 * DEG }, uGain: { value: 0 } };
@@ -624,9 +626,13 @@ function createGlobe(canvas, A, stageEl) {
   const gq = new THREE.Vector3(), gt = new THREE.Vector3();
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault(); userInput();
-    const f = Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)), r1 = clampRange(view.goal.range * f);
-    if (r1 < view.goal.range) {                     /* zooming in moves toward the point under the cursor */
-      const p = pick(e.clientX, e.clientY);
+    zoomAt(e.clientX, e.clientY, Math.exp(Math.max(-300, Math.min(300, e.deltaY)) * (e.deltaMode === 1 ? 0.06 : 0.0024)));
+  }, { passive: false });
+  canvas.addEventListener('dblclick', function (e) { e.preventDefault(); userInput(); zoomAt(e.clientX, e.clientY, e.shiftKey ? 2.8 : 0.36); });
+  function zoomAt(cx, cy, f) {                      /* zooming in moves toward the point under the cursor */
+    const r1 = clampRange(view.goal.range * f);
+    if (r1 < view.goal.range) {
+      const p = pick(cx, cy);
       if (p) {
         const k = (1 - r1 / view.goal.range) * 0.9; ll2v(view.goal.lon, view.goal.lat, 1, gt); ll2v(p.lon, p.lat, 1, gq);
         gt.lerp(gq, k).normalize(); view.goal.lon = Math.atan2(-gt.z, gt.x) / DEG; view.goal.lat = Math.max(-85, Math.min(85, Math.asin(gt.y) / DEG));
@@ -634,7 +640,7 @@ function createGlobe(canvas, A, stageEl) {
       }
     }
     view.goal.range = r1;
-  }, { passive: false });
+  }
 
   const camV = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
   function pick(cx, cy) {
@@ -697,8 +703,9 @@ function createGlobe(canvas, A, stageEl) {
   function startOpening() {
     open.started = true; open.t = 0;
     const lon1 = view.lon, lat1 = view.lat, r1 = view.range;
+    view.goal.lon = lon1; view.goal.lat = lat1; view.goal.range = r1;
     if (A.reduceMotion) return;
-    view.lon -= 28; view.range = clampRange(r1 * 2.3); view.goal.lon = view.lon; view.goal.range = view.range;
+    view.lon -= 28; view.range = clampRange(r1 * 2.3); view.goal.lon = view.lon; view.goal.lat = view.lat; view.goal.range = view.range;
     U.uOpenAx.value.copy(Ee.set(-Math.sin(lon1 * DEG), 0, -Math.cos(lon1 * DEG)));
     flyTo(lon1, lat1, r1, { duration: 4.6, keepAuto: true });
   }
@@ -713,7 +720,7 @@ function createGlobe(canvas, A, stageEl) {
     renderer.setRenderTarget(null); renderer.autoClear = true;
     const t = rtA; rtA = rtB; rtB = t; U.tTrail.value = rtA.texture;
   }
-  let dataVis = 0;
+  let dataVis = 0, dataHold = false, dataHoldK = 1;                     /* the tour holds the data back so the places speak */
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
@@ -736,6 +743,7 @@ function createGlobe(canvas, A, stageEl) {
     const fk = 1 - Math.exp(-dt * 3.2), fx = focus.tx === null ? focus.cx : focus.tx, fy = focus.ty === null ? focus.cy : focus.ty;
     focus.x += (fx - focus.x) * fk; focus.y += (fy - focus.y) * fk; applyFocus(false);
     placeCamera();
+    const near = view.range < 0.45; if ((globe.geometry === globeGeoNear) !== near) globe.geometry = near ? globeGeoNear : globeGeoFar;
     sky.position.copy(camera.position); if (starPts) starPts.position.copy(camera.position); starMat.uniforms.uDpr.value = dpr;
     U.uCam.value.copy(camera.position);
     camV.copy(camera.position).normalize();
@@ -751,7 +759,8 @@ function createGlobe(canvas, A, stageEl) {
     U.uOpen.value = open.sweep;
     skyU.uGain.value = (0.5 + 0.5 * (1 - open.sweep)) * (1 - 0.5 * smooth(0.6, 0.02, view.range));
     /* the data veil lifts between about 4,000 km and 700 km from the ground */
-    dataVis = open.data * smooth(0.11, 0.62, view.range);
+    dataHoldK += ((dataHold ? 0 : 1) - dataHoldK) * (1 - Math.exp(-dt * 2.5));
+    dataVis = open.data * smooth(0.11, 0.62, view.range) * dataHoldK;
     U.uData.value = dataVis;
     const lineVis = open.data * smooth(0.06, 0.3, view.range);
     coastMat.opacity = 0.34 * lineVis; borderMat.opacity = 0.16 * lineVis; coast.visible = layers.borders && lineVis > 0.01; borders.visible = coast.visible;
@@ -796,6 +805,7 @@ function createGlobe(canvas, A, stageEl) {
     pointScale: function () { return eMat.uniforms.uPx.value / dpr; }, emitterSize: function (mt) { return mt > 20 ? 4 + Math.sqrt(mt) * 0.42 : 0; },
     flyTo: flyTo, cancelFly: function () { if (view.fly) view.fly.done(false); }, startOpening: startOpening, loadSky: loadSky, setStars: setStars,
     defaultRange: defaultRange, dataVisible: function () { return dataVis; },
+    holdData: function (h) { dataHold = !!h; },
     setFocus: function (x, y) { focus.tx = x == null ? null : x; focus.ty = y == null ? null : y; },
     altitudeKm: function () { return (camera.position.length() - 1) * 6371; },
     imagery: function () {

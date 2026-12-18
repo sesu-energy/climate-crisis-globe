@@ -1,6 +1,6 @@
 # Climate Crisis Globe
 
-An interactive 3D Earth that runs the FaIR climate model in your browser. Pick an emissions pathway, or set your own with nine levers, and watch 1850 to 2100 play out: global and regional warming, rainfall change, winds, ocean currents, sea ice, coral reefs and tipping elements.
+An interactive 3D Earth that runs the FaIR climate model in your browser. Pick an emissions pathway, or set your own with nine levers, and watch 1850 to 2100 play out: global and regional warming, rainfall change, winds, ocean currents, sea ice, coral reefs and tipping elements. Zoom in and the data lift away to NASA satellite imagery, down to 30 m Landsat pixels.
 
 ![Climate Crisis Globe in 2100 on the current-trend pathway](docs/og.png)
 
@@ -14,6 +14,8 @@ Published by [SESU](https://sesu.ai).
 - Build your own pathway with levers for clean electricity, electrification, efficiency, industry, carbon capture, carbon removal, methane, forests and other gases, plus a delay in years.
 - Scrub or play the timeline from 1850 to 2100 and read the ensemble median with its 5–95% range.
 - Switch map layers on and off, and point at a region for its local outlook.
+- Zoom from orbit down to a few tens of kilometres. Imagery streams from NASA GIBS as you go: the Blue Marble at 500 m, then the Landsat Global WELD mosaic at 30 m over land, each tile revealed in place as it arrives. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt.
+- Open nine stories, from Ulaanbaatar to Tuvalu, each with a NASA photograph and the model's numbers for that place, or take them as a guided tour.
 - Start where you are: the page reads the time zone set on your device, centres the globe on your country and opens on what matters most there (sea level and reefs for small islands, Arctic sea ice for the far north, rainfall where it dries, the nearest tipping element elsewhere). Nothing is sent anywhere. Add `?place=TV` or `?place=47.9,106.9` to the address to open on another place, or `?place=off` to switch this off.
 
 Every change reruns 841 ensemble members in the browser. One run takes about 30–60 ms on a laptop.
@@ -22,7 +24,7 @@ Every change reruns 841 ensemble members in the browser. One run takes about 30�
 
 | Kind | What it covers |
 | --- | --- |
-| Observed | Satellite base map and night lights (NASA Earth Observatory: Blue Marble Next Generation, April 2004; Earth at Night 2016). Wind field (NOAA GFS analysis, 10 m wind, 31 January 2014). Ocean surface currents (NASA/ESR OSCAR, 31 January 2014). Coastlines, borders and reefs (Natural Earth). National fossil CO₂ emissions to 2025 (Global Carbon Project via Our World in Data). |
+| Observed | Satellite imagery streamed from NASA GIBS: Blue Marble with shaded relief and bathymetry (500 m), Black Marble 2016 (500 m) and the Landsat Global WELD annual mosaic (30 m, around 2000). The story photographs (NASA Image and Video Library). Wind field (NOAA GFS analysis, 10 m wind, 31 January 2014). Ocean surface currents (NASA/ESR OSCAR, 31 January 2014). Coastlines, borders and reefs (Natural Earth). National fossil CO₂ emissions to 2025 (Global Carbon Project via Our World in Data). |
 | Modelled | Global temperature, CO₂ concentration and radiative forcing, from the FaIR equations for each of 841 ensemble members. Regional warming and rainfall change, from CMIP6 Earth system models (35 models for temperature, 34 for precipitation) scaled by global mean warming. |
 | Illustrative | CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model). Sea-ice cap (a schematic area, not an ice-edge forecast). Sea level (a one-line emulator fitted to IPCC AR6). Bleaching of individual reef markers. |
 
@@ -67,7 +69,7 @@ cd docs
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The 3D view needs WebGL. three.js (r187) and the fonts load from public CDNs; if three.js cannot load, the page falls back to a 2D view with the charts and readouts.
+Then open http://localhost:8000. The 3D view needs WebGL. three.js (r187) and the fonts load from public CDNs, and the satellite tiles from NASA GIBS; if GIBS cannot be reached the globe uses its bundled Blue Marble and stops zooming further in, and if three.js cannot load the page falls back to a 2D view with the charts and readouts. For offline tests, `?tiles=local` reads tiles from a `tiles/` folder laid out like GIBS (`tiles/<layer>/<level>/<row>/<column>.<ext>`).
 
 ## Build
 
@@ -75,6 +77,12 @@ Then open http://localhost:8000. The 3D view needs WebGL. three.js (r187) and th
 
 ```
 python3 build.py --public --out docs --site-url https://climate.sesu.ai/
+```
+
+A preview one folder down, which reads its data and images from the live folders and asks search engines not to index it:
+
+```
+python3 build.py --public --preview --out docs/next
 ```
 
 ## Rebuilding the data
@@ -87,6 +95,7 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
   - [gebco_08_rev_elev_5400x2700.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/topography/gebco_08_rev_elev_5400x2700.jpg) (topography)
 
   The page uses them resampled to its texture sizes and otherwise unchanged.
+- `tools/build_imagery.py` rebuilds the sky from NASA's [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) (`starmap_2020_8k.exr`, point stars removed so the page can draw the bright stars itself), the list of stars brighter than magnitude 6 from the Yale Bright Star Catalogue, and the story photographs from the NASA Image and Video Library.
 - `tools/fair/` holds the scripts that ran FaIR and exported the ensemble for the browser: `fair_run.py` (pathways through FaIR), `fair_export.py` and `fair_export2.py` (per-member parameters, the state in 2026, validation targets). They need FaIR 2.2.5 and a checkout of the FaIR repository for its calibration files. `pathways.json` holds the pathway definitions.
 - `tools/ANNUAL_UPDATE.md` is the January checklist: move the year the page calls today and refresh the observed values shown beside the model.
 
@@ -97,11 +106,17 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
 | FaIR equations and calibrated ensemble | [OMS-NetZero/FAIR](https://github.com/OMS-NetZero/FAIR), [Smith et al. 2024](https://doi.org/10.5194/gmd-17-8569-2024) | Apache-2.0 |
 | Regional temperature and rainfall patterns | [IPCC WGI Atlas](https://github.com/IPCC-WG1/Atlas), CMIP6 on the AR6 reference regions | CC BY 4.0 |
 | National CO₂ emissions | [Our World in Data](https://github.com/owid/co2-data), from the Global Carbon Project | CC BY 4.0 |
-| Base map, night lights, topography | NASA Earth Observatory: [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) (April 2004) with its [topography map](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps), and [Earth at Night 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps) | Credit: NASA. See the [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) |
+| Satellite imagery | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/): BlueMarble_ShadedRelief_Bathymetry, VIIRS_Black_Marble (2016) and Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual (time step 1999-12-01), streamed by the page | NASA; see the acknowledgment below |
+| Sky | NASA Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) (Hipparcos-2, Tycho-2, Gaia DR2) | Credit: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC |
+| Bright stars | Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), as JSON from [brettonw/YaleBrightStarCatalog](https://github.com/brettonw/YaleBrightStarCatalog) | MIT (JSON) |
+| Story photographs | [NASA Image and Video Library](https://images.nasa.gov/); each story names the photograph and its credit | Credit: NASA |
+| Fallback base map, night lights, topography | NASA Earth Observatory: [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) (April 2004) with its [topography map](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps), and [Earth at Night 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps) | Credit: NASA. See the [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) |
 | Wind and ocean-current samples | NOAA GFS and NASA/ESR OSCAR, as packaged in [cambecc/earth](https://github.com/cambecc/earth) (MIT) | public data |
 | Land outline, coastlines, borders, reefs, cities | [Natural Earth](https://www.naturalearthdata.com/) | public domain |
 | Time zone to place table | [IANA Time Zone Database](https://www.iana.org/time-zones) 2026e | public domain |
 | 3D rendering | [three.js](https://threejs.org/) r187, loaded from cdnjs | MIT |
+
+We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 
 Impact indicators use published numbers: tipping-element thresholds from Armstrong McKay et al. (2022), except warm-water coral reefs from the [Global Tipping Points Report 2025](https://global-tipping-points.org/) (central estimate 1.2 °C, range 1.0–1.5 °C), extreme-heat frequencies from IPCC AR6 WGI Figure SPM.6, sea-level ranges from IPCC AR6 WGI Chapter 9, Arctic sea ice from NSIDC and Poltronieri et al. (2024), and carbon budgets from Indicators of Global Climate Change 2025. Today's readouts also show observed values beside the model: global temperature for January to September 2026 from the [WMO State of the Climate Update for COP31](https://wmo.int/resources/publication-series/state-of-climate-update-cop/state-of-climate-update-cop31), atmospheric CO₂ for 2026 from the [Global Carbon Budget 2026](https://globalcarbonbudget.org/), and the 2026 Arctic sea-ice minimum from [NASA and NSIDC](https://science.nasa.gov/science-research/earth-science/climate-science/sea-ice/arctic-sea-ice-2026-min/). The full list with links is in the page under "Methods & sources".
 
@@ -112,6 +127,7 @@ Impact indicators use published numbers: tipping-element thresholds from Armstro
 - How fast air pollution falls as fossil fuel use falls is an assumption of this project. It moves the peak of deep-mitigation pathways by a few tenths of a degree.
 - Regional patterns are fixed factors times global mean warming. They do not capture changes in circulation.
 - Future national emissions keep each country's 2025 share of the global total.
+- The 30 m Landsat imagery is a mosaic from around 2000, so cities, forests and coasts appear as they were then. The story photographs show the places, not the model.
 - Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.
 
 ## Research with Claude, AI researcher

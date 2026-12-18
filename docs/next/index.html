@@ -58,7 +58,7 @@ body #top{padding-right:144px}
 @media (max-width:640px){#sesu{top:7px;right:10px;padding:3px 7px} #sesu img{height:30px} body .brand{padding-right:104px;min-height:38px}}
 </style>
 <div id="app">
-<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to rotate, scroll, pinch or press plus and minus to zoom, point at a place for its regional outlook."></canvas>
+<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to move, scroll, pinch, double-click or press plus and minus to zoom down to satellite imagery, shift-drag to tilt, point at a place for its regional outlook."></canvas>
 <div id="markers"></div>
 
 <style>
@@ -88,7 +88,7 @@ body #top{padding-right:144px}
     <button class="btn only-narrow" id="btn-left" aria-controls="left" aria-expanded="false">Pathway</button>
     <button class="btn only-narrow" id="btn-right" aria-controls="right" aria-expanded="false">Readouts</button>
     <button class="btn tour" id="btn-tour" aria-pressed="false">▶ Tour</button>
-    <button class="btn" id="btn-methods">Methods &amp; sources</button>
+    <button class="btn" id="btn-methods">Methods<span class="wide"> &amp; sources</span></button>
   </div>
 </header>
 
@@ -248,6 +248,7 @@ body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)
 #hint button{border:1px solid rgba(111,211,255,.6);background:rgba(28,58,82,.9);border-radius:999px;padding:4px 11px;font-size:12px}
 #hint #hint-x{border:none;background:transparent;padding:2px 6px;color:var(--muted)}
 @media (max-width:640px){
+  .wide{display:none}
   #story{left:8px;right:8px;top:auto;bottom:6px;width:auto;max-height:56%}
   #story .ph{aspect-ratio:16/8}
   #hint{white-space:normal;width:calc(100% - 24px);justify-content:space-between}
@@ -439,7 +440,7 @@ window.addEventListener('error', function (e) {
       <li><b>Illustrative.</b> The CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model), the sea-ice cap (a schematic area, not an ice-edge forecast), the sea-level figure (a one-line emulator) and the bleaching of individual reef markers. Winds and currents are one real day and do not change with the pathway.</li>
     </ul>
     <h3>Satellite imagery, sky and stories</h3>
-    <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. Below about 500 km the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000; the open ocean and Antarctica stay on the Blue Marble. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
+    <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
     <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio, built from 1.7 billion stars in the Hipparcos-2, Tycho-2 and Gaia DR2 catalogues, turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
@@ -873,7 +874,7 @@ function createGlobe(canvas, A, stageEl) {
     t.blob.then(function (b) { return createImageBitmap(b); }).then(function (bm) {
       drawBaseTile(bm, t.row, t.col); baseKeep.push([bm, t.row, t.col]); img.base++; img.ok++;
       if (img.base === A.baseTiles.length) { img.baseReady = true; baseKeep.forEach(function (k) { if (!img.fallback && k[0].close) k[0].close(); }); }
-    }).catch(function () { img.baseFail++; img.fail++; useFallback(); });
+    }).catch(function () { img.baseFail++; img.fail++; if (img.baseFail === A.baseTiles.length) img.offline = true; useFallback(); });
   });
   if (!A.baseTiles || !A.baseTiles.length) useFallback();
 
@@ -1014,7 +1015,7 @@ function createGlobe(canvas, A, stageEl) {
       '  float lat = degrees(asin(clamp(P.y, -1.0, 1.0))), lon = degrees(atan(-P.z, P.x)); vec2 ll = vec2(lon, lat);',
       '  vec2 uvP = vec2((lon + 180.0) / 360.0, (lat + 90.0) / 180.0), gx = dFdx(vUv), gy = dFdy(vUv);',
       '  float dpp = length(fwidth(vW)) * 57.2958;',
-      '  vec3 nightB = textureGrad(tNight, uvP, gx, gy).rgb, dayB = textureGrad(tBase, uvP, gx, gy).rgb;',
+      '  vec3 dayB = textureGrad(tBase, uvP, gx, gy).rgb, nightB = (uNight > 0.5 || uOpen < 0.999) ? textureGrad(tNight, uvP, gx, gy).rgb : vec3(0.0);',
       '  float glow = 0.0; vec3 im = uNight > 0.5 ? nightB : dayB; vec4 l;',
       '  l = lensAt(tL0, tI0, uL0, uLs.x, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
       '  l = lensAt(tL1, tI1, uL1, uLs.y, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
@@ -1065,7 +1066,9 @@ function createGlobe(canvas, A, stageEl) {
       '  gl_FragColor = vec4(col, 1.0);',
       '}'].join('\n')
   });
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(1, SMALL ? 192 : 288, SMALL ? 120 : 180), globeMat); scene.add(globe);
+  /* a light mesh for the whole globe, a dense one when the horizon is close enough for its facets to show */
+  const globeGeoFar = new THREE.SphereGeometry(1, 160, 100), globeGeoNear = new THREE.SphereGeometry(1, SMALL ? 224 : 320, SMALL ? 140 : 200);
+  const globe = new THREE.Mesh(globeGeoFar, globeMat); scene.add(globe);
 
   /* ---- atmosphere: single scattering through an exponential shell, drawn where it is seen against space ---- */
   const ATM_R = 1.075;
@@ -1081,8 +1084,8 @@ function createGlobe(canvas, A, stageEl) {
       '  vec2 ta = rs(uCam, d, ' + ATM_R.toFixed(3) + '); float t0 = max(ta.x, 0.0), t1 = ta.y;',
       '  vec2 tp = rs(uCam, d, 1.0); if (tp.x > 0.0) t1 = min(t1, tp.x);',
       '  if (t1 <= t0) discard;',
-      '  float ds = (t1 - t0) / 12.0, od = 0.0, sum = 0.0;',
-      '  for (int i = 0; i < 12; i++) {',
+      '  float ds = (t1 - t0) / 9.0, od = 0.0, sum = 0.0;',
+      '  for (int i = 0; i < 9; i++) {',
       '    vec3 p = uCam + d * (t0 + ds * (float(i) + 0.5));',
       '    float rho = exp(-(length(p) - 1.0) / uH) * ds;',
       '    od += rho;',
@@ -1094,7 +1097,7 @@ function createGlobe(canvas, A, stageEl) {
       '  gl_FragColor = vec4(c, 1.0);',
       '}'].join('\n')
   });
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(ATM_R, 160, 100), atmMat); atmo.renderOrder = 2; scene.add(atmo);
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(ATM_R, 128, 80), atmMat); atmo.renderOrder = 2; scene.add(atmo);
 
   /* ---- the sky: NASA's Deep Star Maps 2020, turned to the real sidereal time ---- */
   const GMST0 = gmstDeg(Date.now()), skyU = { tSky: { value: null }, uGMST: { value: GMST0 * DEG }, uGain: { value: 0 } };
@@ -1265,9 +1268,13 @@ function createGlobe(canvas, A, stageEl) {
   const gq = new THREE.Vector3(), gt = new THREE.Vector3();
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault(); userInput();
-    const f = Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)), r1 = clampRange(view.goal.range * f);
-    if (r1 < view.goal.range) {                     /* zooming in moves toward the point under the cursor */
-      const p = pick(e.clientX, e.clientY);
+    zoomAt(e.clientX, e.clientY, Math.exp(Math.max(-300, Math.min(300, e.deltaY)) * (e.deltaMode === 1 ? 0.06 : 0.0024)));
+  }, { passive: false });
+  canvas.addEventListener('dblclick', function (e) { e.preventDefault(); userInput(); zoomAt(e.clientX, e.clientY, e.shiftKey ? 2.8 : 0.36); });
+  function zoomAt(cx, cy, f) {                      /* zooming in moves toward the point under the cursor */
+    const r1 = clampRange(view.goal.range * f);
+    if (r1 < view.goal.range) {
+      const p = pick(cx, cy);
       if (p) {
         const k = (1 - r1 / view.goal.range) * 0.9; ll2v(view.goal.lon, view.goal.lat, 1, gt); ll2v(p.lon, p.lat, 1, gq);
         gt.lerp(gq, k).normalize(); view.goal.lon = Math.atan2(-gt.z, gt.x) / DEG; view.goal.lat = Math.max(-85, Math.min(85, Math.asin(gt.y) / DEG));
@@ -1275,7 +1282,7 @@ function createGlobe(canvas, A, stageEl) {
       }
     }
     view.goal.range = r1;
-  }, { passive: false });
+  }
 
   const camV = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
   function pick(cx, cy) {
@@ -1338,8 +1345,9 @@ function createGlobe(canvas, A, stageEl) {
   function startOpening() {
     open.started = true; open.t = 0;
     const lon1 = view.lon, lat1 = view.lat, r1 = view.range;
+    view.goal.lon = lon1; view.goal.lat = lat1; view.goal.range = r1;
     if (A.reduceMotion) return;
-    view.lon -= 28; view.range = clampRange(r1 * 2.3); view.goal.lon = view.lon; view.goal.range = view.range;
+    view.lon -= 28; view.range = clampRange(r1 * 2.3); view.goal.lon = view.lon; view.goal.lat = view.lat; view.goal.range = view.range;
     U.uOpenAx.value.copy(Ee.set(-Math.sin(lon1 * DEG), 0, -Math.cos(lon1 * DEG)));
     flyTo(lon1, lat1, r1, { duration: 4.6, keepAuto: true });
   }
@@ -1354,7 +1362,7 @@ function createGlobe(canvas, A, stageEl) {
     renderer.setRenderTarget(null); renderer.autoClear = true;
     const t = rtA; rtA = rtB; rtB = t; U.tTrail.value = rtA.texture;
   }
-  let dataVis = 0;
+  let dataVis = 0, dataHold = false, dataHoldK = 1;                     /* the tour holds the data back so the places speak */
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
@@ -1377,6 +1385,7 @@ function createGlobe(canvas, A, stageEl) {
     const fk = 1 - Math.exp(-dt * 3.2), fx = focus.tx === null ? focus.cx : focus.tx, fy = focus.ty === null ? focus.cy : focus.ty;
     focus.x += (fx - focus.x) * fk; focus.y += (fy - focus.y) * fk; applyFocus(false);
     placeCamera();
+    const near = view.range < 0.45; if ((globe.geometry === globeGeoNear) !== near) globe.geometry = near ? globeGeoNear : globeGeoFar;
     sky.position.copy(camera.position); if (starPts) starPts.position.copy(camera.position); starMat.uniforms.uDpr.value = dpr;
     U.uCam.value.copy(camera.position);
     camV.copy(camera.position).normalize();
@@ -1392,7 +1401,8 @@ function createGlobe(canvas, A, stageEl) {
     U.uOpen.value = open.sweep;
     skyU.uGain.value = (0.5 + 0.5 * (1 - open.sweep)) * (1 - 0.5 * smooth(0.6, 0.02, view.range));
     /* the data veil lifts between about 4,000 km and 700 km from the ground */
-    dataVis = open.data * smooth(0.11, 0.62, view.range);
+    dataHoldK += ((dataHold ? 0 : 1) - dataHoldK) * (1 - Math.exp(-dt * 2.5));
+    dataVis = open.data * smooth(0.11, 0.62, view.range) * dataHoldK;
     U.uData.value = dataVis;
     const lineVis = open.data * smooth(0.06, 0.3, view.range);
     coastMat.opacity = 0.34 * lineVis; borderMat.opacity = 0.16 * lineVis; coast.visible = layers.borders && lineVis > 0.01; borders.visible = coast.visible;
@@ -1437,6 +1447,7 @@ function createGlobe(canvas, A, stageEl) {
     pointScale: function () { return eMat.uniforms.uPx.value / dpr; }, emitterSize: function (mt) { return mt > 20 ? 4 + Math.sqrt(mt) * 0.42 : 0; },
     flyTo: flyTo, cancelFly: function () { if (view.fly) view.fly.done(false); }, startOpening: startOpening, loadSky: loadSky, setStars: setStars,
     defaultRange: defaultRange, dataVisible: function () { return dataVis; },
+    holdData: function (h) { dataHold = !!h; },
     setFocus: function (x, y) { focus.tx = x == null ? null : x; focus.ty = y == null ? null : y; },
     altitudeKm: function () { return (camera.position.length() - 1) * 6371; },
     imagery: function () {
@@ -1662,7 +1673,7 @@ function nullGlobe() {
   let cb = null, last = performance.now();
   return {
     view: { auto: false }, layers: {}, pick: function () { return null; }, project: function (lon, lat, out) { out.x = out.y = 0; out.visible = false; return out; },
-    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, loadSky: function () {}, imagery: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
+    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, holdData: function () {}, loadSky: function () {}, imagery: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
     resize: function () {}, setLayers: function () {}, setClimate: function () {}, setEmitters: function () {}, setPaused: function () {}, warm: function () {},
     pointScale: function () { return 1; }, emitterSize: function () { return 0; }, onFrame: function (f) { cb = f; },
     start: function () { requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (cb) cb(dt); }); }
@@ -1781,7 +1792,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   if (place) {
     try { place.name = place.cc ? new Intl.DisplayNames(['en'], { type: 'region' }).of(place.cc) : null; } catch (e) { place.name = place.cc; }
     place.label = place.name || (pf.reg ? regionName(pf.reg.n) : 'This place');
-    if (globe.view) { globe.view.lon = place.lon; globe.view.lat = Math.max(-62, Math.min(66, place.lat)); globe.view.auto = false; }
+    if (globe.view) { globe.view.lon = place.lon; globe.view.lat = Math.max(-62, Math.min(66, place.lat)); globe.view.auto = false; if (globe.view.goal) { globe.view.goal.lon = globe.view.lon; globe.view.goal.lat = globe.view.lat; } }
     if (pf.focus === 'coast') S.layers.reefs = true;
     if (pf.focus === 'dry') { S.layers.rain = true; S.layers.temp = false; }
   }
@@ -2144,9 +2155,9 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (!ok || !tour.on) return; openStory(s, { tour: true }); tour.timer = setTimeout(nextTour, 12500); });
   }
   function nextTour() { if (!tour.on) return; if (tour.i >= STORIES.length - 1) { endTour(true); return; } tour.i++; goTour(); }
-  function startTour() { tour.on = true; tour.i = 0; setPlaying(false); setTourBtn(); hideHint(); document.body.classList.add('cinema'); goTour(); }
+  function startTour() { tour.on = true; tour.i = 0; setPlaying(false); setTourBtn(); hideHint(); document.body.classList.add('cinema'); globe.holdData(true); goTour(); }
   function endTour(done) {
-    tour.on = false; clearTimeout(tour.timer); setTourBtn(); $('st-next').hidden = true; $('st-count').textContent = ''; document.body.classList.remove('cinema');
+    tour.on = false; clearTimeout(tour.timer); setTourBtn(); $('st-next').hidden = true; $('st-count').textContent = ''; document.body.classList.remove('cinema'); globe.holdData(false);
     if (done) { closeStory(true); globe.flyTo(home.lon, home.lat, globe.defaultRange()); } else setTimeout(focusBeside, 50);
   }
   $('btn-tour').addEventListener('click', function () { if (tour.on) endTour(false); else startTour(); });
@@ -2159,7 +2170,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const alt = globe.altitudeKm(), at = alt < 1000 ? Math.round(alt) + ' km' : (Math.round(alt / 10) * 10).toLocaleString('en-US') + ' km';
     let t;
     if (im.offline || (im.fallback && im.level <= 2)) t = 'NASA Blue Marble, April 2004';
-    else if (im.src && im.src.sparse) t = 'Landsat, Global WELD mosaic (about 2000), 30 m · NASA Blue Marble';
+    else if (im.src && im.src.sparse) t = 'Landsat (Global WELD, about 2000), 30 m';
     else t = im.src.label + (im.level >= 6 ? ', ' + im.src.res : '');
     const tx = 'Imagery: ' + t + ' · altitude ' + at;
     if ($('imgcred').textContent !== tx) $('imgcred').textContent = tx;
@@ -2170,7 +2181,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (!legendVeiled && dv < 0.04) { legendVeiled = true; lg.classList.add('veiled'); } else if (legendVeiled && dv > 0.1) { legendVeiled = false; lg.classList.remove('veiled'); }
   }
   let hintTimer = 0;
-  function showHint() { const h = $('hint'); h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintTimer = setTimeout(hideHint, 11000); }
+  function showHint() { const h = $('hint'), im = globe.imagery(); if (!im || im.offline || tour.on) return; h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintTimer = setTimeout(hideHint, 11000); }
   function hideHint() { const h = $('hint'); clearTimeout(hintTimer); if (h.hidden) return; h.classList.remove('on'); setTimeout(function () { h.hidden = true; }, 500); }
   $('hint-tour').addEventListener('click', function () { startTour(); });
   $('hint-x').addEventListener('click', hideHint);

@@ -57,7 +57,7 @@ body #top{padding-right:144px}
 @media (max-width:640px){#sesu{top:7px;right:10px;padding:3px 7px} #sesu img{height:30px} body .brand{padding-right:104px;min-height:38px}}
 </style>
 <div id="app">
-<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to rotate, scroll, pinch or press plus and minus to zoom, point at a place for its regional outlook."></canvas>
+<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to move, scroll, pinch, double-click or press plus and minus to zoom down to satellite imagery, shift-drag to tilt, point at a place for its regional outlook."></canvas>
 <div id="markers"></div>
 
 <style>
@@ -87,7 +87,7 @@ body #top{padding-right:144px}
     <button class="btn only-narrow" id="btn-left" aria-controls="left" aria-expanded="false">Pathway</button>
     <button class="btn only-narrow" id="btn-right" aria-controls="right" aria-expanded="false">Readouts</button>
     <button class="btn tour" id="btn-tour" aria-pressed="false">▶ Tour</button>
-    <button class="btn" id="btn-methods">Methods &amp; sources</button>
+    <button class="btn" id="btn-methods">Methods<span class="wide"> &amp; sources</span></button>
   </div>
 </header>
 
@@ -247,6 +247,7 @@ body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)
 #hint button{border:1px solid rgba(111,211,255,.6);background:rgba(28,58,82,.9);border-radius:999px;padding:4px 11px;font-size:12px}
 #hint #hint-x{border:none;background:transparent;padding:2px 6px;color:var(--muted)}
 @media (max-width:640px){
+  .wide{display:none}
   #story{left:8px;right:8px;top:auto;bottom:6px;width:auto;max-height:56%}
   #story .ph{aspect-ratio:16/8}
   #hint{white-space:normal;width:calc(100% - 24px);justify-content:space-between}
@@ -438,7 +439,7 @@ window.addEventListener('error', function (e) {
       <li><b>Illustrative.</b> The CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model), the sea-ice cap (a schematic area, not an ice-edge forecast), the sea-level figure (a one-line emulator) and the bleaching of individual reef markers. Winds and currents are one real day and do not change with the pathway.</li>
     </ul>
     <h3>Satellite imagery, sky and stories</h3>
-    <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. Below about 500 km the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000; the open ocean and Antarctica stay on the Blue Marble. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
+    <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
     <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio, built from 1.7 billion stars in the Hipparcos-2, Tycho-2 and Gaia DR2 catalogues, turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
