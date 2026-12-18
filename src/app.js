@@ -131,7 +131,7 @@ function nullGlobe() {
   let cb = null, last = performance.now();
   return {
     view: { auto: false }, layers: {}, pick: function () { return null; }, project: function (lon, lat, out) { out.x = out.y = 0; out.visible = false; return out; },
-    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, holdData: function () {}, loadSky: function () {}, imagery: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
+    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, holdData: function () {}, loadSky: function () {}, imagery: function () { return null; }, streets: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
     resize: function () {}, setLayers: function () {}, setClimate: function () {}, setEmitters: function () {}, setPaused: function () {}, warm: function () {},
     pointScale: function () { return 1; }, emitterSize: function () { return 0; }, onFrame: function (f) { cb = f; },
     start: function () { requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (cb) cb(dt); }); }
@@ -205,7 +205,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   let globe = null, noGlobe = THREE ? '' : 'the three.js library could not be loaded from cdnjs.cloudflare.com';
   if (THREE) try {
     globe = createGlobe($('gl'), { img: im, wind: wind, cur: cur, vector: vector, countries: countries, maskData: maskData, baseTiles: baseTiles, tileBase: TILE_BASE,
-      fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce }, $('globearea'));
+      fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce, labelCanvas: $('lbl'), noPatch: /[?&]patch=off/.test(location.search),
+      /* the street map below the imagery: OpenStreetMap data from OpenFreeMap; ?tiles=local reads a local copy for tests, ?streets=off leaves it out */
+      streets: /[?&]streets=off/.test(location.search) ? null : { json: STREETS.json, tpl: TILE_BASE ? new URL('tiles/streets/', location.href).href + '{z}/{x}/{y}.pbf' : null,
+        lang: (navigator.language || 'en').slice(0, 2).toLowerCase(), noWorker: /[?&]streets=inline/.test(location.search) } }, $('globearea'));
   } catch (e) { globe = null; noGlobe = 'WebGL is not available in this browser'; }
   if (!globe) {
     globe = nullGlobe(); document.body.classList.add('noglobe');
@@ -629,15 +632,25 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   $('st-close').addEventListener('click', function () { if (tour.on) endTour(false); closeStory(); });
   globe.onUser = function () { if (tour.on) endTour(false); hideHint(); };
   /* which imagery is on screen, and from how high */
+  let credKey = null, credAlt = null;
   function credit() {
     const im = globe.imagery(); if (!im) return;
-    const alt = globe.altitudeKm(), at = alt < 1000 ? Math.round(alt) + ' km' : (Math.round(alt / 10) * 10).toLocaleString('en-US') + ' km';
+    const st = globe.streets ? globe.streets() : null, map = !!(st && st.on), alt = globe.altitudeKm();
+    const at = alt < 0.995 ? Math.round(alt * 100) * 10 + ' m' : alt < 9.95 ? alt.toFixed(1) + ' km' : alt < 1000 ? Math.round(alt) + ' km' : (Math.round(alt / 10) * 10).toLocaleString('en-US') + ' km';
     let t;
     if (im.offline || (im.fallback && im.level <= 2)) t = 'NASA Blue Marble, April 2004';
-    else if (im.src && im.src.sparse) t = 'Landsat (Global WELD, about 2000), 30 m';
+    else if (im.src && im.src.sparse) t = map ? 'Landsat, about 2000' : 'Landsat (Global WELD, about 2000), 30 m';
     else t = im.src.label + (im.level >= 6 ? ', ' + im.src.res : '');
-    const tx = 'Imagery: ' + t + ' · altitude ' + at;
-    if ($('imgcred').textContent !== tx) $('imgcred').textContent = tx;
+    const key = (map ? 'map|' : '') + t, box = $('imgcred');
+    if (key !== credKey) {                        /* the credits are rebuilt only when they change, so their links stay clickable */
+      credKey = key; box.textContent = '';
+      if (map) {
+        const a = function (txt, href) { const e = el('a', null, txt); e.href = href; e.target = '_blank'; e.rel = 'noopener'; return e; };
+        box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'), ' · ');
+      }
+      credAlt = document.createTextNode(''); box.append('Imagery: ' + t + ' · altitude ', credAlt);
+    }
+    if (credAlt.nodeValue !== at) credAlt.nodeValue = at;
   }
   let legendVeiled = false;
   function veilLegend() {                         /* the colour key goes with the data it explains */

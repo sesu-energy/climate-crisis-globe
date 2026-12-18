@@ -78,7 +78,10 @@ const GLSL_NOISE = [
   'float vnoise3(vec3 p){ vec3 i = floor(p), f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);',
   '  return mix(mix(mix(hash13(i), hash13(i + vec3(1.0, 0.0, 0.0)), u.x), mix(hash13(i + vec3(0.0, 1.0, 0.0)), hash13(i + vec3(1.0, 1.0, 0.0)), u.x), u.y),',
   '             mix(mix(hash13(i + vec3(0.0, 0.0, 1.0)), hash13(i + vec3(1.0, 0.0, 1.0)), u.x), mix(hash13(i + vec3(0.0, 1.0, 1.0)), hash13(i + vec3(1.0, 1.0, 1.0)), u.x), u.y), u.z); }',
-  'float imod(float x, float y){ return x - y * floor(x / y + 1e-4); }'
+  'float imod(float x, float y){ return x - y * floor(x / y + 1e-4); }',
+  /* arctangent to about 1e-7 radians on every graphics chip: built-in asin and atan can be off by a kilometre on the ground */
+  'float atanU(float a){ float o = 0.0; if (a > 0.2679492) { o = 0.5235988; a = (a * 1.7320508 - 1.0) / (1.7320508 + a); } float s = a * a; return o + a * (1.0 - s * (0.3333333 - s * (0.2 - s * (0.1428571 - s * 0.1111111)))); }',
+  'float atan2A(float y, float x){ float ax = abs(x), ay = abs(y), mx = max(ax, ay), r = mx > 0.0 ? atanU(min(ax, ay) / mx) : 0.0; if (ay > ax) r = 1.5707963 - r; if (x < 0.0) r = 3.1415927 - r; return y < 0.0 ? -r : r; }'
 ].join('\n');
 
 function createGlobe(canvas, A, stageEl) {
@@ -352,6 +355,91 @@ function createGlobe(canvas, A, stageEl) {
     }
   }
 
+  /* ---- street map: three lenses of map tiles in Web Mercator, drawn by the street engine and laid over the imagery near the ground ----
+     They work like the imagery lenses (ring buffers with a table of what each slot holds), but hold colour with transparency. */
+  const SC = 4, SR = 4, STREET_MIN = 0.00012, STREET_ON = 0.0085, PATCH_ON = A.noPatch ? 0 : 0.028;
+  const street = { svc: null, level: 0, want: false, down: 0, jobs: 0, cache: new Map(), vis: 0, shown: 0 };
+  function makeStreetLens() {
+    const rt = new THREE.WebGLRenderTarget(SC * STREETS.px, SR * STREETS.px, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const data = new Float32Array(SC * SR * 4); data.fill(-1);
+    const info = new THREE.DataTexture(data, SC, SR, THREE.RGBAFormat, THREE.FloatType); info.minFilter = info.magFilter = THREE.NearestFilter; info.needsUpdate = true;
+    const slots = []; for (let i = 0; i < SC * SR; i++) slots.push({ key: null, ck: null, col: 0, row: 0, state: 0, reveal: 0, prio: 0, job: 0, retry: 0 });
+    return { rt: rt, info: info, data: data, slots: slots, level: -1, u: new THREE.Vector4(0, 0, 0, 0), o: new THREE.Vector2(0, 0), shown: 0 };
+  }
+  const sLenses = [makeStreetLens(), makeStreetLens(), makeStreetLens()];
+  const blitPxMat = new THREE.ShaderMaterial({
+    uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c = texture2D(t, vec2(vUv.x, 1.0 - vUv.y)); gl_FragColor = vec4(c.rgb * c.a, c.a); }'
+  });
+  function clearStreetSlot(L, i) {
+    const s = L.slots[i]; if (s.job) { street.svc.cancel(s.job); s.job = 0; street.jobs--; }
+    s.key = null; s.state = 0; s.reveal = 0; L.data[i * 4] = L.data[i * 4 + 1] = L.data[i * 4 + 2] = -1; L.info.needsUpdate = true;
+  }
+  function assignStreetLens(L, z) { for (let i = 0; i < L.slots.length; i++) clearStreetSlot(L, i); L.level = z; L.shown = 0; L.u.set(0, 0, 0, 0); }
+  function showStreetTile(L, i, px, quick) {       /* pixels as the engine drew them, top row first, colour not yet multiplied by its transparency */
+    const s = L.slots[i], sc = i % SC, sr = Math.floor(i / SC), T = STREETS.px;
+    const tx = new THREE.DataTexture(px, T, T, THREE.RGBAFormat, THREE.UnsignedByteType); tx.minFilter = tx.magFilter = THREE.NearestFilter; tx.needsUpdate = true;
+    blitPxMat.uniforms.t.value = tx; blitQuad.material = blitPxMat;
+    const ac = renderer.autoClear; renderer.autoClear = false;
+    L.rt.viewport.set(sc * T, (SR - 1 - sr) * T, T, T); renderer.setRenderTarget(L.rt); renderer.render(blitScene, ortho); renderer.setRenderTarget(null);
+    L.rt.viewport.set(0, 0, L.rt.width, L.rt.height); renderer.autoClear = ac; blitQuad.material = blitMat; tx.dispose();
+    s.state = 3; s.reveal = quick ? 0.7 : 0.001; L.data[i * 4] = s.col; L.data[i * 4 + 1] = s.row; L.data[i * 4 + 2] = s.reveal; L.info.needsUpdate = true;
+  }
+  function loadStreetSlot(L, i) {
+    const s = L.slots[i], key = s.key;
+    if (street.cache.has(s.ck)) { const px = street.cache.get(s.ck); street.cache.delete(s.ck); street.cache.set(s.ck, px); showStreetTile(L, i, px, true); return; }
+    s.state = 2; street.jobs++;
+    s.job = street.svc.request(L.level, s.col, s.row, s.prio, function (px) {
+      if (s.key !== key) return;                    /* the slot moved on; its job was cancelled and counted then */
+      s.job = 0; street.jobs--;
+      if (!px) { s.state = 4; s.retry = performance.now() + 8000; return; }
+      street.cache.set(s.ck, px); if (street.cache.size > (SMALL ? 20 : 40)) street.cache.delete(street.cache.keys().next().value);
+      showStreetTile(L, i, px, false);
+    });
+  }
+  function updateStreets(dt, lon, lat, mPerPx) {
+    const svc = street.svc, now = performance.now();
+    if (svc && svc.errors >= 6 && !street.down) street.down = now + 60000;      /* the map server is not answering: stay with the imagery, try again in a minute */
+    if (street.down && now > street.down) { street.down = 0; svc.errors = 0; }
+    const usable = !!svc && svc.ok && !street.down && !img.offline && img.mode === 'day';
+    if (!usable) street.want = false; else if (view.range < STREET_ON) street.want = true; else if (view.range > STREET_ON * 1.3) street.want = false;
+    const want = [];
+    if (street.want) {
+      const lc = streetLevelFor(mPerPx, lat, SMALL ? 1.15 : 0.9), need = Math.ceil(lc - 0.1);
+      if (need > street.level || lc < street.level - 1.25) street.level = need;
+      const fine = Math.max(STREETS.minZ, Math.min(STREETS.maxZ, street.level));
+      for (let z = Math.max(STREETS.minZ, fine - 2); z <= fine; z++) want.push(z);
+    }
+    const free = []; sLenses.forEach(function (L) { if (want.indexOf(L.level) < 0) free.push(L); });
+    want.forEach(function (z) { if (!sLenses.some(function (L) { return L.level === z; })) { const L = free.shift(); if (L) assignStreetLens(L, z); } });
+    free.forEach(function (L) { if (L.level >= 0) assignStreetLens(L, -1); });
+    const queued = []; let best = 0;
+    sLenses.forEach(function (L) {
+      if (L.level < 0) { L.u.set(0, 0, 0, 0); return; }
+      const w = streetWindow(lon, lat, L.level, SC, SR);
+      L.u.set(w.n / (2 * Math.PI), w.c0, w.r0, 1); L.o.set(w.ax - w.c0, w.ay - w.r0);
+      let shown = 0;
+      for (let j = 0; j < w.rows; j++) for (let k = 0; k < w.cols; k++) {
+        const uc = w.c0 + k, r = w.r0 + j, i = wrapIdx(r, SR) * SC + wrapIdx(uc, SC), sl = L.slots[i], key = L.level + '/' + uc + '/' + r;
+        if (sl.key !== key) { clearStreetSlot(L, i); sl.key = key; sl.ck = L.level + '/' + wrapIdx(uc, w.n) + '/' + r; sl.col = uc; sl.row = r; sl.state = 1; }
+        if (sl.state === 4 && now > sl.retry) sl.state = 1;
+        if (sl.state === 1) { sl.prio = Math.hypot(uc + 0.5 - w.ax, r + 0.5 - w.ay) + (L.level - want[0]) * 0.9; queued.push([L, i]); }
+        if (sl.state === 3) {
+          shown++;
+          if (sl.reveal < 1) { sl.reveal = Math.min(1, sl.reveal + dt / (A.reduceMotion ? 0.15 : 0.8)); L.data[i * 4 + 2] = sl.reveal; L.info.needsUpdate = true; }
+        }
+      }
+      L.shown = shown / (w.rows * w.cols); if (L.shown > 0.3) best = Math.max(best, L.level);
+    });
+    street.shown = best;
+    if (view.fly && view.fly.t < 0.82) return;
+    if (queued.length && street.jobs < 5) {
+      queued.sort(function (a, b) { return a[0].slots[a[1]].prio - b[0].slots[b[1]].prio; });
+      for (let q = 0; q < queued.length && street.jobs < 5; q++) loadStreetSlot(queued[q][0], queued[q][1]);
+    }
+  }
+
   /* ---- globe surface ---- */
   const U = {
     tBase: { value: baseRT.texture }, tNight: { value: tex.night }, tTopo: { value: tex.topo }, tPattern: { value: tex.pattern }, tPrecip: { value: tex.precip }, tMask: { value: tex.mask },
@@ -361,14 +449,22 @@ function createGlobe(canvas, A, stageEl) {
     tL0: { value: lenses[0].rt.texture }, tL1: { value: lenses[1].rt.texture }, tL2: { value: lenses[2].rt.texture },
     tI0: { value: lenses[0].info }, tI1: { value: lenses[1].info }, tI2: { value: lenses[2].info },
     uL0: { value: new THREE.Vector4() }, uL1: { value: new THREE.Vector4() }, uL2: { value: new THREE.Vector4() }, uLs: { value: new THREE.Vector3() },
-    uOpen: { value: 0 }, uOpenAx: { value: new THREE.Vector3(1, 0, 0) }, uData: { value: 0 }, uBump: { value: 1.3 }, uAtmH: { value: 0.0095 }, uHazeK: { value: 5.5 }
+    uOpen: { value: 0 }, uOpenAx: { value: new THREE.Vector3(1, 0, 0) }, uData: { value: 0 }, uBump: { value: 1.3 }, uAtmH: { value: 0.0095 }, uHazeK: { value: 5.5 },
+    tS0: { value: sLenses[0].rt.texture }, tS1: { value: sLenses[1].rt.texture }, tS2: { value: sLenses[2].rt.texture },
+    tJ0: { value: sLenses[0].info }, tJ1: { value: sLenses[1].info }, tJ2: { value: sLenses[2].info },
+    uS0: { value: new THREE.Vector4() }, uS1: { value: new THREE.Vector4() }, uS2: { value: new THREE.Vector4() },
+    uO0: { value: new THREE.Vector2() }, uO1: { value: new THREE.Vector2() }, uO2: { value: new THREE.Vector2() },
+    uStreet: { value: 0 }, uStreetBg: { value: 0 }, uFog: { value: 0 }, uA: { value: new THREE.Vector4(0, 1, 0, 0) }
   };
-  const globeMat = new THREE.ShaderMaterial({
-    uniforms: U,
-    vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: [
-      '#define LC ' + LC.toFixed(1), '#define LR ' + LR.toFixed(1),
-      'uniform sampler2D tBase, tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tTrail, tL0, tL1, tL2, tI0, tI1, tI2;',
+  /* The surface shader comes in two builds. The globe build draws the whole Earth with its data layers. The patch build draws the
+     ground near the camera once it is close: there the data layers have lifted, and the street map takes their place. */
+  function surfaceShader(patch) {
+    const G = function (s) { return patch ? null : s; }, P = function (s) { return patch ? s : null; };
+    return [
+      '#define LC ' + LC.toFixed(1), '#define LR ' + LR.toFixed(1), '#define SC ' + SC.toFixed(1), '#define SR ' + SR.toFixed(1),
+      'uniform sampler2D tBase, tL0, tL1, tL2, tI0, tI1, tI2;',
+      G('uniform sampler2D tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tTrail;'),
+      P('uniform sampler2D tS0, tS1, tS2, tJ0, tJ1, tJ2; uniform vec4 uS0, uS1, uS2; uniform vec2 uO0, uO1, uO2; uniform float uStreet, uStreetBg, uFog; varying vec2 vM; varying vec3 vV;'),
       'uniform vec4 uL0, uL1, uL2; uniform vec3 uLs, uSun, uCam, uIceC, uPlume, uOpenAx;',
       'uniform float uT, uMode, uNight, uTrailOn, uIceOn, uIceR, uOpen, uData, uBump, uAtmH, uHazeK; varying vec2 vUv; varying vec3 vW;',
       GLSL_NOISE,
@@ -394,52 +490,85 @@ function createGlobe(canvas, A, stageEl) {
       '  }',
       '  return vec4(col, a);',
       '}',
+      /* one street lens: m is the Mercator offset of this point from the point in view, exact to millimetres; a finer lens replaces a coarser one */
+      P('void streetAt(sampler2D atlas, sampler2D info, vec4 S, vec2 O, vec2 m, inout vec4 st, inout float cov, inout float glow){'),
+      P('  if (S.w < 0.5) return;'),
+      P('  vec2 f = vec2(m.x, -m.y) * S.x + O, t = floor(f);'),
+      P('  if (t.x < 0.0 || t.y < 0.0 || t.x > SC - 0.5 || t.y > SR - 0.5) return;'),
+      P('  float c = S.y + t.x, r = S.z + t.y;'),
+      P('  ivec2 s = ivec2(int(imod(c, SC) + 0.5), int(imod(r, SR) + 0.5));'),
+      P('  vec4 inf = texelFetch(info, s, 0);'),
+      P('  if (inf.z <= 0.0 || abs(inf.x - c) > 0.5 || abs(inf.y - r) > 0.5) return;'),
+      P('  vec2 q = clamp(f - t, vec2(0.5 / 512.0), vec2(1.0 - 0.5 / 512.0));'),
+      P('  vec4 tx = textureLod(atlas, vec2((float(s.x) + q.x) / SC, 1.0 - (float(s.y) + q.y) / SR), 0.0);'),
+      P('  float a = 1.0 - smoothstep(1.7, 3.3, max(length(dFdx(f)), length(dFdy(f))) * 512.0);'),
+      P('  if (inf.z < 0.999) {'),
+      P('    float th = 0.52 * length(q - 0.5) * 1.414 + 0.48 * vnoise((vec2(s) + q) * 7.0);'),
+      P('    float k = inf.z * 1.3 - 0.15;'),
+      P('    glow += a * exp(-pow((k - th) / 0.045, 2.0)) * (1.0 - inf.z);'),
+      P('    a *= smoothstep(th - 0.035, th + 0.035, k);'),
+      P('  }'),
+      P('  st = mix(st, tx, a); cov = mix(cov, 1.0, a);'),
+      P('}'),
       'void main(){',
       '  vec3 P = normalize(vW);',
-      '  float lat = degrees(asin(clamp(P.y, -1.0, 1.0))), lon = degrees(atan(-P.z, P.x)); vec2 ll = vec2(lon, lat);',
+      P('  if (dot(P, uCam) < 0.9999995) discard;'),
+      '  float lat = degrees(atan2A(P.y, length(P.xz))), lon = degrees(atan2A(-P.z, P.x)); vec2 ll = vec2(lon, lat);',
       '  vec2 uvP = vec2((lon + 180.0) / 360.0, (lat + 90.0) / 180.0), gx = dFdx(vUv), gy = dFdy(vUv);',
+      P('  gx = clamp(gx, vec2(-0.01), vec2(0.01)); gy = clamp(gy, vec2(-0.01), vec2(0.01));'),
       '  float dpp = length(fwidth(vW)) * 57.2958;',
-      '  vec3 dayB = textureGrad(tBase, uvP, gx, gy).rgb, nightB = (uNight > 0.5 || uOpen < 0.999) ? textureGrad(tNight, uvP, gx, gy).rgb : vec3(0.0);',
-      '  float glow = 0.0; vec3 im = uNight > 0.5 ? nightB : dayB; vec4 l;',
+      G('  vec3 dayB = textureGrad(tBase, uvP, gx, gy).rgb, nightB = (uNight > 0.5 || uOpen < 0.999) ? textureGrad(tNight, uvP, gx, gy).rgb : vec3(0.0);'),
+      G('  float glow = 0.0; vec3 im = uNight > 0.5 ? nightB : dayB; vec4 l;'),
+      P('  vec3 dayB = textureGrad(tBase, uvP, gx, gy).rgb; float glow = 0.0; vec3 im = dayB; vec4 l;'),
       '  l = lensAt(tL0, tI0, uL0, uLs.x, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
       '  l = lensAt(tL1, tI1, uL1, uLs.y, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
       '  l = lensAt(tL2, tI2, uL2, uLs.z, ll, dpp, glow); im = mix(im, l.rgb, l.a);',
-      '  float e = 1.0 / 2048.0;',
-      '  float hx = texture2D(tTopo, vUv + vec2(e, 0.0)).r - texture2D(tTopo, vUv - vec2(e, 0.0)).r;',
-      '  float hy = texture2D(tTopo, vUv + vec2(0.0, e)).r - texture2D(tTopo, vUv - vec2(0.0, e)).r;',
-      '  vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), P) + vec3(1e-5, 0.0, 0.0)); vec3 north = cross(P, east);',
-      '  vec3 nb = normalize(P - uBump * (hx * east + hy * north));',
+      G('  float e = 1.0 / 2048.0;'),
+      G('  float hx = texture2D(tTopo, vUv + vec2(e, 0.0)).r - texture2D(tTopo, vUv - vec2(e, 0.0)).r;'),
+      G('  float hy = texture2D(tTopo, vUv + vec2(0.0, e)).r - texture2D(tTopo, vUv - vec2(0.0, e)).r;'),
+      G('  vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), P) + vec3(1e-5, 0.0, 0.0)); vec3 north = cross(P, east);'),
+      G('  vec3 nb = normalize(P - uBump * (hx * east + hy * north));'),
+      P('  vec3 nb = P;'),
       '  float diff = clamp(dot(nb, uSun), 0.0, 1.0); float lit = 0.58 + 0.60 * diff;',
-      '  vec3 col = uNight > 0.5 ? im * 1.25 + dayB * 0.03 : im * lit;',
+      G('  vec3 col = uNight > 0.5 ? im * 1.25 + dayB * 0.03 : im * lit;'),
+      P('  vec3 col = im * lit;'),
       /* the data veil: overlays thin out in an organic pattern as the camera comes close, and return as it pulls away */
-      '  float dv = uData;',
-      '  if (uData > 0.001 && uData < 0.999) { float dn = vnoise3(P * 9.0) * 0.62 + vnoise3(P * 33.0) * 0.38; dv = smoothstep(dn - 0.1, dn + 0.1, uData * 1.22 - 0.11); }',
-      '  float lum = dot(col, vec3(0.299, 0.587, 0.114)); vec3 tc = vec3(0.0); float a = 0.0;',
-      '  if (uMode > 1.5) {',
-      '    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;',
-      '    tc = texture2D(tCmapP, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.5)).rgb;',
-      '    a = smoothstep(1.5, 9.0, abs(dP)) * 0.86 * mix(0.28, 1.0, smoothstep(0.66, 0.80, pp.g));',
-      '  } else if (uMode > 0.5) {',
-      '    float dT = texture2D(tPattern, vUv).r * 4.0 * uT;',
-      '    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.5)).rgb;',
-      '    a = smoothstep(0.15, 2.3, abs(dT)) * 0.84;',
-      '  }',
-      '  col = mix(col, tc * (0.50 + 0.85 * lum) * (0.80 + 0.35 * diff), a * dv);',
-      '  float land = texture2D(tMask, vUv).r; float ang = acos(clamp(dot(P, uIceC), -1.0, 1.0));',
-      '  float ice = (1.0 - smoothstep(uIceR - 0.035, uIceR + 0.02, ang)) * (1.0 - smoothstep(0.35, 0.65, land)) * uIceOn * step(0.001, uIceR);',
-      '  col = mix(col, vec3(0.88, 0.94, 1.0) * (0.70 + 0.36 * diff), ice * 0.88 * dv);',
-      '  vec2 px = vec2(1.0 / 2048.0, 1.0 / 1024.0);',
-      '  vec4 tr = texture2D(tTrail, vUv) * 0.52 + (texture2D(tTrail, vUv + vec2(px.x, 0.0)) + texture2D(tTrail, vUv - vec2(px.x, 0.0)) + texture2D(tTrail, vUv + vec2(0.0, px.y)) + texture2D(tTrail, vUv - vec2(0.0, px.y))) * 0.24;',
-      '  tr *= uTrailOn * dv * dv; float pl = 1.0 - exp(-2.8 * tr.a);',
-      '  col = mix(col, uPlume * (0.74 + 0.36 * diff), pl * 0.76);',
-      '  col = 1.0 - (1.0 - col) * (1.0 - clamp(tr.rgb * 1.5, 0.0, 1.0));',
+      G('  float dv = uData;'),
+      G('  if (uData > 0.001 && uData < 0.999) { float dn = vnoise3(P * 9.0) * 0.62 + vnoise3(P * 33.0) * 0.38; dv = smoothstep(dn - 0.1, dn + 0.1, uData * 1.22 - 0.11); }'),
+      G('  float lum = dot(col, vec3(0.299, 0.587, 0.114)); vec3 tc = vec3(0.0); float a = 0.0;'),
+      G('  if (uMode > 1.5) {'),
+      G('    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;'),
+      G('    tc = texture2D(tCmapP, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.5)).rgb;'),
+      G('    a = smoothstep(1.5, 9.0, abs(dP)) * 0.86 * mix(0.28, 1.0, smoothstep(0.66, 0.80, pp.g));'),
+      G('  } else if (uMode > 0.5) {'),
+      G('    float dT = texture2D(tPattern, vUv).r * 4.0 * uT;'),
+      G('    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.5)).rgb;'),
+      G('    a = smoothstep(0.15, 2.3, abs(dT)) * 0.84;'),
+      G('  }'),
+      G('  col = mix(col, tc * (0.50 + 0.85 * lum) * (0.80 + 0.35 * diff), a * dv);'),
+      G('  float land = texture2D(tMask, vUv).r; float ang = acos(clamp(dot(P, uIceC), -1.0, 1.0));'),
+      G('  float ice = (1.0 - smoothstep(uIceR - 0.035, uIceR + 0.02, ang)) * (1.0 - smoothstep(0.35, 0.65, land)) * uIceOn * step(0.001, uIceR);'),
+      G('  col = mix(col, vec3(0.88, 0.94, 1.0) * (0.70 + 0.36 * diff), ice * 0.88 * dv);'),
+      G('  vec2 px = vec2(1.0 / 2048.0, 1.0 / 1024.0);'),
+      G('  vec4 tr = texture2D(tTrail, vUv) * 0.52 + (texture2D(tTrail, vUv + vec2(px.x, 0.0)) + texture2D(tTrail, vUv - vec2(px.x, 0.0)) + texture2D(tTrail, vUv + vec2(0.0, px.y)) + texture2D(tTrail, vUv - vec2(0.0, px.y))) * 0.24;'),
+      G('  tr *= uTrailOn * dv * dv; float pl = 1.0 - exp(-2.8 * tr.a);'),
+      G('  col = mix(col, uPlume * (0.74 + 0.36 * diff), pl * 0.76);'),
+      G('  col = 1.0 - (1.0 - col) * (1.0 - clamp(tr.rgb * 1.5, 0.0, 1.0));'),
       /* the opening: day breaks over the night side, a warm terminator sweeping from east to west */
-      '  if (uOpen < 0.999) {',
-      '    float sw = dot(P, uOpenAx) + (vnoise3(P * 4.0) - 0.5) * 0.22, edge = mix(1.3, -1.3, uOpen);',
-      '    col = mix(nightB * 1.25, col, smoothstep(edge - 0.1, edge + 0.1, sw));',
-      '    col += vec3(1.0, 0.55, 0.22) * exp(-pow((sw - edge) / 0.075, 2.0)) * 0.6 * (1.0 - uOpen * 0.5);',
-      '  }',
+      G('  if (uOpen < 0.999) {'),
+      G('    float sw = dot(P, uOpenAx) + (vnoise3(P * 4.0) - 0.5) * 0.22, edge = mix(1.3, -1.3, uOpen);'),
+      G('    col = mix(nightB * 1.25, col, smoothstep(edge - 0.1, edge + 0.1, sw));'),
+      G('    col += vec3(1.0, 0.55, 0.22) * exp(-pow((sw - edge) / 0.075, 2.0)) * 0.6 * (1.0 - uOpen * 0.5);'),
+      G('  }'),
       '  col += glow * vec3(0.55, 0.86, 1.0) * 0.6;',
+      /* the street map: the photograph darkens into the map's ground, and roads, water and buildings are laid over it */
+      P('  if (uStreet > 0.002) {'),
+      P('    vec4 st = vec4(0.0); float cov = 0.0, sg = 0.0;'),
+      P('    streetAt(tS0, tJ0, uS0, uO0, vM, st, cov, sg); streetAt(tS1, tJ1, uS1, uO1, vM, st, cov, sg); streetAt(tS2, tJ2, uS2, uO2, vM, st, cov, sg);'),
+      P('    col = mix(col, vec3(0.039, 0.071, 0.125) + col * 0.10, cov * uStreetBg * uStreet);'),
+      P('    col = col * (1.0 - st.a * uStreet) + st.rgb * uStreet;'),
+      P('    col += sg * vec3(0.55, 0.86, 1.0) * 0.5 * uStreet;'),
+      P('  }'),
       /* air between the camera and the ground: an exponential atmosphere, thicker along slant paths and toward the limb */
       '  vec3 tc2 = uCam - vW; vec3 vd = normalize(tc2); float mu = max(dot(P, vd), 0.0);',
       '  float camH = max(length(uCam) - 1.0, 0.0);',
@@ -447,12 +576,59 @@ function createGlobe(canvas, A, stageEl) {
       '  float haze = 1.0 - exp(-od * uHazeK);',
       '  vec3 hz = vec3(0.30, 0.54, 1.0) * (0.32 + 0.8 * clamp(dot(P, uSun) * 0.6 + 0.45, 0.0, 1.0)) * (uNight > 0.5 ? 0.28 : 1.0);',
       '  col = mix(col, hz, clamp(haze, 0.0, 0.92));',
+      /* close to the ground the far distance fades into the air, as it does from a low-flying aircraft */
+      P('  if (uFog > 0.002) { float fd = length(vV) / max(camH, 1e-6); col = mix(col, hz * 0.55, uFog * (1.0 - exp(-pow(fd / 7.0, 2.0)))); }'),
       '  gl_FragColor = vec4(col, 1.0);',
-      '}'].join('\n')
+      '}'].filter(function (l) { return l !== null; }).join('\n');
+  }
+  const globeMat = new THREE.ShaderMaterial({
+    uniforms: U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
+    vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: surfaceShader(false)
   });
   /* a light mesh for the whole globe, a dense one when the horizon is close enough for its facets to show */
   const globeGeoFar = new THREE.SphereGeometry(1, 160, 100), globeGeoNear = new THREE.SphereGeometry(1, SMALL ? 224 : 320, SMALL ? 140 : 200);
   const globe = new THREE.Mesh(globeGeoFar, globeMat); scene.add(globe);
+
+  /* ---- the ground patch: the exact sphere around the point in view, for close range ----
+     Near the ground a globe of single-precision numbers is too coarse: its vertices and its longitudes come in steps of about half a
+     metre. The patch is a fan of rings around the point in view, stored relative to that point (east, north, up, in Earth radii), so
+     positions near the centre are exact to millimetres. Its vertex shader also works out, from those small numbers alone, how far
+     each vertex lies from the centre in Web Mercator, which is what places the street map. */
+  const patchGeo = (function () {
+    const M = SMALL ? 64 : 96, g = 1.11, s0 = 4e-7, sMax = 0.30, rings = Math.ceil(Math.log(sMax / s0) / Math.log(g)) + 1;
+    const pos = new Float32Array((1 + rings * M) * 3), idx = new Uint16Array((M + (rings - 1) * M * 2) * 3); let q = 0;
+    for (let i = 0; i < rings; i++) {
+      const s = Math.min(sMax, s0 * Math.pow(g, i)), sn = Math.sin(s), up = -2 * Math.pow(Math.sin(s / 2), 2);
+      for (let j = 0; j < M; j++) { const th = 2 * Math.PI * j / M, k = (1 + i * M + j) * 3; pos[k] = sn * Math.sin(th); pos[k + 1] = sn * Math.cos(th); pos[k + 2] = up; }
+    }
+    for (let j = 0; j < M; j++) { idx[q++] = 0; idx[q++] = 1 + (j + 1) % M; idx[q++] = 1 + j; }
+    for (let i = 0; i + 1 < rings; i++) for (let j = 0; j < M; j++) {
+      const a = 1 + i * M + j, b = 1 + i * M + (j + 1) % M, c = a + M, d = b + M;
+      idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c;
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); return geo;
+  })();
+  const patchMat = new THREE.ShaderMaterial({
+    uniforms: U,
+    vertexShader: [
+      'uniform vec4 uA; varying vec2 vUv; varying vec3 vW; varying vec2 vM; varying vec3 vV;',
+      'void main(){',
+      '  vec3 p = position;',
+      '  vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;',
+      '  vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = mv.xyz; gl_Position = projectionMatrix * mv;',
+      /* uA: sine and cosine of the latitude in view, then its longitude and latitude in radians */
+      '  float xr = (1.0 + p.z) * uA.y - p.y * uA.x, rho = sqrt(xr * xr + p.x * p.x);',
+      '  float t = p.x / max(abs(xr), 1e-9), dl = (xr > 0.0 && abs(t) < 0.05) ? t * (1.0 - t * t * (0.3333333 - t * t * 0.2)) : atan(p.x, xr);',
+      '  float d = (p.z * uA.x + p.y * uA.y) / max(rho * uA.y, 1e-9);',
+      '  float my = abs(d) < 0.05 ? d * (1.0 - d * d * (0.1666667 - d * d * 0.075)) : sign(d) * log(abs(d) + sqrt(d * d + 1.0));',
+      '  vM = vec2(dl, clamp(my, -8.0, 8.0));',
+      '  float la = asin(clamp((1.0 + p.z) * uA.x + p.y * uA.y, -1.0, 1.0));',
+      '  vUv = vec2((uA.z + dl) / 6.2831853 + 0.5, la / 3.1415927 + 0.5);',
+      '}'].join('\n'),
+    fragmentShader: surfaceShader(true)
+  });
+  const patch = new THREE.Mesh(patchGeo, patchMat); patch.frustumCulled = false; patch.matrixAutoUpdate = false; patch.renderOrder = -1; patch.visible = false; scene.add(patch);
 
   /* ---- atmosphere: single scattering through an exponential shell, drawn where it is seen against space ---- */
   const ATM_R = 1.075;
@@ -589,6 +765,7 @@ function createGlobe(canvas, A, stageEl) {
     const r = canvas.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height);
     dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(dpr); renderer.setSize(width, height, false);
+    if (lab.cv) { const k = Math.min(2, window.devicePixelRatio || 1); if (k !== lab.k) lab.sprites.clear(); lab.k = k; lab.cv.width = Math.round(width * k); lab.cv.height = Math.round(height * k); }
     camera.aspect = width / height;
     const s = stageEl.getBoundingClientRect();
     const freeW = Math.max(160, s.width), freeH = Math.max(160, s.height);
@@ -606,7 +783,8 @@ function createGlobe(canvas, A, stageEl) {
     focus.ox = focus.x; focus.oy = focus.y;
     camera.setViewOffset(width, height, width / 2 - focus.x, height / 2 - focus.y, width, height); camera.updateProjectionMatrix();
   }
-  function autoTilt(r) { const k = 1 - smooth(0.012, 0.42, r); return 52 * Math.pow(k, 1.3); }
+  /* the view leans toward the horizon as it comes down, and straightens a little again over the street map, where a map reads best */
+  function autoTilt(r) { const k = 1 - smooth(0.012, 0.42, r); return 52 * Math.pow(k, 1.3) * (1 - 0.3 * smooth(0.006, 0.0008, r)); }
   function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function groundDegPerPx() { return view.range * 2 * Math.tan(camera.fov * DEG / 2) / height / DEG; }
 
@@ -685,6 +863,99 @@ function createGlobe(canvas, A, stageEl) {
     pv.project(camera); out.x = (pv.x * 0.5 + 0.5) * width; out.y = (-pv.y * 0.5 + 0.5) * height; out.visible = vis && pv.z < 1; return out;
   }
 
+  /* ---- names on the street map: places, roads and points of interest, drawn upright on a canvas over the globe ----
+     The street engine hands over the names of each data tile; every frame the ones that fit the zoom are projected to the screen,
+     the more important placed first, and the rest fade. Road names follow the road's direction on screen. */
+  const lab = { cv: A.labelCanvas || null, ctx: null, k: 1, tiles: new Map(), asked: new Set(), shown: new Map(), sprites: new Map(), cand: [], candKey: '', dirty: false, max: SMALL ? 22 : 46 };
+  if (lab.cv) lab.ctx = lab.cv.getContext('2d');
+  const LFONT = '"IBM Plex Sans","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
+  const LSTYLE = { place1: ['600 15px ', '#f6f9ff'], place2: ['600 13px ', '#edf3ff'], road1: ['500 12px ', '#e3ecfa'], road2: ['500 11px ', '#b9c8de'], poi: ['500 11px ', '#a9c4e6'], water: ['italic 500 12px ', '#86b9ea'] };
+  const PLACE_Z = { city: [0, 13], town: [0, 14], suburb: [11, 15], quarter: [13, 16], neighbourhood: [15, 17], village: [12, 16], hamlet: [13, 16], isolated_dwelling: [14, 17], airport: [11, 15], island: [10, 15], islet: [13, 17] };
+  const ROAD_Z = [17, 17, 15, 14, 13, 12, 12, 12];
+  function labelSprite(text, style, dot) {         /* a name is drawn once, with a dark halo, and then stamped */
+    const key = style + '|' + text; let sp = lab.sprites.get(key); if (sp) return sp;
+    const st = LSTYLE[style], c = document.createElement('canvas'), x = c.getContext('2d'), k = lab.k;
+    x.font = st[0] + LFONT; const w = Math.ceil(x.measureText(text).width) + 10, h = dot ? 31 : 22, ty = dot ? 20 : 11;
+    c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); x.scale(k, k); x.font = st[0] + LFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    if (dot) { x.beginPath(); x.arc(w / 2, 4.5, 2.4, 0, 6.2832); x.fillStyle = '#7fe0ff'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.stroke(); }
+    x.lineWidth = 3.2; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.strokeText(text, w / 2, ty); x.fillStyle = st[1]; x.fillText(text, w / 2, ty);
+    sp = { c: c, w: w, h: h, ay: dot ? 4.5 : 11 }; lab.sprites.set(key, sp); if (lab.sprites.size > 500) lab.sprites.delete(lab.sprites.keys().next().value); return sp;
+  }
+  function labelCandidates(fine) {                 /* the names of the data tiles around the point in view that belong to this zoom, most important first */
+    const zd = Math.min(STREETS.dataZ, fine), n = Math.pow(2, zd), cx = Math.floor(mercX(((view.lon + 180) % 360 + 360) % 360 - 180) * n), cy = Math.floor(mercY(Math.max(-85, Math.min(85, view.lat))) * n);
+    const have = []; let key = fine + ':';
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = wrapIdx(cx + dx, n), y = cy + dy; if (y < 0 || y >= n) continue;
+      const k = zd + '/' + x + '/' + y, T = lab.tiles.get(k);
+      if (T) { have.push(T); key += k + ' '; }
+      else if (!lab.asked.has(k)) {
+        lab.asked.add(k);
+        street.svc.labels(zd, x, y, function (L) { lab.asked.delete(k); if (L) { lab.tiles.set(k, L); if (lab.tiles.size > 60) lab.tiles.delete(lab.tiles.keys().next().value); } });
+      }
+    }
+    if (key === lab.candKey) return;
+    lab.candKey = key; const out = [];
+    have.forEach(function (T) {
+      T.place.forEach(function (q) { const zr = PLACE_Z[q[3]]; if (zr && fine >= zr[0] && fine <= zr[1]) out.push({ id: 'p' + q[2] + q[0].toFixed(4), text: q[2], style: q[3] === 'quarter' || q[3] === 'neighbourhood' || q[3] === 'hamlet' ? 'place2' : 'place1', lon: q[0], lat: q[1], prio: q[4] * 0.01 }); });
+      T.water.forEach(function (q) { out.push({ id: 'w' + q[2] + q[0].toFixed(4), text: q[2], style: 'water', lon: q[0], lat: q[1], prio: 1.5 }); });
+      T.road.forEach(function (q) {
+        if (fine < ROAD_Z[q[1]]) return;
+        const ab = Math.hypot((q[6] - q[4]) * Math.cos(q[3] * DEG), q[7] - q[5]) * 111195;
+        out.push({ id: 'r' + q[0] + q[2].toFixed(4), text: q[0], style: q[1] >= 4 ? 'road1' : 'road2', lon: q[2], lat: q[3], prio: 1 + (7 - q[1]) * 0.1 - Math.min(0.09, q[8] / 1e5), road: [q[4], q[5], q[6], q[7], ab > 0 ? q[8] / ab : 1] });
+      });
+      T.poi.forEach(function (q) { const pk = q[3] === 'peak'; if (pk ? fine >= 12 : (fine >= 15 && q[4] <= (fine === 15 ? 4 : fine === 16 ? 10 : 30))) out.push({ id: 'i' + q[2] + q[0].toFixed(4), text: q[2], style: 'poi', dot: true, lon: q[0], lat: q[1], prio: 2 + q[4] * 0.01 }); });
+    });
+    out.sort(function (a, b) { return a.prio - b.prio; }); lab.cand = out;
+  }
+  const lv = new THREE.Vector3(), lq = [0, 0];
+  function labelPoint(lon, lat, out) {              /* screen position of a point on the ground, false when it is over the horizon or off the canvas */
+    ll2v(lon, lat, 1, lv); if (lv.dot(camera.position) < 1) return false;
+    lv.project(camera); if (lv.z > 1 || lv.z < -1) return false;
+    out[0] = (lv.x * 0.5 + 0.5) * width; out[1] = (-lv.y * 0.5 + 0.5) * height; return true;
+  }
+  function updateLabels(dt) {
+    if (!lab.ctx) return;
+    const fine = street.shown, on = !!street.svc && street.vis > 0.02 && fine >= STREETS.minZ && !(view.fly && view.fly.t < 0.9);
+    if (!on && !lab.shown.size) { if (lab.dirty) { lab.ctx.setTransform(1, 0, 0, 1, 0, 0); lab.ctx.clearRect(0, 0, lab.cv.width, lab.cv.height); lab.dirty = false; } return; }
+    lab.shown.forEach(function (e) { e.on = false; });
+    if (on) {
+      labelCandidates(fine);
+      const boxes = [], roadAt = {}; let count = 0;
+      const place = function (c) {
+        if (count >= lab.max || !labelPoint(c.lon, c.lat, lq)) return;
+        const x = lq[0], y = lq[1]; if (x < -40 || y < -20 || x > width + 40 || y > height + 20) return;
+        const sp = labelSprite(c.text, c.style, c.dot); let ang = 0, hw = sp.w / 2, hh = 11;
+        if (c.road) {
+          if (!labelPoint(c.road[0], c.road[1], lq)) return; const xa = lq[0], ya = lq[1];
+          if (!labelPoint(c.road[2], c.road[3], lq)) return;
+          if (Math.hypot(lq[0] - xa, lq[1] - ya) * c.road[4] < sp.w * 1.15) return;               /* the road is shorter on screen than its name */
+          ang = Math.atan2(lq[1] - ya, lq[0] - xa); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+          const ca = Math.abs(Math.cos(ang)), sa = Math.abs(Math.sin(ang)); hw = ca * sp.w / 2 + sa * 11; hh = sa * sp.w / 2 + ca * 11;
+          const prev = roadAt[c.text]; if (prev) for (let i = 0; i < prev.length; i += 2) if (Math.hypot(prev[i] - x, prev[i + 1] - y) < 260) return;
+        }
+        const y0 = c.dot ? y - 6 : y - hh, y1 = c.dot ? y + 27 : y + hh;
+        for (let i = 0; i < boxes.length; i += 4) if (x - hw < boxes[i + 2] && x + hw > boxes[i] && y0 < boxes[i + 3] && y1 > boxes[i + 1]) return;
+        boxes.push(x - hw - 3, y0 - 2, x + hw + 3, y1 + 2); count++;
+        if (c.road) (roadAt[c.text] = roadAt[c.text] || []).push(x, y);
+        let e = lab.shown.get(c.id); if (!e) { e = { a: 0 }; lab.shown.set(c.id, e); }
+        e.on = true; e.x = x; e.y = y; e.ang = ang; e.sp = sp;
+      };
+      /* names already on screen keep their place; new ones take what room is left */
+      for (let i = 0; i < lab.cand.length; i++) if (lab.shown.has(lab.cand[i].id)) place(lab.cand[i]);
+      for (let i = 0; i < lab.cand.length; i++) if (!lab.shown.has(lab.cand[i].id)) place(lab.cand[i]);
+    }
+    const ctx = lab.ctx, k = lab.k, step = dt / (A.reduceMotion ? 0.05 : 0.22);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, lab.cv.width, lab.cv.height); lab.dirty = false;
+    lab.shown.forEach(function (e, id) {
+      e.a = Math.max(0, Math.min(1, e.a + (e.on ? step : -step * 1.6)));
+      if (e.a <= 0 && !e.on) { lab.shown.delete(id); return; }
+      const c = Math.cos(e.ang) * k, sn = Math.sin(e.ang) * k;
+      ctx.globalAlpha = e.a * Math.min(1, street.vis * 1.5); ctx.setTransform(c, sn, -sn, c, e.x * k, e.y * k);
+      ctx.drawImage(e.sp.c, -e.sp.w / 2, -e.sp.ay, e.sp.w, e.sp.h); lab.dirty = true;
+    });
+    ctx.globalAlpha = 1;
+  }
+
   /* ---- flights: along the great circle, rising when the hop is long, settling at the new distance ---- */
   const fa = new THREE.Vector3(), fb = new THREE.Vector3(), fp = new THREE.Vector3();
   function flyTo(lon, lat, range, o) {
@@ -721,7 +992,10 @@ function createGlobe(canvas, A, stageEl) {
     camera.position.set(T0.x * (1 + view.range * Math.cos(t)) - hx * view.range * Math.sin(t), T0.y * (1 + view.range * Math.cos(t)) - hy * view.range * Math.sin(t), T0.z * (1 + view.range * Math.cos(t)) - hz * view.range * Math.sin(t));
     camera.up.set(hx, hy, hz); camera.lookAt(T0);
     const alt = camera.position.length() - 1;
-    camera.near = Math.max(0.0002, alt * 0.35); camera.far = camera.position.length() + 1.2; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    camera.near = Math.max(2e-6, alt * 0.3); camera.far = camera.position.length() + 1.2; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    /* the ground patch sits at the point in view, with its axes east, north and up */
+    patch.matrix.makeBasis(Ee, Nn, T0).setPosition(T0); patch.matrixWorldNeedsUpdate = true;
+    U.uA.value.set(Math.sin(la), Math.cos(la), (((view.lon + 180) % 360 + 360) % 360 - 180) * DEG, la);
     view.zoom = view.baseDist / camera.position.length();
   }
 
@@ -753,7 +1027,8 @@ function createGlobe(canvas, A, stageEl) {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     if (!paused && dt < 0.1) { govT += dt; govN++; if (govN >= 90) { const avg = govT / govN; if (avg > 0.030) { if (load <= 0.31 && dprCap > 1 && avg > 0.036) { dprCap = 1; resize(); } load = Math.max(0.3, load * 0.75); } else if (avg < 0.019 && load < 1) load = Math.min(1, load * 1.12); govT = 0; govN = 0; } }
     /* imagery limits how close the camera may come */
-    view.minRange = img.offline ? 0.25 : img.mode === 'night' ? 0.03 : 0.0075;
+    view.minRange = img.offline ? 0.25 : img.mode === 'night' ? 0.03 : (street.svc && street.svc.ok && !street.down ? STREET_MIN : 0.0075);
+    if (!street.svc && A.streets && view.range < 0.06) street.svc = streetService({ json: A.streets.json, tpl: A.streets.tpl, lang: A.streets.lang, small: SMALL, noWorker: A.streets.noWorker });
     if (view.fly) stepFly(dt);
     else if (!drag.on) {
       if (Math.abs(view.vlon) + Math.abs(view.vlat) > 1e-6) {
@@ -771,6 +1046,8 @@ function createGlobe(canvas, A, stageEl) {
     focus.x += (fx - focus.x) * fk; focus.y += (fy - focus.y) * fk; applyFocus(false);
     placeCamera();
     const near = view.range < 0.45; if ((globe.geometry === globeGeoNear) !== near) globe.geometry = near ? globeGeoNear : globeGeoFar;
+    const patchOn = view.range < PATCH_ON && !layers.night && open.sweep >= 1;
+    if (patch.visible !== patchOn) { patch.visible = patchOn; globe.visible = !patchOn; }
     sky.position.copy(camera.position); if (starPts) starPts.position.copy(camera.position); starMat.uniforms.uDpr.value = dpr;
     U.uCam.value.copy(camera.position);
     camV.copy(camera.position).normalize();
@@ -802,6 +1079,14 @@ function createGlobe(canvas, A, stageEl) {
     U.tL1.value = order[1].rt.texture; U.tI1.value = order[1].info; U.uL1.value.copy(order[1].u);
     U.tL2.value = order[2].rt.texture; U.tI2.value = order[2].info; U.uL2.value.copy(order[2].u);
     U.uLs.value.set(order[0].src && order[0].src.sparse ? 1 : 0, order[1].src && order[1].src.sparse ? 1 : 0, order[2].src && order[2].src.sparse ? 1 : 0);
+    /* street map: below the old limit of the imagery the roads come in over the photograph, and closer still the photograph gives way to the map */
+    updateStreets(dt, view.lon, view.lat, view.range * 6371008.8 * 2 * Math.tan(camera.fov * DEG / 2) / height);
+    const so = sLenses.slice().sort(function (a, b) { return a.level - b.level; });
+    U.tS0.value = so[0].rt.texture; U.tJ0.value = so[0].info; U.uS0.value.copy(so[0].u); U.uO0.value.copy(so[0].o);
+    U.tS1.value = so[1].rt.texture; U.tJ1.value = so[1].info; U.uS1.value.copy(so[1].u); U.uO1.value.copy(so[1].o);
+    U.tS2.value = so[2].rt.texture; U.tJ2.value = so[2].info; U.uS2.value.copy(so[2].u); U.uO2.value.copy(so[2].o);
+    street.vis = street.want ? smooth(0.0075, 0.0056, view.range) : 0;
+    U.uStreet.value = street.vis; U.uStreetBg.value = 0.9 * smooth(0.0052, 0.002, view.range); U.uFog.value = 0.9 * smooth(0.0052, 0.002, view.range);
     /* flows only run while the data can be seen */
     const anyFlow = (layers.wind || layers.ocean || layers.co2) && dataVis > 0.01;
     if (anyFlow && !paused) { flowClock += dt; let nst = 0; while (flowClock >= FLOW_DT && nst < 3) { flowStep(); flowClock -= FLOW_DT; nst++; } if (flowClock > FLOW_DT) flowClock = 0; }
@@ -809,6 +1094,7 @@ function createGlobe(canvas, A, stageEl) {
     const px = dpr * Math.pow(view.zoom, 0.6) * (height / 900 + 0.35);
     eMat.uniforms.uPx.value = px; rMat.uniforms.uPx.value = px;
     renderer.render(scene, camera);
+    updateLabels(dt);
     if (frameCb) frameCb(dt);
   }
 
@@ -837,8 +1123,9 @@ function createGlobe(canvas, A, stageEl) {
     altitudeKm: function () { return (camera.position.length() - 1) * 6371; },
     imagery: function () {
       let best = null; lenses.forEach(function (L) { if (L.level >= 0 && L.shown > 0.35 && (!best || L.level > best.level)) best = L; });
-      return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight };
+      return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight + street.jobs };
     },
+    streets: function () { const v = street.svc; return { ok: !!(v && v.ok), on: street.vis > 0.02 && street.shown > 0, vis: street.vis, level: street.shown, want: street.level, worker: v ? v.worker : null, done: v ? v.done : 0, errors: v ? v.errors : 0, ms: v ? +v.ms.toFixed(1) : 0, msMax: v ? +v.msMax.toFixed(1) : 0, features: v ? v.features : 0, jobs: street.jobs, down: !!street.down, patch: patch.visible }; },
     start: function () { resize(); api.setLayers(); placeCamera(); last = performance.now(); requestAnimationFrame(frame); }
   };
   window.addEventListener('resize', resize);
