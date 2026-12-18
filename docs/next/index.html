@@ -235,7 +235,7 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 body.cinema #left{opacity:0;transform:translateX(-24px);pointer-events:none}
 body.cinema #right{opacity:0;transform:translateX(24px);pointer-events:none}
 body.cinema #time{opacity:0;transform:translateY(16px);pointer-events:none}
-body.cinema #layers,body.cinema .brand p,body.cinema #legend,body.cinema #here,body.cinema #markers{opacity:0;pointer-events:none}
+body.cinema #layers,body.cinema .brand p,body.cinema #legend,body.cinema #here,body.cinema #markers,body.cinema #mini,body.cinema #btn-left,body.cinema #btn-right{opacity:0;pointer-events:none}
 body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)}
 #story{transition:opacity .55s ease,transform .7s cubic-bezier(.2,.7,.2,1),left .8s cubic-bezier(.2,.7,.2,1)}
 #legend #flowkey,#legend #templegend{opacity:var(--dv,1);transition:opacity .4s ease}
@@ -440,7 +440,7 @@ window.addEventListener('error', function (e) {
       <li><b>Illustrative.</b> The CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model), the sea-ice cap (a schematic area, not an ice-edge forecast), the sea-level figure (a one-line emulator) and the bleaching of individual reef markers. Winds and currents are one real day and do not change with the pathway.</li>
     </ul>
     <h3>Satellite imagery, sky and stories</h3>
-    <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
+    <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000, with some seams and colour fringes from its source scenes; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
     <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio, built from 1.7 billion stars in the Hipparcos-2, Tycho-2 and Gaia DR2 catalogues, turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
@@ -1404,7 +1404,7 @@ function createGlobe(canvas, A, stageEl) {
     dataHoldK += ((dataHold ? 0 : 1) - dataHoldK) * (1 - Math.exp(-dt * 2.5));
     dataVis = open.data * smooth(0.11, 0.62, view.range) * dataHoldK;
     U.uData.value = dataVis;
-    const lineVis = open.data * smooth(0.06, 0.3, view.range);
+    const lineVis = open.data * smooth(0.06, 0.3, view.range) * dataHoldK;
     coastMat.opacity = 0.34 * lineVis; borderMat.opacity = 0.16 * lineVis; coast.visible = layers.borders && lineVis > 0.01; borders.visible = coast.visible;
     eMat.uniforms.uA.value = dataVis; rMat.uniforms.uA.value = open.data * smooth(0.03, 0.2, view.range);
     U.uBump.value = 1.3 * smooth(0.25, 1.2, view.range);
@@ -2121,10 +2121,15 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const cap = $('st-cap'); cap.textContent = s.cap + ' '; const a = el('a', null, 'NASA image ' + s.nasa); a.href = 'https://images.nasa.gov/details/' + s.nasa; a.target = '_blank'; a.rel = 'noopener'; cap.appendChild(a);
     storyFacts(s);
     $('st-count').textContent = tour.on ? (STORIES.indexOf(s) + 1) + ' of ' + STORIES.length : ''; $('st-next').hidden = !tour.on;
-    requestAnimationFrame(function () { stEl.classList.add('on'); focusBeside(); });
-    let shown = false; function reveal() { if (shown || story.cur !== s) return; shown = true; requestAnimationFrame(function () { requestAnimationFrame(function () { stEl.classList.add('show'); }); }); }
-    pic.onload = reveal; pic.onerror = reveal; pic.src = AP + 'img/stories/' + s.id + '.jpg'; if (pic.complete && pic.naturalWidth) reveal();
+    /* the card comes in once its photograph is ready, then the photograph is unveiled */
+    let shown = false; function reveal() {
+      if (shown || story.cur !== s) return; shown = true; stEl.classList.add('on'); focusBeside();
+      setTimeout(function () { if (story.cur === s) stEl.classList.add('show'); }, 160);
+    }
+    pic.onload = reveal; pic.onerror = reveal; pic.src = AP + 'img/stories/' + s.id + '.jpg'; if (pic.complete && pic.naturalWidth) reveal(); else setTimeout(reveal, 2500);
   }
+  const warmed = {};
+  function preload(s) { if (s && !warmed[s.id]) { const im = new Image(); im.decoding = 'async'; im.src = AP + 'img/stories/' + s.id + '.jpg'; warmed[s.id] = im; } }
   function closeStory(keep) {
     if (!story.cur) return; if (!keep) story.dismissed = story.cur.id;
     story.cur = null; stEl.classList.remove('on', 'show'); globe.setFocus(null, null);
@@ -2139,19 +2144,20 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const right = (cine ? ar.right : sr.right) - 8;
     globe.setFocus(Math.min(right - 40, Math.max(crr + 40, (crr + right) / 2)) - gr.left, null);
   }
-  function visit(s) { if (tour.on) endTour(false); globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (ok) openStory(s); }); }
+  function visit(s) { if (tour.on) endTour(false); preload(s); globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (ok) openStory(s); }); }
   function storyWatch() {                        /* coming close to a story place unveils it; moving away puts it back */
     if (tour.on || !(globe.view.range > 0)) return;
     const v = globe.view, r = v.range; let best = null, bd = 1e9;
     STORIES.forEach(function (s) { const d = gcKm(v.lat, v.lon, s.lat, s.lon) / 6371; if (d < bd) { bd = d; best = s; } });
     const lim = Math.max(0.05, Math.min(0.5, r * 0.9));
+    if (best && r < 1.2 && bd < lim * 4) preload(best);
     if (story.dismissed && (!best || best.id !== story.dismissed || bd > lim * 2.5 || r > 0.8)) story.dismissed = null;
     if (r < 0.45 && best && bd < lim && story.dismissed !== best.id) { if (story.cur !== best) openStory(best, { auto: true }); }
     else if (story.cur && story.auto && (bd > lim * 1.8 || r > 0.75)) closeStory(true);
   }
   function setTourBtn() { $('btn-tour').textContent = tour.on ? '■ End tour' : '▶ Tour'; $('btn-tour').setAttribute('aria-pressed', String(tour.on)); }
   function goTour() {
-    const s = STORIES[tour.i]; clearTimeout(tour.timer); if (story.cur) closeStory(true);
+    const s = STORIES[tour.i]; clearTimeout(tour.timer); if (story.cur) closeStory(true); preload(s); preload(STORIES[tour.i + 1]);
     globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (!ok || !tour.on) return; openStory(s, { tour: true }); tour.timer = setTimeout(nextTour, 12500); });
   }
   function nextTour() { if (!tour.on) return; if (tour.i >= STORIES.length - 1) { endTour(true); return; } tour.i++; goTour(); }

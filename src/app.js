@@ -578,10 +578,15 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const cap = $('st-cap'); cap.textContent = s.cap + ' '; const a = el('a', null, 'NASA image ' + s.nasa); a.href = 'https://images.nasa.gov/details/' + s.nasa; a.target = '_blank'; a.rel = 'noopener'; cap.appendChild(a);
     storyFacts(s);
     $('st-count').textContent = tour.on ? (STORIES.indexOf(s) + 1) + ' of ' + STORIES.length : ''; $('st-next').hidden = !tour.on;
-    requestAnimationFrame(function () { stEl.classList.add('on'); focusBeside(); });
-    let shown = false; function reveal() { if (shown || story.cur !== s) return; shown = true; requestAnimationFrame(function () { requestAnimationFrame(function () { stEl.classList.add('show'); }); }); }
-    pic.onload = reveal; pic.onerror = reveal; pic.src = AP + 'img/stories/' + s.id + '.jpg'; if (pic.complete && pic.naturalWidth) reveal();
+    /* the card comes in once its photograph is ready, then the photograph is unveiled */
+    let shown = false; function reveal() {
+      if (shown || story.cur !== s) return; shown = true; stEl.classList.add('on'); focusBeside();
+      setTimeout(function () { if (story.cur === s) stEl.classList.add('show'); }, 160);
+    }
+    pic.onload = reveal; pic.onerror = reveal; pic.src = AP + 'img/stories/' + s.id + '.jpg'; if (pic.complete && pic.naturalWidth) reveal(); else setTimeout(reveal, 2500);
   }
+  const warmed = {};
+  function preload(s) { if (s && !warmed[s.id]) { const im = new Image(); im.decoding = 'async'; im.src = AP + 'img/stories/' + s.id + '.jpg'; warmed[s.id] = im; } }
   function closeStory(keep) {
     if (!story.cur) return; if (!keep) story.dismissed = story.cur.id;
     story.cur = null; stEl.classList.remove('on', 'show'); globe.setFocus(null, null);
@@ -596,19 +601,20 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const right = (cine ? ar.right : sr.right) - 8;
     globe.setFocus(Math.min(right - 40, Math.max(crr + 40, (crr + right) / 2)) - gr.left, null);
   }
-  function visit(s) { if (tour.on) endTour(false); globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (ok) openStory(s); }); }
+  function visit(s) { if (tour.on) endTour(false); preload(s); globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (ok) openStory(s); }); }
   function storyWatch() {                        /* coming close to a story place unveils it; moving away puts it back */
     if (tour.on || !(globe.view.range > 0)) return;
     const v = globe.view, r = v.range; let best = null, bd = 1e9;
     STORIES.forEach(function (s) { const d = gcKm(v.lat, v.lon, s.lat, s.lon) / 6371; if (d < bd) { bd = d; best = s; } });
     const lim = Math.max(0.05, Math.min(0.5, r * 0.9));
+    if (best && r < 1.2 && bd < lim * 4) preload(best);
     if (story.dismissed && (!best || best.id !== story.dismissed || bd > lim * 2.5 || r > 0.8)) story.dismissed = null;
     if (r < 0.45 && best && bd < lim && story.dismissed !== best.id) { if (story.cur !== best) openStory(best, { auto: true }); }
     else if (story.cur && story.auto && (bd > lim * 1.8 || r > 0.75)) closeStory(true);
   }
   function setTourBtn() { $('btn-tour').textContent = tour.on ? '■ End tour' : '▶ Tour'; $('btn-tour').setAttribute('aria-pressed', String(tour.on)); }
   function goTour() {
-    const s = STORIES[tour.i]; clearTimeout(tour.timer); if (story.cur) closeStory(true);
+    const s = STORIES[tour.i]; clearTimeout(tour.timer); if (story.cur) closeStory(true); preload(s); preload(STORIES[tour.i + 1]);
     globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (!ok || !tour.on) return; openStory(s, { tour: true }); tour.timer = setTimeout(nextTour, 12500); });
   }
   function nextTour() { if (!tour.on) return; if (tour.i >= STORIES.length - 1) { endTour(true); return; } tour.i++; goTour(); }

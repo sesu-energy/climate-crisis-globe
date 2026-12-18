@@ -762,7 +762,7 @@ function createGlobe(canvas, A, stageEl) {
     dataHoldK += ((dataHold ? 0 : 1) - dataHoldK) * (1 - Math.exp(-dt * 2.5));
     dataVis = open.data * smooth(0.11, 0.62, view.range) * dataHoldK;
     U.uData.value = dataVis;
-    const lineVis = open.data * smooth(0.06, 0.3, view.range);
+    const lineVis = open.data * smooth(0.06, 0.3, view.range) * dataHoldK;
     coastMat.opacity = 0.34 * lineVis; borderMat.opacity = 0.16 * lineVis; coast.visible = layers.borders && lineVis > 0.01; borders.visible = coast.visible;
     eMat.uniforms.uA.value = dataVis; rMat.uniforms.uA.value = open.data * smooth(0.03, 0.2, view.range);
     U.uBump.value = 1.3 * smooth(0.25, 1.2, view.range);
