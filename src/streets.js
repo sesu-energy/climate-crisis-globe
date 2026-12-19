@@ -110,16 +110,21 @@ function streetKit() {
   /* ---- one pass over a data tile: sort its features into the groups the style draws, and collect its names ---- */
   const ROAD = { motorway: 7, trunk: 6, primary: 5, secondary: 4, tertiary: 3, minor: 2, busway: 2, raceway: 2, service: 1, track: 0, path: 0 };
   const GREEN = { wood: 1, grass: 1, wetland: 1 }, GREENUSE = { cemetery: 1, pitch: 1, playground: 1, zoo: 1 }, INST = { school: 1, university: 1, college: 1, hospital: 1, kindergarten: 1, library: 1 };
+  /* Landmarks: a point of interest whose name the map carries in many languages is a place the world knows. These kinds may be named
+     as landmarks; the second list may also lend their fame to the building they stand in, which is then drawn in a warmer colour. */
+  const LMARK = { attraction: 1.1, castle: 1.3, monument: 1, museum: 1.1, town_hall: 1.1, stadium: 1.2, zoo: 1, theme_park: 1.1, park: 0.9, place_of_worship: 1, theatre: 0.8, art_gallery: 0.8, college: 0.7, library: 0.9,
+    railway: 0.6, aerialway: 0.8, harbor: 0.8, cemetery: 0.6, cinema: 0.6, garden: 0.7, aquarium: 1, lodging: 0.5, hospital: 0.8 };   /* how much each kind counts when the best known are chosen */
+  const LBUILD = { attraction: 1, castle: 1, monument: 1, museum: 1, town_hall: 1, stadium: 1, place_of_worship: 1, theatre: 1, art_gallery: 1, library: 1, cinema: 1, aquarium: 1, lodging: 1, railway: 1 };
   function emptyTile(z, x, y) {
     return { z: z, x: x, y: y, u8: null, park: [], green: [], sand: [], ice: [], inst: [], water: [], ww: [[], []], apron: [], air: [[], []], ped: [], pier: [],
       bld: [[], [], [], []], road: [[], [], [], [], [], [], [], []], tun: [[], [], [], [], [], [], [], []], rail: [], tram: [], ferry: [], count: 0,
-      labels: { place: [], road: [], poi: [], water: [] } };
+      marks: [], labels: { place: [], road: [], poi: [], water: [], lm: [] } };
   }
   function prepare(u8, z, x, y, lang) {
     const T = emptyTile(z, x, y); let L;
     try { L = readTile(u8); } catch (e) { return T; }
     T.u8 = u8;
-    function put(arr, lay, F) { const b = box(u8, F.g); if (b[4] > 0) { arr.push({ g: F.g, b: b, e: lay.extent }); T.count++; } }
+    function put(arr, lay, F) { const b = box(u8, F.g); if (b[4] > 0) { const it = { g: F.g, b: b, e: lay.extent }; arr.push(it); T.count++; return it; } return null; }
     function each(name, fn) { const lay = L[name]; if (lay) for (let i = 0; i < lay.feats.length; i++) { const F = lay.feats[i]; if (F.g) fn(lay, F, props(lay, F)); } }
     each('landcover', function (lay, F, p) { if (F.type !== 3) return; if (GREEN[p.class]) put(T.green, lay, F); else if (p.class === 'sand') put(T.sand, lay, F); else if (p.class === 'ice') put(T.ice, lay, F); });
     each('park', function (lay, F) { if (F.type === 3) put(T.park, lay, F); });
@@ -127,7 +132,10 @@ function streetKit() {
     each('water', function (lay, F, p) { if (F.type === 3 && p.brunnel !== 'tunnel') put(T.water, lay, F); });
     each('waterway', function (lay, F, p) { if (F.type === 2 && p.brunnel !== 'tunnel') put(T.ww[p.class === 'river' || p.class === 'canal' ? 1 : 0], lay, F); });
     each('aeroway', function (lay, F, p) { if (F.type === 3) put(T.apron, lay, F); else if (F.type === 2) put(T.air[p.class === 'runway' ? 1 : 0], lay, F); });
-    each('building', function (lay, F, p) { if (F.type !== 3) return; const h = +p.render_height || 0; put(T.bld[h < 12 ? 0 : h < 35 ? 1 : h < 90 ? 2 : 3], lay, F); });
+    each('building', function (lay, F, p) {
+      if (F.type !== 3) return; const h = +p.render_height || 0, it = put(T.bld[h < 12 ? 0 : h < 35 ? 1 : h < 90 ? 2 : 3], lay, F);
+      if (it) { it.h = h; it.mh = +p.render_min_height || 0; it.hide = !!p.hide_3d; it.col = typeof p.colour === 'string' ? p.colour : null; }
+    });
     each('transportation', function (lay, F, p) {
       const c = p.class || '';
       if (F.type === 3) { put(c === 'pier' ? T.pier : T.ped, lay, F); return; }
@@ -149,7 +157,16 @@ function streetKit() {
     const LB = T.labels;
     each('place', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.place.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), +p.rank || 99]); });
     each('aerodrome_label', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.place.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, 'airport', 2]); });
-    each('poi', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p), r = +p.rank || 99; if (s && r <= 60 && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), r]); });
+    each('poi', function (lay, F, p) {
+      const q = F.type === 1 ? first(F) : null, s = name(p); if (!s || !q) return;
+      const r = +p.rank || 99, c = String(p.class || ''), sub = String(p.subclass || ''), own = inside(lay, q), fx = q[0] / lay.extent, fy = q[1] / lay.extent;
+      if (own && r <= 60) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, c, r, 0, fx, fy]);   /* [5]: the height of the roof it stands under, known once the footprints are */
+      let fame = 0; for (const k in p) if (k.charCodeAt(4) === 58 && k.slice(0, 5) === 'name:' && k !== 'name:latin' && k !== 'name:nonlatin') fame++;
+      const w = c === 'grocery' ? (sub === 'marketplace' ? 0.8 : 0) : c === 'railway' && sub === 'station' ? 1 : c === 'art_gallery' && sub === 'artwork' ? 0.5 : LMARK[c] || 0;
+      if (fame * w >= (c === 'railway' ? 3 : 5) && fx > -0.02 && fy > -0.02 && fx < 1.02 && fy < 1.02)   /* a name in two or three languages is the rule, not fame */
+        T.marks.push({ x: fx, y: fy, own: own, name: s, fame: fame, score: Math.round(fame * w * 10) / 10, rail: c === 'railway' ? 1 : 0, lon: lonOf(lay, q[0]), lat: latOf(lay, q[1]), label: null,
+          build: fame >= 10 && !!LBUILD[c] && !(c === 'railway' && sub !== 'station') && !(c === 'art_gallery' && sub === 'artwork') });
+    });
     each('mountain_peak', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s + (p.ele ? ' ' + Math.round(+p.ele).toLocaleString('en-US') + ' m' : ''), 'peak', Math.min(5, +p.rank || 5)]); });
     each('water_name', function (lay, F, p) {
       const s = name(p); if (!s) return; let q = null;
@@ -174,6 +191,9 @@ function streetKit() {
     });
     LB.place.sort(function (a, b) { return a[4] - b[4]; }); LB.place.length = Math.min(LB.place.length, 70);
     LB.poi.sort(function (a, b) { return a[4] - b[4]; }); LB.poi.length = Math.min(LB.poi.length, 400);
+    /* the tile's landmarks, the best known first: [lon, lat, name, score, height of the roof to stand on, 1 for a railway or subway station] */
+    const known = {}; T.marks.sort(function (a, b) { return b.score - a.score; });
+    T.marks.forEach(function (m) { if (m.own && !known[m.name] && LB.lm.length < 40) { known[m.name] = 1; m.label = [m.lon, m.lat, m.name, m.score, 0, m.rail]; LB.lm.push(m.label); } });
     LB.water.length = Math.min(LB.water.length, 24);
     LB.road.sort(function (a, b) { return b[1] - a[1] || b[8] - a[8]; });
     const seen = {}; LB.road = LB.road.filter(function (r) { seen[r[0]] = (seen[r[0]] || 0) + 1; return seen[r[0]] <= 2; }).slice(0, 150);
@@ -224,7 +244,250 @@ function streetKit() {
     stroke(T.rail, 'rgb(168,149,224)', rw, [rw * 4.5, rw * 3]); stroke(T.tram, 'rgba(168,149,224,0.7)', rw * 0.8, [rw * 3, rw * 2.5]);
     stroke(T.ferry, 'rgba(90,150,210,0.55)', 0.8, [4, 4]);
   }
-  return { readTile: readTile, props: props, box: box, polylines: polylines, prepare: prepare, emptyTile: emptyTile, render: render };
+
+  /* ---- buildings in three dimensions: each footprint lifted to its height, as triangles ----
+     Roofs are cut into triangles by ear clipping, after Mapbox's earcut (https://github.com/mapbox/earcut): holes are first joined
+     to the outline by a bridge, then ears are cut off one by one; three fallbacks deal with untidy outlines.
+
+     earcut: ISC License. Copyright (c) 2016, Mapbox.
+     Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided
+     that the above copyright notice and this permission notice appear in all copies.
+     THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED
+     WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
+     CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
+     NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
+  function ecNode(i, x, y, last) { const p = { i: i, x: x, y: y, prev: null, next: null, st: false }; if (!last) { p.prev = p; p.next = p; } else { p.next = last.next; p.prev = last; last.next.prev = p; last.next = p; } return p; }
+  function ecDrop(p) { p.next.prev = p.prev; p.prev.next = p.next; }
+  function ecRingArea(d, s, e) { let sum = 0; for (let i = s, j = e - 2; i < e; i += 2) { sum += (d[j] - d[i]) * (d[i + 1] + d[j + 1]); j = i; } return sum; }
+  function ecArea(p, q, r) { return (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y); }
+  function ecSame(a, b) { return a.x === b.x && a.y === b.y; }
+  function ecList(d, s, e, cw) {
+    let last = null;
+    if (cw === (ecRingArea(d, s, e) > 0)) for (let i = s; i < e; i += 2) last = ecNode(i >> 1, d[i], d[i + 1], last);
+    else for (let i = e - 2; i >= s; i -= 2) last = ecNode(i >> 1, d[i], d[i + 1], last);
+    if (last && ecSame(last, last.next)) { ecDrop(last); last = last.next; }
+    return last;
+  }
+  function ecFilter(start, end) {
+    if (!start) return start; if (!end) end = start;
+    let p = start, again;
+    do { again = false; if (!p.st && (ecSame(p, p.next) || ecArea(p.prev, p, p.next) === 0)) { ecDrop(p); p = end = p.prev; if (p === p.next) break; again = true; } else p = p.next; } while (again || p !== end);
+    return end;
+  }
+  function ecInTri(ax, ay, bx, by, cx, cy, px, py) { return (cx - px) * (ay - py) >= (ax - px) * (cy - py) && (ax - px) * (by - py) >= (bx - px) * (ay - py) && (bx - px) * (cy - py) >= (cx - px) * (by - py); }
+  function ecIsEar(ear) {
+    const a = ear.prev, b = ear, c = ear.next; if (ecArea(a, b, c) >= 0) return false;
+    const ax = a.x, bx = b.x, cx = c.x, ay = a.y, by = b.y, cy = c.y, x0 = Math.min(ax, bx, cx), y0 = Math.min(ay, by, cy), x1 = Math.max(ax, bx, cx), y1 = Math.max(ay, by, cy);
+    let p = c.next;
+    while (p !== a) { if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && ecInTri(ax, ay, bx, by, cx, cy, p.x, p.y) && ecArea(p.prev, p, p.next) >= 0) return false; p = p.next; }
+    return true;
+  }
+  function ecSign(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
+  function ecOnSeg(p, q, r) { return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x) && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y); }
+  function ecCross(p1, q1, p2, q2) {
+    const o1 = ecSign(ecArea(p1, q1, p2)), o2 = ecSign(ecArea(p1, q1, q2)), o3 = ecSign(ecArea(p2, q2, p1)), o4 = ecSign(ecArea(p2, q2, q1));
+    if (o1 !== o2 && o3 !== o4) return true;
+    return (o1 === 0 && ecOnSeg(p1, p2, q1)) || (o2 === 0 && ecOnSeg(p1, q2, q1)) || (o3 === 0 && ecOnSeg(p2, p1, q2)) || (o4 === 0 && ecOnSeg(p2, q1, q2));
+  }
+  function ecLocal(a, b) { return ecArea(a.prev, a, a.next) < 0 ? ecArea(a, b, a.next) >= 0 && ecArea(a, a.prev, b) >= 0 : ecArea(a, b, a.prev) < 0 || ecArea(a, a.next, b) < 0; }
+  function ecMiddle(a, b) {
+    let p = a, inside = false; const px = (a.x + b.x) / 2, py = (a.y + b.y) / 2;
+    do { if (((p.y > py) !== (p.next.y > py)) && p.next.y !== p.y && (px < (p.next.x - p.x) * (py - p.y) / (p.next.y - p.y) + p.x)) inside = !inside; p = p.next; } while (p !== a);
+    return inside;
+  }
+  function ecHitsRing(a, b) { let p = a; do { if (p.i !== a.i && p.next.i !== a.i && p.i !== b.i && p.next.i !== b.i && ecCross(p, p.next, a, b)) return true; p = p.next; } while (p !== a); return false; }
+  function ecDiagonal(a, b) {
+    return a.next.i !== b.i && a.prev.i !== b.i && !ecHitsRing(a, b) &&
+      ((ecLocal(a, b) && ecLocal(b, a) && ecMiddle(a, b) && (ecArea(a.prev, a, b.prev) || ecArea(a, b.prev, b))) || (ecSame(a, b) && ecArea(a.prev, a, a.next) > 0 && ecArea(b.prev, b, b.next) > 0));
+  }
+  function ecSplit(a, b) {
+    const a2 = ecNode(a.i, a.x, a.y, null), b2 = ecNode(b.i, b.x, b.y, null), an = a.next, bp = b.prev;
+    a.next = b; b.prev = a; a2.next = an; an.prev = a2; b2.next = a2; a2.prev = b2; bp.next = b2; b2.prev = bp;
+    return b2;
+  }
+  function ecCure(start, tri) {
+    let p = start;
+    do {
+      const a = p.prev, b = p.next.next;
+      if (!ecSame(a, b) && ecCross(a, p, p.next, b) && ecLocal(a, b) && ecLocal(b, a)) { tri.push(a.i, p.i, b.i); ecDrop(p); ecDrop(p.next); p = start = b; }
+      p = p.next;
+    } while (p !== start);
+    return ecFilter(p);
+  }
+  function ecCut(ear, tri, pass, lim) {
+    if (!ear) return; let stop = ear;
+    while (ear.prev !== ear.next) {
+      if (lim.n-- < 0) return;                                             /* a hopeless outline: give up on what is left of this roof */
+      const prev = ear.prev, next = ear.next;
+      if (ecIsEar(ear)) { tri.push(prev.i, ear.i, next.i); ecDrop(ear); ear = next.next; stop = next.next; continue; }
+      ear = next;
+      if (ear === stop) {
+        if (!pass) ecCut(ecFilter(ear), tri, 1, lim);
+        else if (pass === 1) { ear = ecCure(ecFilter(ear), tri); ecCut(ear, tri, 2, lim); }
+        else if (pass === 2) {
+          let a = ear;
+          do { let b = a.next.next; while (b !== a.prev) { if (a.i !== b.i && ecDiagonal(a, b)) { let c = ecSplit(a, b); a = ecFilter(a, a.next); c = ecFilter(c, c.next); ecCut(a, tri, 0, lim); ecCut(c, tri, 0, lim); return; } b = b.next; } a = a.next; } while (a !== ear);
+        }
+        break;
+      }
+    }
+  }
+  function ecBridge(hole, outer) {
+    let p = outer, qx = -Infinity, m = null; const hx = hole.x, hy = hole.y;
+    do {
+      if (hy <= p.y && hy >= p.next.y && p.next.y !== p.y) {
+        const x = p.x + (hy - p.y) * (p.next.x - p.x) / (p.next.y - p.y);
+        if (x <= hx && x > qx) { qx = x; m = p.x < p.next.x ? p : p.next; if (x === hx) return m; }
+      }
+      p = p.next;
+    } while (p !== outer);
+    if (!m) return null;
+    const stop = m, mx = m.x, my = m.y; let tanMin = Infinity; p = m;
+    do {
+      if (hx >= p.x && p.x >= mx && hx !== p.x && ecInTri(hy < my ? hx : qx, hy, mx, my, hy < my ? qx : hx, hy, p.x, p.y)) {
+        const tan = Math.abs(hy - p.y) / (hx - p.x);
+        if (ecLocal(p, hole) && (tan < tanMin || (tan === tanMin && (p.x > m.x || (p.x === m.x && ecArea(m.prev, m, p.prev) < 0 && ecArea(p.next, m, m.next) < 0))))) { m = p; tanMin = tan; }
+      }
+      p = p.next;
+    } while (p !== stop);
+    return m;
+  }
+  /* d: flat x, y of the outline followed by its holes; holes: index of the first point of each hole. Returns point indices, three per triangle. */
+  function earcut(d, holes) {
+    const tri = [], nh = holes ? holes.length : 0; let outer = ecList(d, 0, nh ? holes[0] * 2 : d.length, true);
+    if (!outer || outer.next === outer.prev) return tri;
+    if (nh) {
+      const queue = [];
+      for (let i = 0; i < nh; i++) {
+        const list = ecList(d, holes[i] * 2, i < nh - 1 ? holes[i + 1] * 2 : d.length, false); if (!list) continue;
+        if (list === list.next) list.st = true;
+        let p = list, left = list; do { if (p.x < left.x || (p.x === left.x && p.y < left.y)) left = p; p = p.next; } while (p !== list);
+        queue.push(left);
+      }
+      queue.sort(function (a, b) { return a.x - b.x; });
+      for (let i = 0; i < queue.length; i++) { const bridge = ecBridge(queue[i], outer); if (bridge) { const rev = ecSplit(bridge, queue[i]); ecFilter(rev, rev.next); outer = ecFilter(bridge, bridge.next); } }
+    }
+    ecCut(outer, tri, 0, { n: 40 * d.length + 2000 });
+    return tri;
+  }
+
+  function ringsOf(u8, g) {                         /* the rings of a polygon geometry as flat arrays of x, y */
+    const out = []; let cur = null, p = g[0], x = 0, y = 0, b, s; const e = g[1];
+    while (p < e) {
+      let c = 0; s = 0; do { b = u8[p++]; c |= (b & 127) << s; s += 7; } while (b & 128);
+      const id = c & 7; let k = c >>> 3; if (id === 7) continue; if (id !== 1 && id !== 2) break;
+      while (k-- > 0 && p < e) {
+        let v = 0; s = 0; do { b = u8[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); x += (v >>> 1) ^ -(v & 1);
+        v = 0; s = 0; do { b = u8[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); y += (v >>> 1) ^ -(v & 1);
+        if (id === 1) { cur = [x, y]; out.push(cur); } else if (cur) cur.push(x, y);
+      }
+    }
+    return out;
+  }
+  function inRing(R, x, y) {                        /* is the point inside the ring (flat x, y) */
+    let c = false;
+    for (let i = 0, n = R.length, j = n - 2; i < n; j = i, i += 2) { const yi = R[i + 1], yj = R[j + 1]; if ((yi > y) !== (yj > y) && x < (R[j] - R[i]) * (y - yi) / (yj - yi) + R[i]) c = !c; }
+    return c;
+  }
+  function inOuter(p, x, y) { return x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1 && inRing(p.r[0], x, y); }
+  function inPoly(p, x, y) { if (!inOuter(p, x, y)) return false; for (let k = 1; k < p.r.length; k++) if (inRing(p.r[k], x, y)) return false; return true; }
+  /* The building footprints of a data tile as polygons with holes, each with its heights. A building on the edge of two tiles
+     belongs to the one that holds its centre (own). The buildings that hold a landmark are marked, with all their parts, and the
+     tile's names learn the height of the roof they stand under. */
+  function footprints(T) {
+    if (T.fp) return T.fp;
+    const out = [], hid = []; let e = 4096; T.skyBudget = 0;
+    if (T.u8) for (let h = 0; h < 4; h++) for (let i = 0; i < T.bld[h].length; i++) {
+      const it = T.bld[h][i]; if (!it.hide && (!(it.h > it.mh) || it.h < 2)) continue;
+      const rings = ringsOf(T.u8, it.g); let cur = null, s0 = 0; e = it.e;
+      for (let r = 0; r < rings.length; r++) {
+        const R = rings[r]; let n = R.length; if (n >= 4 && R[0] === R[n - 2] && R[1] === R[n - 1]) { R.length = n - 2; n -= 2; }
+        if (n < 6) continue;
+        let a = ecRingArea(R, 0, n); if (a === 0) continue;
+        if (!s0) s0 = a > 0 ? 1 : -1;
+        /* outlines run clockwise on the map and holes the other way; a tile that has it the other way round is turned, so that walls face out */
+        if (s0 < 0) { for (let i = 0, j = n - 2; i < j; i += 2, j -= 2) { const tx = R[i], ty = R[i + 1]; R[i] = R[j]; R[i + 1] = R[j + 1]; R[j] = tx; R[j + 1] = ty; } a = -a; }
+        if (a > 0) {
+          let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let k = 0; k < n; k += 2) { if (R[k] < x0) x0 = R[k]; if (R[k] > x1) x1 = R[k]; if (R[k + 1] < y0) y0 = R[k + 1]; if (R[k + 1] > y1) y1 = R[k + 1]; }
+          const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+          if (Math.abs(a) < 12) { cur = null; continue; }
+          cur = { r: [R], n: n / 2, h: it.h, mh: Math.max(0, it.mh), col: it.col, e: it.e, x0: x0, y0: y0, x1: x1, y1: y1, cx: cx, cy: cy, lm: 0, tall: false,
+            own: cx >= 0 && cy >= 0 && cx < it.e && cy < it.e, cell: Math.max(0, Math.min(3, Math.floor(cy / it.e * 4))) * 4 + Math.max(0, Math.min(3, Math.floor(cx / it.e * 4))) };
+          (it.hide ? hid : out).push(cur);                               /* an outline that its parts replace is kept only to know which parts belong together */
+        } else if (cur) { cur.r.push(R); cur.n += n / 2; }
+      }
+    }
+    const n = Math.pow(2, T.z);
+    for (let i = 0; i < T.marks.length; i++) {                           /* landmarks: the building the point stands in, and every part of it */
+      const m = T.marks[i]; if (!m.build) continue; const x = m.x * e, y = m.y * e; let best = null;
+      for (let k = 0; k < out.length; k++) { const p = out[k]; if (inOuter(p, x, y)) { if (p.lm < m.fame) p.lm = m.fame; if (!best || p.h > best.h) best = p; } }
+      for (let k = 0; k < hid.length; k++) {
+        const o = hid[k]; if (!inOuter(o, x, y)) continue;
+        for (let j = 0; j < out.length; j++) { const p = out[j]; if (inOuter(o, p.cx, p.cy)) { if (p.lm < m.fame) p.lm = m.fame; if (!best || p.h > best.h) best = p; } }
+      }
+      if (best && m.label) {                                             /* its name stands on the highest part */
+        m.label[4] = Math.round(best.h); m.roofed = true;
+        if (!inPoly(best, x, y)) { m.label[0] = (T.x + best.cx / e) / n * 360 - 180; m.label[1] = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + best.cy / e) / n))) * 180 / PI; }
+      }
+    }
+    const roof = function (fx, fy) { const x = fx * e, y = fy * e; let h = 0; for (let k = 0; k < out.length; k++) { const p = out[k]; if (p.h > h && inPoly(p, x, y)) h = p.h; } return Math.round(h); };
+    T.labels.poi.forEach(function (q) { if (q.length > 7) q[5] = roof(q[6], q[7]); });
+    T.marks.forEach(function (m) { if (m.label && !m.roofed) m.label[4] = roof(m.x, m.y); });
+    T.fp = out; return out;
+  }
+  /* The tile's skyline: its landmarks, then its tallest buildings, within a budget of points. */
+  function skyline(T, budget) {
+    const fp = footprints(T); if (T.skyBudget === budget) return fp;
+    const tall = []; for (let i = 0; i < fp.length; i++) { const p = fp[i]; p.tall = false; if (p.own && (p.lm || p.h >= 35)) tall.push(p); }
+    tall.sort(function (a, b) { return (b.lm ? 1e5 + b.lm : b.h) - (a.lm ? 1e5 + a.lm : a.h); });
+    let used = 0; for (let i = 0; i < tall.length; i++) { used += tall[i].n * 5; if (used > budget) break; tall[i].tall = true; }
+    T.skyBudget = budget; return fp;
+  }
+  /* The triangles of one part of a tile: its skyline ('tall'), or every other building of one of its sixteen cells (0 to 15).
+     Positions are east, north and up from the tile's centre, in Earth radii, so they stay exact in single precision. */
+  function mesh(T, kind, budget) {
+    const list = skyline(T, budget).filter(function (p) { return p.own && (kind === 'tall' ? p.tall : (!p.tall && p.cell === kind)); });
+    let P = 0, H = 0; for (let i = 0; i < list.length; i++) { P += list[i].n; H += list[i].r.length - 1; }
+    if (!P) return null;
+    const RE = 6371008.8, n = Math.pow(2, T.z), lon0 = (T.x + 0.5) / n * 360 - 180, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + 0.5) / n)));
+    const s0 = Math.sin(lat0), c0 = Math.cos(lat0);
+    const pos = new Float32Array(P * 18), nrm = new Int8Array(P * 24), top = new Uint16Array(P * 6), col = new Uint8Array(P * 24), idx = new Uint32Array(P * 6 + (P + 2 * H) * 6), lin = new Float32Array(P * 6);
+    let v = 0, q = 0, lq = 0, maxH = 0;
+    for (let li = 0; li < list.length; li++) {
+      const p = list[li], np = p.n, flat = new Float64Array(np * 2), enu = new Float64Array(np * 3), holes = []; let k = 0;
+      for (let r = 0; r < p.r.length; r++) { if (r) holes.push(k); const R = p.r[r]; for (let j = 0; j < R.length; j += 2) { flat[k * 2] = R[j]; flat[k * 2 + 1] = R[j + 1]; k++; } }
+      for (let j = 0; j < np; j++) {
+        const la = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + flat[j * 2 + 1] / p.e) / n))), dl = ((T.x + flat[j * 2] / p.e) / n * 360 - 180 - lon0) * PI / 180, sl = Math.sin(la), cl = Math.cos(la), cd = Math.cos(dl);
+        enu[j * 3] = cl * Math.sin(dl); enu[j * 3 + 1] = c0 * sl - s0 * cl * cd; enu[j * 3 + 2] = s0 * sl + c0 * cl * cd - 1;
+      }
+      const zt = p.h / RE, zb = p.mh / RE, dm = Math.min(65535, Math.round(p.h * 10)); if (p.h > maxH) maxH = p.h;
+      let cr = 0, cg = 0, cb = 0, ca = 0;
+      if (p.col && /^#[0-9a-fA-F]{6}$/.test(p.col)) { cr = parseInt(p.col.slice(1, 3), 16); cg = parseInt(p.col.slice(3, 5), 16); cb = parseInt(p.col.slice(5, 7), 16); ca = 85; }
+      if (p.lm) ca += 170;                                               /* the fourth value says what the colour is: 85 a mapped colour, 170 a landmark, 255 both */
+      const vert = function (j, z, nx, ny, nz, t) { pos[v * 3] = enu[j * 3]; pos[v * 3 + 1] = enu[j * 3 + 1]; pos[v * 3 + 2] = enu[j * 3 + 2] + z; nrm[v * 4] = nx; nrm[v * 4 + 1] = ny; nrm[v * 4 + 2] = nz; nrm[v * 4 + 3] = t; top[v] = dm; col[v * 4] = cr; col[v * 4 + 1] = cg; col[v * 4 + 2] = cb; col[v * 4 + 3] = ca; return v++; };
+      let start = 0;
+      for (let r = 0; r < p.r.length; r++) {                             /* walls: one rectangle per edge, facing away from the building */
+        const cnt = p.r[r].length / 2;
+        for (let j = 0; j < cnt; j++) {
+          const a = start + j, b = start + (j + 1) % cnt, dx = flat[b * 2] - flat[a * 2], dy = flat[b * 2 + 1] - flat[a * 2 + 1], len = Math.hypot(dx, dy); if (!len) continue;
+          const nx = Math.round(dy / len * 127), ny = Math.round(dx / len * 127);
+          const v0 = vert(a, zb, nx, ny, 0, 0), v1 = vert(b, zb, nx, ny, 0, 0), v2 = vert(b, zt, nx, ny, 0, 127), v3 = vert(a, zt, nx, ny, 0, 127);
+          idx[q++] = v0; idx[q++] = v2; idx[q++] = v1; idx[q++] = v0; idx[q++] = v3; idx[q++] = v2;   /* counter-clockwise seen from outside: only that side is drawn */
+          lin[lq++] = enu[a * 3]; lin[lq++] = enu[a * 3 + 1]; lin[lq++] = enu[a * 3 + 2] + zt; lin[lq++] = enu[b * 3]; lin[lq++] = enu[b * 3 + 1]; lin[lq++] = enu[b * 3 + 2] + zt;
+        }
+        start += cnt;
+      }
+      const tri = earcut(flat, holes), r0 = v;                           /* the roof */
+      for (let j = 0; j < np; j++) vert(j, zt, 0, 0, 127, 127);
+      for (let j = 0; j + 2 < tri.length; j += 3) { idx[q++] = r0 + tri[j]; idx[q++] = r0 + tri[j + 2]; idx[q++] = r0 + tri[j + 1]; }
+      if (p.mh > 0) {                                                    /* a part that starts above the ground is closed underneath */
+        const b0 = v; for (let j = 0; j < np; j++) vert(j, zb, 0, 0, -127, 0);
+        for (let j = 0; j + 2 < tri.length; j += 3) { idx[q++] = b0 + tri[j]; idx[q++] = b0 + tri[j + 1]; idx[q++] = b0 + tri[j + 2]; }
+      }
+    }
+    return { pos: pos.slice(0, v * 3), nrm: nrm.slice(0, v * 4), top: top.slice(0, v), col: col.slice(0, v * 4), idx: idx.slice(0, q), lin: lin.slice(0, lq), count: list.length, maxH: maxH, lon0: lon0, lat0: lat0 * 180 / PI };
+  }
+  return { readTile: readTile, props: props, box: box, polylines: polylines, prepare: prepare, emptyTile: emptyTile, render: render, earcut: earcut, footprints: footprints, skyline: skyline, mesh: mesh };
 }
 
 /* The tile engine: fetches and keeps the data tiles, draws map tiles on request, and hands back their pixels and names.
@@ -232,7 +495,7 @@ function streetKit() {
 function streetEngine(kit, post, makeCanvas) {
   let tpl = null, lang = 'en', cap = 28, busy = false, cv = null, ctx = null;
   const clock = function () { return typeof performance !== 'undefined' ? performance.now() : Date.now(); };
-  const tiles = new Map(), loading = new Map(), jobs = new Map();
+  const tiles = new Map(), loading = new Map(), jobs = new Map(), shaped = [];
   function getData(z, x, y) {
     const key = z + '/' + x + '/' + y;
     if (tiles.has(key)) { const t = tiles.get(key); tiles.delete(key); tiles.set(key, t); return Promise.resolve(t); }
@@ -252,22 +515,35 @@ function streetEngine(kit, post, makeCanvas) {
     }, function (e) { loading.delete(key); throw e; });
     loading.set(key, p); return p;
   }
+  function keep(T) {                                /* decoded footprints are large: only the latest tiles keep theirs */
+    const at = shaped.indexOf(T); if (at >= 0) shaped.splice(at, 1); shaped.push(T);
+    while (shaped.length > (cap > 20 ? 12 : 6)) shaped.shift().fp = null;
+  }
   function dataOf(zv, x, y) { const dz = Math.max(0, zv - 14), n = Math.pow(2, zv - dz), dx = Math.floor(x / Math.pow(2, dz)); return [zv - dz, ((dx % n) + n) % n, Math.floor(y / Math.pow(2, dz))]; }
+  function need(j) { return j.t === 'mesh' ? [14, ((j.x % 16384) + 16384) % 16384, j.y] : dataOf(j.zv, j.x, j.y); }
   function pump() {
     if (busy || !jobs.size || !tpl) return;
     let job = null; jobs.forEach(function (j) { if (!job || j.prio < job.prio) job = j; });
-    busy = true; const d = dataOf(job.zv, job.x, job.y);
+    busy = true; const d = need(job);
     /* tiles of the next jobs start downloading while this one is drawn */
-    let ahead = 0; jobs.forEach(function (j) { if (j !== job && ahead < 3 && loading.size < 4) { const q = dataOf(j.zv, j.x, j.y); if (!tiles.has(q.join('/'))) { getData(q[0], q[1], q[2]).catch(function () {}); ahead++; } } });
+    let ahead = 0; jobs.forEach(function (j) { if (j !== job && ahead < 3 && loading.size < 4) { const q = need(j); if (!tiles.has(q.join('/'))) { getData(q[0], q[1], q[2]).catch(function () {}); ahead++; } } });
     getData(d[0], d[1], d[2]).then(function (T) {
       if (!jobs.has(job.id)) return;                                      /* cancelled while its data loaded */
       jobs.delete(job.id);
+      const t0 = clock();
+      if (job.t === 'mesh') {                                             /* buildings in three dimensions */
+        const g = kit.mesh(T, job.kind, job.budget); keep(T);
+        if (!g) post({ t: 'mesh', id: job.id, ok: true, empty: true });
+        else post({ t: 'mesh', id: job.id, ok: true, pos: g.pos.buffer, nrm: g.nrm.buffer, top: g.top.buffer, col: g.col.buffer, idx: g.idx.buffer, lin: g.lin.buffer, count: g.count, maxH: g.maxH, lon0: g.lon0, lat0: g.lat0, ms: clock() - t0 },
+          [g.pos.buffer, g.nrm.buffer, g.top.buffer, g.col.buffer, g.idx.buffer, g.lin.buffer]);
+        return;
+      }
       if (!cv) { cv = makeCanvas(512, 512); ctx = cv.getContext('2d', { willReadFrequently: true }); }
-      const n = Math.pow(2, job.zv), xw = ((job.x % n) + n) % n, t0 = clock();
+      const n = Math.pow(2, job.zv), xw = ((job.x % n) + n) % n;
       kit.render(ctx, T, job.zv, xw, job.y);
       const px = ctx.getImageData(0, 0, 512, 512).data;
       post({ t: 'tile', id: job.id, ok: true, px: px.buffer, features: T.count, ms: clock() - t0 }, [px.buffer]);
-    }).catch(function () { if (jobs.delete(job.id)) post({ t: 'tile', id: job.id, ok: false }); })
+    }).catch(function () { if (jobs.delete(job.id)) post({ t: job.t === 'mesh' ? 'mesh' : 'tile', id: job.id, ok: false }); })
       .then(function () { busy = false; pump(); });
   }
   return function handle(m) {
@@ -278,19 +554,22 @@ function streetEngine(kit, post, makeCanvas) {
         if (!j || !j.tiles || !j.tiles[0]) throw new Error('no tile address');
         tpl = j.tiles[0]; post({ t: 'ready', ok: true, maxzoom: j.maxzoom }); pump();
       }).catch(function (e) { post({ t: 'ready', ok: false, why: String(e && e.message || e) }); });
-    } else if (m.t === 'tile') { jobs.set(m.id, m); pump(); }
+    } else if (m.t === 'tile' || m.t === 'mesh') { jobs.set(m.id, m); pump(); }
     else if (m.t === 'prio') { const j = jobs.get(m.id); if (j) j.prio = m.prio; }
     else if (m.t === 'cancel') jobs.delete(m.id);
     else if (m.t === 'labels') {
       if (!tpl) { post({ t: 'labels', key: m.key, ok: false }); return; }
-      getData(m.z, m.x, m.y).then(function (T) { post({ t: 'labels', key: m.key, ok: true, labels: T.labels }); }, function () { post({ t: 'labels', key: m.key, ok: false }); });
+      getData(m.z, m.x, m.y).then(function (T) {
+        if (T.z === 14 && T.u8) { try { kit.footprints(T); keep(T); } catch (e) {} }   /* names that stand on a roof need the buildings first */
+        post({ t: 'labels', key: m.key, ok: true, labels: T.labels });
+      }, function () { post({ t: 'labels', key: m.key, ok: false }); });
     }
   };
 }
 
 /* The page's side of the engine: starts it (in a worker if possible), and matches answers to requests. */
 function streetService(o) {
-  const S = { ok: false, failed: false, worker: false, pending: new Map(), labelCb: new Map(), next: 1, done: 0, errors: 0, features: 0, ms: 0, msMax: 0 };
+  const S = { ok: false, failed: false, worker: false, pending: new Map(), labelCb: new Map(), next: 1, done: 0, errors: 0, features: 0, ms: 0, msMax: 0, meshes: 0, meshErrors: 0, meshMs: 0, meshMsMax: 0 };
   let send = null;
   function onMsg(m) {
     if (m.t === 'ready') { S.ok = !!m.ok; S.failed = !m.ok; if (o.onReady) o.onReady(S.ok); }
@@ -298,7 +577,12 @@ function streetService(o) {
       const cb = S.pending.get(m.id); S.pending.delete(m.id);
       if (m.ok) { S.done++; S.errors = 0; S.features = m.features || 0; S.ms += ((m.ms || 0) - S.ms) * 0.2; S.msMax = Math.max(S.msMax, m.ms || 0); } else S.errors++;
       if (cb) cb(m.ok ? new Uint8Array(m.px) : null);
-    } else if (m.t === 'labels') { const cb = S.labelCb.get(m.key); S.labelCb.delete(m.key); if (cb) cb(m.ok ? m.labels : null); }
+    } else if (m.t === 'mesh') {                                         /* a mesh that fails never counts against the map itself */
+      const cb = S.pending.get(m.id); S.pending.delete(m.id);
+      if (m.ok) { S.meshes++; if (m.ms) { S.meshMs += (m.ms - S.meshMs) * 0.2; S.meshMsMax = Math.max(S.meshMsMax, m.ms); } } else S.meshErrors++;
+      if (cb) cb(m.ok ? m : null);
+    }
+    else if (m.t === 'labels') { const cb = S.labelCb.get(m.key); S.labelCb.delete(m.key); if (cb) cb(m.ok ? m.labels : null); }
   }
   function inline() {
     const handle = streetEngine(streetKit(), function (m) { setTimeout(function () { onMsg(m); }, 0); }, function (w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
@@ -316,6 +600,7 @@ function streetService(o) {
   init();
   S.retry = function () { if (S.failed) { S.failed = false; init(); } };       /* the map server did not answer the first time: ask again */
   S.request = function (zv, x, y, prio, cb) { const id = S.next++; S.pending.set(id, cb); send({ t: 'tile', id: id, zv: zv, x: x, y: y, prio: prio }); return id; };
+  S.mesh = function (x, y, kind, budget, prio, cb) { const id = S.next++; S.pending.set(id, cb); send({ t: 'mesh', id: id, x: x, y: y, kind: kind, budget: budget, prio: prio }); return id; };
   S.prio = function (id, prio) { if (S.pending.has(id)) send({ t: 'prio', id: id, prio: prio }); };
   S.cancel = function (id) { if (S.pending.delete(id)) send({ t: 'cancel', id: id }); };
   S.labels = function (z, x, y, cb) { const key = z + '/' + x + '/' + y; if (S.labelCb.has(key)) return; S.labelCb.set(key, cb); send({ t: 'labels', key: key, z: z, x: x, y: y }); };

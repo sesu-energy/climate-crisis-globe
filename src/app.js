@@ -133,7 +133,7 @@ function nullGlobe() {
   let cb = null, last = performance.now();
   return {
     view: { auto: false }, layers: {}, pick: function () { return null; }, project: function (lon, lat, out) { out.x = out.y = 0; out.visible = false; return out; },
-    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, holdData: function () {}, loadSky: function () {}, imagery: function () { return null; }, streets: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
+    flyTo: function () { return Promise.resolve(false); }, startOpening: function () {}, holdData: function () {}, loadSky: function () {}, imagery: function () { return null; }, streets: function () { return null; }, buildings: function () { return null; }, altitudeKm: function () { return 0; }, defaultRange: function () { return 1; }, setFocus: function () {},
     resize: function () {}, setLayers: function () {}, setClimate: function () {}, setEmitters: function () {}, setPaused: function () {}, warm: function () {},
     pointScale: function () { return 1; }, emitterSize: function () { return 0; }, onFrame: function (f) { cb = f; },
     start: function () { requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (cb) cb(dt); }); }
@@ -207,7 +207,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   let globe = null, noGlobe = THREE ? '' : 'the three.js library could not be loaded from cdnjs.cloudflare.com';
   if (THREE) try {
     globe = createGlobe($('gl'), { img: im, wind: wind, cur: cur, vector: vector, countries: countries, maskData: maskData, baseTiles: baseTiles, tileBase: TILE_BASE,
-      fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce, labelCanvas: $('lbl'), noPatch: /[?&]patch=off/.test(location.search),
+      fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce, labelCanvas: $('lbl'), noPatch: /[?&]patch=off/.test(location.search), noBuildings: /[?&]buildings=off/.test(location.search),
       /* the street map below the imagery: OpenStreetMap data from OpenFreeMap; ?tiles=local reads a local copy for tests, ?streets=off leaves it out */
       streets: /[?&]streets=off/.test(location.search) ? null : { json: STREETS.json, tpl: TILE_BASE ? new URL('tiles/streets/', location.href).href + '{z}/{x}/{y}.pbf' : null,
         lang: (navigator.language || 'en').slice(0, 2).toLowerCase(), noWorker: /[?&]streets=inline/.test(location.search) } }, $('globearea'));
@@ -556,7 +556,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   globe.onFrame(function (dt) {
     if (S.playing) { S.year += S.speed * dt; if (S.year >= Y1) { S.year = Y1; setPlaying(false); } render(false); }
     placeMarkers();
-    if (++story.tick % 12 === 0) storyWatch(); if (story.tick % 20 === 0) { credit(); veilLegend(); }
+    if (++story.tick % 12 === 0) storyWatch(); if (story.tick % 20 === 0) { credit(); veilLegend(); tiltHint(); }
     if (hoverAt && !hov.hidden && ++hoverTick % 8 === 0) regionInfo(hoverAt[0], hoverAt[1]);       /* keep the card true while the globe turns or the year runs */
   });
 
@@ -659,11 +659,18 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const dv = globe.dataVisible ? globe.dataVisible() : 1, lg = $('legend'); lg.style.setProperty('--dv', dv.toFixed(2));
     if (!legendVeiled && dv < 0.04) { legendVeiled = true; lg.classList.add('veiled'); } else if (legendVeiled && dv > 0.1) { legendVeiled = false; lg.classList.remove('veiled'); }
   }
-  let hintTimer = 0;
+  let hintTimer = 0, hintHold = 0, tiltHinted = false;
   function showHint() { const h = $('hint'), im = globe.imagery(); if (!im || im.offline || tour.on) return; h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintTimer = setTimeout(hideHint, 11000); }
-  function hideHint() { const h = $('hint'); clearTimeout(hintTimer); if (h.hidden) return; h.classList.remove('on'); setTimeout(function () { h.hidden = true; }, 500); }
+  function hideHint(force) { const h = $('hint'); if (force !== true && performance.now() < hintHold) return; clearTimeout(hintTimer); if (h.hidden) return; h.classList.remove('on'); setTimeout(function () { h.hidden = true; }, 500); }
   $('hint-tour').addEventListener('click', function () { startTour(); });
-  $('hint-x').addEventListener('click', hideHint);
+  $('hint-x').addEventListener('click', function () { hideHint(true); });
+  function tiltHint() {                           /* once, when the buildings first stand up: how to look around them */
+    const b = globe.buildings ? globe.buildings() : null;
+    if (tiltHinted || !b || b.shown < 1 || b.G < 0.7 || tour.on || !(window.matchMedia && window.matchMedia('(pointer: fine)').matches)) return;
+    tiltHinted = true; clearTimeout(hintTimer); const h = $('hint');
+    h.querySelector('span').textContent = 'Buildings stand up from here. Right-drag or Shift-drag to tilt and turn.'; $('hint-tour').hidden = true;
+    h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintHold = performance.now() + 6000; hintTimer = setTimeout(function () { hideHint(true); }, 12000);
+  }
 
   /* ---- controls ---- */
   $('play').addEventListener('click', function () { if (!S.playing && S.year >= Y1 - 0.5) S.year = Y0; setPlaying(!S.playing); });

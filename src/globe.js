@@ -785,7 +785,7 @@ function createGlobe(canvas, A, stageEl) {
     camera.setViewOffset(width, height, width / 2 - focus.x, height / 2 - focus.y, width, height); camera.updateProjectionMatrix();
   }
   /* the view leans toward the horizon as it comes down, and straightens a little again over the street map, where a map reads best */
-  function autoTilt(r) { const k = 1 - smooth(0.012, 0.42, r); return 52 * Math.pow(k, 1.3) * (1 - 0.3 * smooth(0.006, 0.0008, r)); }
+  function autoTilt(r) { const k = 1 - smooth(0.012, 0.42, r); return 52 * Math.pow(k, 1.3) * (1 - 0.15 * smooth(0.006, 0.0008, r)); }
   function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function groundDegPerPx() { return view.range * 2 * Math.tan(camera.fov * DEG / 2) / height / DEG; }
 
@@ -871,32 +871,58 @@ function createGlobe(canvas, A, stageEl) {
   if (lab.cv) lab.ctx = lab.cv.getContext('2d');
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lab.sprites.clear(); });   /* names drawn before the page's font arrived are drawn again */
   const LFONT = '"IBM Plex Sans","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
-  const LSTYLE = { place1: ['600 15px ', '#f6f9ff'], place2: ['600 13px ', '#edf3ff'], road1: ['500 12px ', '#e3ecfa'], road2: ['500 11px ', '#b9c8de'], poi: ['500 11px ', '#a9c4e6'], water: ['italic 500 12px ', '#86b9ea'] };
+  const LSTYLE = { place1: ['600 15px ', '#f6f9ff'], place2: ['600 13px ', '#edf3ff'], road1: ['500 12px ', '#e3ecfa'], road2: ['500 11px ', '#b9c8de'], poi: ['500 11px ', '#a9c4e6'], water: ['italic 500 12px ', '#86b9ea'], lm: ['700 12.5px ', '#ffe7b5'], st: ['600 11.5px ', '#dce9ff'] };
   const PLACE_Z = { city: [0, 13], town: [0, 14], suburb: [11, 15], quarter: [13, 16], neighbourhood: [15, 17], village: [12, 16], hamlet: [13, 16], isolated_dwelling: [14, 17], airport: [11, 15], island: [10, 15], islet: [13, 17] };
   const ROAD_Z = [17, 17, 15, 14, 13, 12, 12, 12];
-  function labelSprite(text, style, dot) {         /* a name is drawn once, with a dark halo, and then stamped */
+  function labelSprite(text, style, dot) {         /* a name is drawn once, with a dark halo, and then stamped. dot 1: a point above the name; dot 2: a landmark's pin below it; dot 3: a station's */
     const key = style + '|' + text; let sp = lab.sprites.get(key); if (sp) return sp;
-    const st = LSTYLE[style], c = document.createElement('canvas'), x = c.getContext('2d'), k = lab.k;
-    x.font = st[0] + LFONT; const w = Math.ceil(x.measureText(text).width) + 10, h = dot ? 31 : 22, ty = dot ? 20 : 11;
+    const st = LSTYLE[style], c = document.createElement('canvas'), x = c.getContext('2d'), k = lab.k, pin = dot >= 2;
+    x.font = st[0] + LFONT; const w = Math.ceil(x.measureText(text).width) + 10, h = pin ? 34 : dot ? 31 : 22, ty = pin ? 11 : dot ? 20 : 11;
     c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); x.scale(k, k); x.font = st[0] + LFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    if (dot) { x.beginPath(); x.arc(w / 2, 4.5, 2.4, 0, 6.2832); x.fillStyle = '#7fe0ff'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.stroke(); }
+    if (pin) {
+      x.lineCap = 'round'; x.beginPath(); x.moveTo(w / 2, 21); x.lineTo(w / 2, 26.5); x.lineWidth = 3.4; x.strokeStyle = 'rgba(6,11,20,0.85)'; x.stroke(); x.lineWidth = 1.4; x.strokeStyle = dot === 3 ? '#9cc4f5' : '#ffd98f'; x.stroke();
+      x.beginPath(); x.arc(w / 2, 29.5, dot === 3 ? 3.4 : 3.8, 0, 6.2832); x.fillStyle = 'rgba(6,11,20,0.9)'; x.fill();
+      x.beginPath(); x.arc(w / 2, 29.5, dot === 3 ? 2.1 : 2.8, 0, 6.2832); x.fillStyle = dot === 3 ? '#f4f8ff' : '#ffcf70'; x.fill(); if (dot === 3) { x.lineWidth = 1.5; x.strokeStyle = '#5b9ee8'; x.stroke(); }
+    } else if (dot) { x.beginPath(); x.arc(w / 2, 4.5, 2.4, 0, 6.2832); x.fillStyle = '#7fe0ff'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.stroke(); }
     x.lineWidth = 3.2; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.strokeText(text, w / 2, ty); x.fillStyle = st[1]; x.fillText(text, w / 2, ty);
-    sp = { c: c, w: w, h: h, ay: dot ? 4.5 : 11 }; lab.sprites.set(key, sp); if (lab.sprites.size > 500) lab.sprites.delete(lab.sprites.keys().next().value); return sp;
+    sp = { c: c, w: w, h: h, ay: pin ? 29.5 : dot ? 4.5 : 11 }; lab.sprites.set(key, sp); if (lab.sprites.size > 500) lab.sprites.delete(lab.sprites.keys().next().value); return sp;
+  }
+  function labelTile(z, x, y) {                    /* the names of a data tile, asked for once */
+    const k = z + '/' + x + '/' + y, T = lab.tiles.get(k); if (T) return T;
+    if (!lab.asked.has(k)) {
+      lab.asked.add(k);
+      street.svc.labels(z, x, y, function (L) {
+        if (!L) { setTimeout(function () { lab.asked.delete(k); }, 30000); return; }             /* no answer: ask again in a while, not every frame */
+        lab.asked.delete(k); lab.tiles.set(k, L); if (lab.tiles.size > 60) lab.tiles.delete(lab.tiles.keys().next().value);
+      });
+    }
+    return null;
   }
   function labelCandidates(fine) {                 /* the names of the data tiles around the point in view that belong to this zoom, most important first */
-    const zd = Math.min(STREETS.dataZ, fine), n = Math.pow(2, zd), cx = Math.floor(mercX(((view.lon + 180) % 360 + 360) % 360 - 180) * n), cy = Math.floor(mercY(Math.max(-85, Math.min(85, view.lat))) * n);
-    const have = []; let key = fine + ':';
+    const zd = Math.min(STREETS.dataZ, fine), n = Math.pow(2, zd), wl = ((view.lon + 180) % 360 + 360) % 360 - 180, wy = mercY(Math.max(-85, Math.min(85, view.lat)));
+    const cx = Math.floor(mercX(wl) * n), cy = Math.floor(wy * n), have = []; let key = fine + ':';
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = wrapIdx(cx + dx, n), y = cy + dy; if (y < 0 || y >= n) continue;
-      const k = zd + '/' + x + '/' + y, T = lab.tiles.get(k);
-      if (T) { have.push(T); key += k + ' '; }
-      else if (!lab.asked.has(k)) {
-        lab.asked.add(k);
-        street.svc.labels(zd, x, y, function (L) { lab.asked.delete(k); if (L) { lab.tiles.set(k, L); if (lab.tiles.size > 60) lab.tiles.delete(lab.tiles.keys().next().value); } });
+      const T = labelTile(zd, x, y); if (T) { have.push(T); key += zd + '/' + x + '/' + y + ' '; }
+    }
+    /* landmarks come from the tiles the buildings come from, as soon as these stand: few from afar, more close by */
+    const marks = [], nL = fine <= 14 ? 12 : fine === 15 ? 20 : fine === 16 ? 30 : 40;
+    if (fine >= 13 && view.range < B3_ON && !A.noBuildings) {
+      /* chosen again whenever the view has moved a few hundred metres or the distance has changed: near ones count for more */
+      const m = 16384, mx = Math.floor(mercX(wl) * m), my = Math.floor(wy * m); key += '|' + nL + ':' + Math.floor(mercX(wl) * m * 8) + ',' + Math.floor(wy * m * 8) + ':' + Math.round(Math.log(view.range) * 3) + ':';
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = wrapIdx(mx + dx, m), y = my + dy; if (y < 0 || y >= m) continue;
+        const T = labelTile(14, x, y); if (T && T.lm) { marks.push(T); key += x + '/' + y + ' '; }
       }
     }
     if (key === lab.candKey) return;
-    lab.candKey = key; const out = [];
+    lab.candKey = key; const out = [], named = {}, reach = Math.max(700, view.range * 6371008.8 * 0.45), cl = Math.cos(view.lat * DEG);
+    marks.forEach(function (T) {
+      for (let i = 0; i < T.lm.length && i < nL; i++) {
+        const q = T.lm[i], d = Math.hypot((((q[0] - view.lon) % 360 + 540) % 360 - 180) * cl, q[1] - view.lat) * 111195, near = q[3] / (1 + (d / reach) * (d / reach)); named[q[2]] = 1;
+        out.push({ id: 'L' + q[2] + q[0].toFixed(4), text: q[2], name: q[2], style: q[5] ? 'st' : 'lm', dot: q[5] ? 3 : 2, lm: !q[5], st: !!q[5], lon: q[0], lat: q[1], h: q[4], tall: true, prio: -1 - near * 0.001 });
+      }
+    });
     have.forEach(function (T) {
       T.place.forEach(function (q) { const zr = PLACE_Z[q[3]]; if (zr && fine >= zr[0] && fine <= zr[1]) out.push({ id: 'p' + q[2] + q[0].toFixed(4), text: q[2], style: q[3] === 'quarter' || q[3] === 'neighbourhood' || q[3] === 'hamlet' ? 'place2' : 'place1', lon: q[0], lat: q[1], prio: q[4] * 0.01 }); });
       T.water.forEach(function (q) { out.push({ id: 'w' + q[2] + q[0].toFixed(4), text: q[2], style: 'water', lon: q[0], lat: q[1], prio: 1.5 }); });
@@ -905,13 +931,16 @@ function createGlobe(canvas, A, stageEl) {
         const ab = Math.hypot((q[6] - q[4]) * Math.cos(q[3] * DEG), q[7] - q[5]) * 111195;
         out.push({ id: 'r' + q[0] + q[2].toFixed(4), text: q[0], style: q[1] >= 4 ? 'road1' : 'road2', lon: q[2], lat: q[3], prio: 1 + (7 - q[1]) * 0.1 - Math.min(0.09, q[8] / 1e5), road: [q[4], q[5], q[6], q[7], ab > 0 ? q[8] / ab : 1] });
       });
-      T.poi.forEach(function (q) { const pk = q[3] === 'peak'; if (pk ? fine >= 12 : (fine >= 15 && q[4] <= (fine === 15 ? 3 : fine === 16 ? 8 : 60))) out.push({ id: 'i' + q[2] + q[0].toFixed(4), text: q[2], style: 'poi', dot: true, lon: q[0], lat: q[1], prio: 2 + q[4] * 0.01 }); });
+      T.poi.forEach(function (q) {
+        const pk = q[3] === 'peak'; if (named[q[2]] || !(pk ? fine >= 12 : (fine >= 15 && q[4] <= (fine === 15 ? 3 : fine === 16 ? 8 : 60)))) return;
+        out.push({ id: 'i' + q[2] + q[0].toFixed(4), text: q[2], name: q[2], style: 'poi', dot: 1, lon: q[0], lat: q[1], h: q[5] || 0, tall: q[5] >= 35, prio: 2 + q[4] * 0.01 });
+      });
     });
     out.sort(function (a, b) { return a.prio - b.prio; }); lab.cand = out;
   }
   const lv = new THREE.Vector3(), lq = [0, 0];
-  function labelPoint(lon, lat, out) {              /* screen position of a point on the ground, false when it is over the horizon or off the canvas */
-    ll2v(lon, lat, 1, lv); if (lv.dot(camera.position) < 1) return false;
+  function labelPoint(lon, lat, out, r) {           /* screen position of a point on the ground (or, with r, above it), false when it is over the horizon or off the canvas */
+    ll2v(lon, lat, r || 1, lv); if (lv.dot(camera.position) < 1) return false;
     lv.project(camera); if (lv.z > 1 || lv.z < -1) return false;
     out[0] = (lv.x * 0.5 + 0.5) * width; out[1] = (-lv.y * 0.5 + 0.5) * height; return true;
   }
@@ -922,10 +951,18 @@ function createGlobe(canvas, A, stageEl) {
     lab.shown.forEach(function (e) { e.on = false; });
     if (on) {
       labelCandidates(fine);
-      const boxes = [], roadAt = {}; let count = 0;
+      const boxes = [], roadAt = {}, nameAt = {}; let count = 0, marks = 0, stops = 0;
+      const few = SMALL ? 0.6 : 1, lmMax = Math.round((fine <= 13 ? 6 : fine === 14 ? 9 : fine === 15 ? 12 : 14) * few), stMax = Math.round((fine <= 13 ? 3 : fine === 14 ? 5 : 7) * few);   /* landmarks and stations at a time */
       const place = function (c) {
-        if (count >= lab.max || !labelPoint(c.lon, c.lat, lq)) return;
-        const x = lq[0], y = lq[1]; if (x < -40 || y < -20 || x > width + 40 || y > height + 20) return;
+        if (count >= lab.max || (c.lm && marks >= lmMax) || (c.st && stops >= stMax)) return;
+        /* a name that belongs to a building stands on its roof, and rises with it */
+        const rise = c.h ? c.h / 6371008.8 * roofRise(c.lon, c.lat, c.tall) : 0, top = c.dot >= 2 ? 96 : 70;
+        let seen = labelPoint(c.lon, c.lat, lq, 1 + rise), x = lq[0], y = lq[1];
+        if (rise > 0 && (!seen || y < top)) {                             /* a roof above the top of the screen: the name comes down the building to where it can be read */
+          const xr = x, yr = y, roof = seen; seen = labelPoint(c.lon, c.lat, lq);
+          if (seen && lq[1] > top) { x = roof ? xr + (lq[0] - xr) * (top - yr) / (lq[1] - yr) : lq[0]; y = top; } else if (seen && !roof) { x = lq[0]; y = lq[1]; } else { x = xr; y = yr; seen = roof; }
+        }
+        if (!seen || x < -40 || y < -20 || x > width + 40 || y > height + 20) return;
         const sp = labelSprite(c.text, c.style, c.dot); let ang = 0, hw = sp.w / 2, hh = 11;
         if (c.road) {
           if (!labelPoint(c.road[0], c.road[1], lq)) return; const xa = lq[0], ya = lq[1];
@@ -935,10 +972,12 @@ function createGlobe(canvas, A, stageEl) {
           const ca = Math.abs(Math.cos(ang)), sa = Math.abs(Math.sin(ang)); hw = ca * sp.w / 2 + sa * 11; hh = sa * sp.w / 2 + ca * 11;
           const prev = roadAt[c.text]; if (prev) for (let i = 0; i < prev.length; i += 2) if (Math.hypot(prev[i] - x, prev[i + 1] - y) < 260) return;
         }
-        const y0 = c.dot ? y - 6 : y - hh, y1 = c.dot ? y + 27 : y + hh;
+        if (c.name) { const prev = nameAt[c.name]; if (prev) for (let i = 0; i < prev.length; i += 2) if (Math.hypot(prev[i] - x, prev[i + 1] - y) < 320) return; }   /* one station, several lines: named once */
+        const y0 = c.dot >= 2 ? y - 32 : c.dot ? y - 6 : y - hh, y1 = c.dot >= 2 ? y + 4 : c.dot ? y + 27 : y + hh;
         for (let i = 0; i < boxes.length; i += 4) if (x - hw < boxes[i + 2] && x + hw > boxes[i] && y0 < boxes[i + 3] && y1 > boxes[i + 1]) return;
         boxes.push(x - hw - 3, y0 - 2, x + hw + 3, y1 + 2); count++;
         if (c.road) (roadAt[c.text] = roadAt[c.text] || []).push(x, y);
+        if (c.name) (nameAt[c.name] = nameAt[c.name] || []).push(x, y); if (c.lm) marks++; else if (c.st) stops++;
         let e = lab.shown.get(c.id); if (!e) { e = { a: 0 }; lab.shown.set(c.id, e); }
         e.on = true; e.x = x; e.y = y; e.ang = ang; e.sp = sp;
       };
@@ -956,6 +995,139 @@ function createGlobe(canvas, A, stageEl) {
       ctx.drawImage(e.sp.c, -e.sp.w / 2, -e.sp.ay, e.sp.w, e.sp.h); lab.dirty = true;
     });
     ctx.globalAlpha = 1;
+  }
+
+  /* ---- buildings in three dimensions ----
+     Below about 12 km the buildings of the street map stand up. The street engine turns the footprints of a data tile into
+     triangles: the tile's skyline (its tallest buildings) for the tiles around the point in view, and, close to the ground, every
+     other building of the cells near that point. A mesh is stored relative to the centre of its tile, like the ground patch, so
+     it holds to millimetres; it rises from the map when it arrives and sinks back when the view pulls away. */
+  const B3_ON = 0.0021, B3_FULL = 0.0013, B3_NEAR = 0.00065, B3_JOBS = SMALL ? 2 : 4, B3_BUDGET = SMALL ? 16000 : 45000, B3_POINTS = SMALL ? 260000 : 1500000;
+  const b3 = { items: new Map(), G: 0, tick: 0, pass: 0, jobs: 0, verts: 0, shown: 0, queue: [], cellAvg: 9000, cells: 0 };
+  const b3U = { uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() } };
+  const b3Mat = new THREE.ShaderMaterial({
+    uniforms: b3U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,   /* outer faces only: a building the camera stands in does not block the view */
+    vertexShader: [
+      /* aN: the face normal (east, north, up) and 0 at the foot of a wall, 1 at its top; aTop: the building's height in decimetres;
+         aCol: its mapped colour, and in the fourth value what it is: a third for a mapped colour, two thirds for a landmark, one for both */
+      'attribute vec4 aN; attribute float aTop; attribute vec4 aCol; uniform vec3 uL; varying vec3 vC; varying float vD;',
+      'void main(){',
+      '  vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vD = length(mv.xyz);',
+      '  float top = aTop * 0.1, roof = step(0.5, aN.z), kind = aCol.a * 3.0, lm = step(1.5, kind), mapped = step(0.5, kind) * (1.0 - step(1.5, kind)) + step(2.5, kind);',
+      '  vec3 base = mix(vec3(0.150, 0.215, 0.335), vec3(0.47, 0.63, 0.90), smoothstep(6.0, 170.0, top));',
+      '  base = mix(base, aCol.rgb * 0.8 + 0.06, 0.5 * mapped);',
+      '  base = mix(base, vec3(1.0, 0.79, 0.50), 0.66 * lm) * (1.0 + 0.10 * lm);                     /* landmarks stand out in a warm light */',
+      '  float up = position.z * 6371008.8;                                                          /* metres above the ground: walls darken towards the street, upper parts do not */',
+      '  float lit = mix(0.50 + 0.46 * max(dot(aN.xyz, uL), 0.0), 1.12, roof) * mix(mix(0.58, 1.0, smoothstep(0.0, clamp(top * 0.6, 5.0, 48.0), up)), 1.0, roof);',
+      '  vC = base * lit;',
+      '}'].join('\n'),
+    fragmentShader: ['uniform float uFog, uCamH; uniform vec3 uFogCol; varying vec3 vC; varying float vD;',
+      'void main(){ vec3 c = vC; if (uFog > 0.002) { float fd = vD / max(uCamH, 1e-6); c = mix(c, uFogCol, uFog * (1.0 - exp(-pow(fd / 7.0, 2.0)))); } gl_FragColor = vec4(c, 1.0); }'].join('\n')
+  });
+  const b3LineMat = new THREE.ShaderMaterial({
+    uniforms: b3U, transparent: true, depthWrite: false,
+    vertexShader: 'varying float vD; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vD = length(mv.xyz); }',
+    fragmentShader: 'uniform float uFog, uCamH; uniform vec3 uFogCol; varying float vD; void main(){ float fd = vD / max(uCamH, 1e-6), f = uFog * (1.0 - exp(-pow(fd / 7.0, 2.0))); gl_FragColor = vec4(mix(vec3(0.72, 0.84, 1.0), uFogCol, f), 0.5 * (1.0 - f)); }'
+  });
+  function addBuilding(it, m) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.pos), 3));
+    g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(m.nrm), 4, true));
+    g.setAttribute('aTop', new THREE.BufferAttribute(new Uint16Array(m.top), 1, false));
+    g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(m.col), 4, true));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(m.idx), 1)); g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, b3Mat); mesh.matrixAutoUpdate = false; mesh.renderOrder = 0.5; mesh.visible = false; scene.add(mesh);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.lin), 3)); lg.computeBoundingSphere();
+    const line = new THREE.LineSegments(lg, b3LineMat); line.matrixAutoUpdate = false; line.renderOrder = 1.5; line.visible = false; scene.add(line);
+    const lo = m.lon0 * DEG, la = m.lat0 * DEG;                           /* axes east, north and up at the centre of the mesh's tile */
+    it.C = ll2v(m.lon0, m.lat0, 1, new THREE.Vector3()); it.E = new THREE.Vector3(-Math.sin(lo), 0, -Math.cos(lo)); it.N = new THREE.Vector3(-Math.sin(la) * Math.cos(lo), Math.cos(la), Math.sin(la) * Math.sin(lo));
+    it.mesh = mesh; it.line = line; it.verts = m.pos.byteLength / 12; it.maxH = m.maxH; b3.verts += it.verts; it.state = 2; it.grow = A.reduceMotion ? 1 : 0;
+    if (it.kind !== 'tall') { b3.cells++; b3.cellAvg += (it.verts - b3.cellAvg) / Math.min(b3.cells, 30); }
+  }
+  function dropBuilding(it) {
+    if (it.job) { street.svc.cancel(it.job); it.job = 0; b3.jobs--; }
+    if (it.mesh) { scene.remove(it.mesh); scene.remove(it.line); it.mesh.geometry.dispose(); it.line.geometry.dispose(); b3.verts -= it.verts; it.mesh = it.line = null; }
+    it.g = 0;
+  }
+  function requestBuilding(it) {
+    it.state = 1; b3.jobs++;
+    it.job = street.svc.mesh(it.x, it.y, it.kind, B3_BUDGET, it.prio, function (m) {
+      it.job = 0; b3.jobs--;
+      if (b3.items.get(it.key) === it) {                                   /* else: forgotten while it was built */
+        if (!m) { it.fails = (it.fails || 0) + 1; it.state = 0; it.retry = performance.now() + Math.min(60000, 8000 * it.fails); }   /* no answer: asked again, more and more slowly */
+        else if (m.empty) it.state = 3;                                    /* no buildings here */
+        else addBuilding(it, m);
+      }
+      pumpBuildings();
+    });
+  }
+  function pumpBuildings() {                        /* the nearest waiting part next, a few at a time */
+    const now = performance.now();
+    while (b3.jobs < B3_JOBS && b3.queue.length) { const it = b3.queue.shift(); if (it.state === 0 && now > it.retry && b3.items.get(it.key) === it) requestBuilding(it); }
+  }
+  const b3u = new THREE.Vector3();
+  function updateBuildings(dt, now) {
+    const svc = street.svc, on = !!svc && svc.ok && street.want && !street.down && !A.noBuildings;
+    const goal = on ? smooth(B3_ON, B3_FULL, view.range) : 0; b3.tick++;
+    b3.G = A.reduceMotion ? goal : b3.G + (goal - b3.G) * Math.min(1, dt * 7); if (Math.abs(goal - b3.G) < 0.002) b3.G = goal;   /* follows the distance; eases when the map is switched off or on */
+    if (on && goal > 0 && b3.tick % 6 === 0 && !(view.fly && view.fly.t < 0.82)) {
+      const n = 16384, ax = mercX(((view.lon + 180) % 360 + 360) % 360 - 180) * n, ay = mercY(Math.max(-85, Math.min(85, view.lat))) * n, tx = Math.floor(ax), ty = Math.floor(ay), want = [];
+      /* skylines: the nine data tiles around the point in view (the four nearest on small screens) */
+      const x0 = SMALL ? (ax - tx < 0.5 ? -1 : 0) : -1, x1 = SMALL ? x0 + 1 : 1, y0 = SMALL ? (ay - ty < 0.5 ? -1 : 0) : -1, y1 = SMALL ? y0 + 1 : 1;
+      for (let dy = y0; dy <= y1; dy++) for (let dx = x0; dx <= x1; dx++) { const y = ty + dy; if (y >= 0 && y < n) want.push([wrapIdx(tx + dx, n), y, 'tall', 2 + Math.hypot(tx + dx + 0.5 - ax, y + 0.5 - ay)]); }
+      /* close to the ground: every other building, cell by cell (a quarter of a tile across) outwards from the point in view,
+         as far as the reach and a budget of points allow; the reach stays inside the tiles of the skylines */
+      if (view.range < B3_NEAR) {
+        /* the ground the eye sees begins between it and the point in view: the count starts a quarter of the way back towards the eye */
+        const eye = camera.position, el = eye.length() || 1, ex = mercX(Math.atan2(-eye.z, eye.x) / DEG) * n, ey = mercY(Math.max(-85, Math.min(85, Math.asin(Math.max(-1, Math.min(1, eye.y / el))) / DEG))) * n;
+        let bx = ex - ax, by = ey - ay; if (bx > n / 2) bx -= n; else if (bx < -n / 2) bx += n; const back = Math.hypot(bx, by), pull = back > 1e-9 ? Math.min(0.25, 0.6 / back) : 0;
+        const cellM = 2 * Math.PI * 6371008.8 * Math.cos(view.lat * DEG) / 65536, cx = (ax + bx * pull) * 4, cy = (ay + by * pull) * 4, cells = [];
+        const rad = SMALL ? Math.min(1.6, Math.max(300, Math.min(700, view.range * 6371008.8 * 1.5)) / cellM) : Math.min(4, Math.max(500, Math.min(2600, view.range * 6371008.8 * 2.4)) / cellM);
+        for (let j = Math.floor(cy - rad); j <= Math.floor(cy + rad); j++) for (let i = Math.floor(cx - rad); i <= Math.floor(cx + rad); i++) {
+          const d = Math.hypot(Math.max(i - cx, 0, cx - i - 1), Math.max(j - cy, 0, cy - j - 1)); if (j < 0 || j >= n * 4 || d > rad) continue;
+          cells.push([wrapIdx(i >> 2, n), j >> 2, (j & 3) * 4 + (wrapIdx(i, n * 4) & 3), 2.6 + d]);
+        }
+        cells.sort(function (a, b) { return a[3] - b[3]; });
+        let sum = 0; const room = B3_POINTS * (0.45 + 0.55 * load);
+        for (let i = 0; i < cells.length; i++) {
+          const it = b3.items.get(cells[i][0] + '/' + cells[i][1] + '/' + cells[i][2]);
+          sum += it && it.mesh ? it.verts : it && it.state === 3 ? 0 : b3.cellAvg;                 /* a cell not built yet counts as an average one */
+          if (sum > room && i > 3) break; want.push(cells[i]);
+        }
+      }
+      want.sort(function (a, b) { return a[3] - b[3]; }); b3.queue.length = 0; b3.pass++;
+      for (let i = 0; i < want.length; i++) {
+        const w = want[i], key = w[0] + '/' + w[1] + '/' + w[2]; let it = b3.items.get(key);
+        if (!it) { it = { key: key, x: w[0], y: w[1], kind: w[2], state: 0, grow: 0, g: 0, last: now, pass: 0, prio: w[3], mesh: null, line: null, verts: 0, job: 0, retry: 0 }; b3.items.set(key, it); }
+        it.last = now; it.pass = b3.pass; it.prio = w[3];
+        if (it.state === 0) b3.queue.push(it);
+      }
+      pumpBuildings();
+    }
+    if (b3.tick % 30 === 0) {                        /* forget what has not been wanted for a while, sooner when much is held */
+      const keep = (b3.items.size > 110 || b3.verts > B3_POINTS * 1.6) ? 6000 : 40000;
+      b3.items.forEach(function (it, key) { if (now - it.last > keep) { dropBuilding(it); b3.items.delete(key); } });
+    }
+    let shown = 0;
+    b3.items.forEach(function (it) {
+      if (!it.mesh) return;
+      it.grow = Math.max(0, Math.min(1, it.grow + (it.pass === b3.pass ? dt / 1.1 : -dt / 0.7)));   /* wanted at the last count: rise; else sink */
+      const g = b3.G * (1 - Math.pow(1 - it.grow, 3)), vis = g > 0.004; it.g = g;
+      if (it.mesh.visible !== vis) { it.mesh.visible = vis; it.line.visible = vis; }
+      if (!vis) return; shown++;
+      it.mesh.matrix.makeBasis(it.E, it.N, b3u.copy(it.C).multiplyScalar(g)).setPosition(it.C); it.mesh.matrixWorldNeedsUpdate = true;
+      it.line.matrix.copy(it.mesh.matrix); it.line.matrixWorldNeedsUpdate = true;
+    });
+    b3.shown = shown;
+    b3U.uCamH.value = Math.max(camera.position.length() - 1, 1e-7);
+    const k = (0.32 + 0.8 * Math.max(0, Math.min(1, T0.dot(U.uSun.value) * 0.6 + 0.45))) * 0.55; b3U.uFogCol.value.set(0.30 * k, 0.54 * k, k);
+  }
+  /* how far the building under a name has risen: 0 on the flat map, 1 when it stands; tall ones and landmarks are in the tile's skyline */
+  function roofRise(lon, lat, tall) {
+    const n = 16384, ax = mercX(((lon + 180) % 360 + 360) % 360 - 180) * n, ay = mercY(Math.max(-85, Math.min(85, lat))) * n, tx = Math.floor(ax), ty = Math.floor(ay);
+    let it = b3.items.get(tx + '/' + ty + '/tall'), g = tall && it ? it.g || 0 : 0;
+    if (g < 1) { it = b3.items.get(tx + '/' + ty + '/' + ((Math.floor(ay * 4) & 3) * 4 + (Math.floor(ax * 4) & 3))); if (it && it.g > g) g = it.g; }
+    return g;
   }
 
   /* ---- flights: along the great circle, rising when the hop is long, settling at the new distance ---- */
@@ -994,7 +1166,7 @@ function createGlobe(canvas, A, stageEl) {
     camera.position.set(T0.x * (1 + view.range * Math.cos(t)) - hx * view.range * Math.sin(t), T0.y * (1 + view.range * Math.cos(t)) - hy * view.range * Math.sin(t), T0.z * (1 + view.range * Math.cos(t)) - hz * view.range * Math.sin(t));
     camera.up.set(hx, hy, hz); camera.lookAt(T0);
     const alt = camera.position.length() - 1;
-    camera.near = Math.max(2e-6, alt * 0.3); camera.far = camera.position.length() + 1.2; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    camera.near = Math.max(2e-6, alt * (view.range < 0.0025 ? 0.06 : 0.3)); camera.far = camera.position.length() + 1.2; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     /* the ground patch sits at the point in view, with its axes east, north and up */
     patch.matrix.makeBasis(Ee, Nn, T0).setPosition(T0); patch.matrixWorldNeedsUpdate = true;
     U.uA.value.set(Math.sin(la), Math.cos(la), (((view.lon + 180) % 360 + 360) % 360 - 180) * DEG, la);
@@ -1089,6 +1261,7 @@ function createGlobe(canvas, A, stageEl) {
     U.tS2.value = so[2].rt.texture; U.tJ2.value = so[2].info; U.uS2.value.copy(so[2].u); U.uO2.value.copy(so[2].o);
     street.vis = street.want ? smooth(0.0075, 0.0056, view.range) : 0;
     U.uStreet.value = street.vis; U.uStreetBg.value = 0.9 * smooth(0.0052, 0.002, view.range); U.uFog.value = 0.9 * smooth(0.0052, 0.002, view.range);
+    updateBuildings(dt, now);
     /* flows only run while the data can be seen */
     const anyFlow = (layers.wind || layers.ocean || layers.co2) && dataVis > 0.01;
     if (anyFlow && !paused) { flowClock += dt; let nst = 0; while (flowClock >= FLOW_DT && nst < 3) { flowStep(); flowClock -= FLOW_DT; nst++; } if (flowClock > FLOW_DT) flowClock = 0; }
@@ -1127,6 +1300,8 @@ function createGlobe(canvas, A, stageEl) {
       let best = null; lenses.forEach(function (L) { if (L.level >= 0 && L.shown > 0.35 && (!best || L.level > best.level)) best = L; });
       return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight + street.jobs };
     },
+    streetKit: streetKit,                           /* the map reader itself, for checks */
+    buildings: function () { let ready = 0, tallest = 0; b3.items.forEach(function (it) { if (it.mesh) { ready++; tallest = Math.max(tallest, it.maxH || 0); } }); const v = street.svc; return { G: +b3.G.toFixed(3), items: b3.items.size, ready: ready, shown: b3.shown, points: b3.verts, jobs: b3.jobs, waiting: b3.queue.length, tallest: tallest, names: lab.shown.size, built: v ? v.meshes : 0, errors: v ? v.meshErrors : 0, ms: v ? +v.meshMs.toFixed(1) : 0, msMax: v ? +v.meshMsMax.toFixed(1) : 0 }; },
     streets: function () { const v = street.svc; return { ok: !!(v && v.ok), on: street.vis > 0.02 && street.shown > 0, vis: street.vis, level: street.shown, want: street.level, worker: v ? v.worker : null, done: v ? v.done : 0, errors: v ? v.errors : 0, ms: v ? +v.ms.toFixed(1) : 0, msMax: v ? +v.msMax.toFixed(1) : 0, features: v ? v.features : 0, jobs: street.jobs, down: !!street.down, patch: patch.visible }; },
     start: function () { resize(); api.setLayers(); placeCamera(); last = performance.now(); requestAnimationFrame(frame); }
   };

@@ -14,7 +14,7 @@ Published by [SESU](https://sesu.ai).
 - Build your own pathway with levers for clean electricity, electrification, efficiency, industry, carbon capture, carbon removal, methane, forests and other gases, plus a delay in years.
 - Scrub or play the timeline from 1850 to 2100 and read the ensemble median with its 5–95% range.
 - Switch map layers on and off, and point at a region for its local outlook.
-- Zoom from orbit down to street level. Imagery streams from NASA GIBS as you go: the Blue Marble at 500 m, then the Landsat Global WELD mosaic at 30 m over land, each tile revealed in place as it arrives. Below about 30 km a street map takes over, drawn in the browser from OpenStreetMap data: first the roads over the photograph, then water, parks, building outlines and names, down to about 600 m above the ground. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt.
+- Zoom from orbit down to street level. Imagery streams from NASA GIBS as you go: the Blue Marble at 500 m, then the Landsat Global WELD mosaic at 30 m over land, each tile revealed in place as it arrives. Below about 30 km a street map takes over, drawn in the browser from OpenStreetMap data: first the roads over the photograph, then water, parks, buildings and names, down to about 600 m above the ground. From about 9 km the buildings stand up in three dimensions: each area's tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Landmarks are drawn in a warmer colour with their names on the roof. Close to the ground the view tilts toward the horizon; shift-drag or right-drag tilts and turns it.
 - Open nine stories, from Ulaanbaatar to Tuvalu, each with a NASA photograph and the model's numbers for that place, or take them as a guided tour.
 - Start where you are: the page reads the time zone set on your device, centres the globe on your country and opens on what matters most there (sea level and reefs for small islands, Arctic sea ice for the far north, rainfall where it dries, the nearest tipping element elsewhere). Nothing is sent anywhere. Add `?place=TV` or `?place=47.9,106.9` to the address to open on another place, or `?place=off` to switch this off.
 
@@ -52,7 +52,7 @@ node tests/test_tiles.js
 node tests/test_streets.js
 ```
 
-The first three test the climate model. The last two test the tile arithmetic of the imagery and the street map, the vector tile reader and the single-precision placement of the map near the ground.
+The first three test the climate model. The last two test the tile arithmetic of the imagery and the street map, the vector tile reader, the single-precision placement of the map near the ground, and the buildings: roof triangles, wall directions, landmarks and the meshes handed to the page.
 
 Preset results in 2100, median with the 5–95% range:
 
@@ -112,6 +112,7 @@ The prepared files under `docs/img` and `docs/data` are committed, so you do not
 | National CO₂ emissions | [Our World in Data](https://github.com/owid/co2-data), from the Global Carbon Project | CC BY 4.0 |
 | Satellite imagery | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/): BlueMarble_ShadedRelief_Bathymetry, VIIRS_Black_Marble (2016) and Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual (time step 1999-12-01), streamed by the page | NASA; see the acknowledgment below |
 | Street map | [OpenStreetMap](https://www.openstreetmap.org/copyright) data, fetched by the page as vector tiles in the [OpenMapTiles](https://openmaptiles.org/) schema from [OpenFreeMap](https://openfreemap.org/) | © OpenStreetMap contributors, Open Database Licence; © OpenMapTiles |
+| Roof triangulation | A port of [earcut](https://github.com/mapbox/earcut) in `src/streets.js` | ISC, © 2016 Mapbox |
 | Sky | NASA Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/), Milky Way background (Gaia DR2) | Credit: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC |
 | Bright stars | Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), as JSON from [brettonw/YaleBrightStarCatalog](https://github.com/brettonw/YaleBrightStarCatalog) | MIT (JSON) |
 | Story photographs | [NASA Image and Video Library](https://images.nasa.gov/); each story names the photograph and its credit | Credit: NASA |
@@ -133,7 +134,8 @@ Impact indicators use published numbers: tipping-element thresholds from Armstro
 - Regional patterns are fixed factors times global mean warming. They do not capture changes in circulation.
 - Future national emissions keep each country's 2025 share of the global total.
 - The 30 m Landsat imagery is a mosaic from around 2000, so cities, forests and coasts appear as they were then. The story photographs show the places, not the model.
-- The street map shows the world as mapped today, over a photograph of about 2000. It comes from OpenFreeMap's public server, which runs without a service guarantee; when it does not answer, zooming stops at the imagery. Buildings are flat outlines.
+- The street map shows the world as mapped today, over a photograph of about 2000. It comes from OpenFreeMap's public server, which runs without a service guarantee; when it does not answer, zooming stops at the imagery.
+- Buildings are their mapped footprints lifted to their mapped height, with flat roofs. A building with no recorded height is drawn about 5 m tall, and a structure that is not mapped as a building, such as the upper part of some towers, does not stand up. The ground is flat: hills are not raised. Landmarks are chosen by how many languages the map names a place in, which favours places known abroad.
 - Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.
 
 ## Research with Claude, AI researcher

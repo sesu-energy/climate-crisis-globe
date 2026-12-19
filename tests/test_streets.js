@@ -96,23 +96,36 @@ function layer(name, feats) {
   vals.forEach(function (v) { body = body.concat(bytes(4, v)); });
   return bytes(3, body.concat(key(5, 0), vint(4096), key(15, 0), vint(2)));
 }
+/* a name in n languages (the two script forms are not languages) */
+function famous(p, n) { ['ko', 'ja', 'zh', 'fr', 'de', 'es', 'ru', 'it', 'pt', 'ar', 'nl', 'sv', 'pl', 'tr', 'he', 'el', 'fi', 'da', 'cs', 'hu', 'th', 'vi', 'id', 'uk', 'ro', 'bg', 'hr', 'sr', 'sk', 'sl'].slice(0, n).forEach(function (l) { p['name:' + l] = p.name + ' ' + l; }); p['name:latin'] = p.name; p['name:nonlatin'] = p.name; return p; }
 const tile = new Uint8Array([].concat(
   layer('water', [{ t: 3, p: { class: 'river' }, g: [[[0, 3000], [4096, 3000], [4096, 3400], [0, 3400]]] }]),
   layer('landcover', [{ t: 3, p: { class: 'grass' }, g: [[[100, 100], [600, 100], [600, 600], [100, 600]]] }, { t: 3, p: { class: 'farmland' }, g: [[[0, 0], [50, 0], [50, 50]]] }]),
-  layer('building', [{ t: 3, p: { render_height: 50.5, render_min_height: 0 }, g: [[[1000, 1000], [1400, 1000], [1400, 1400], [1000, 1400]], [[1100, 1100], [1100, 1300], [1300, 1300], [1300, 1100]]] },
-    { t: 3, p: { render_height: 6 }, g: [[[2000, 2000], [2050, 2000], [2050, 2040], [2000, 2040]]] }, { t: 3, p: { render_height: 240 }, g: [[[2500, 500], [2600, 500], [2600, 600], [2500, 600]]] }]),
+  layer('building', [{ t: 3, p: { render_height: 50.5, render_min_height: 0, colour: '#aa5533' }, g: [[[1000, 1000], [1400, 1000], [1400, 1400], [1000, 1400]], [[1100, 1100], [1100, 1300], [1300, 1300], [1300, 1100]]] },
+    { t: 3, p: { render_height: 6 }, g: [[[2000, 2000], [2050, 2000], [2050, 2040], [2000, 2040]]] }, { t: 3, p: { render_height: 240 }, g: [[[2500, 500], [2600, 500], [2600, 600], [2500, 600]]] },
+    { t: 3, p: { render_height: 5 }, g: [[[1900, 2000], [1950, 2000], [1950, 2040], [1900, 2040]]] },                                        /* a plain shed */
+    { t: 3, p: { render_height: 120, hide_3d: true }, g: [[[3000, 1000], [3200, 1000], [3200, 1200], [3000, 1200]]] },                       /* an outline that its two parts replace */
+    { t: 3, p: { render_height: 20 }, g: [[[3000, 1000], [3200, 1000], [3200, 1200], [3000, 1200]], [[3050, 1050], [3050, 1150], [3150, 1150], [3150, 1050]]] },
+    { t: 3, p: { render_height: 120, render_min_height: 20, colour: '#ffffff' }, g: [[[3050, 1050], [3150, 1050], [3150, 1150], [3050, 1150]]] },
+    { t: 3, p: { render_height: 50 }, g: [[[-60, 100], [-10, 100], [-10, 150], [-60, 150]]] }]),                                             /* belongs to the next tile */
   layer('transportation', [{ t: 2, p: { class: 'primary' }, g: [[[-64, 2048], [1000, 2048], [4160, 2100]]] }, { t: 2, p: { class: 'minor', brunnel: 'tunnel' }, g: [[[10, 10], [200, 300]]] },
     { t: 2, p: { class: 'motorway', ramp: 1 }, g: [[[0, 0], [10, 10]]] }, { t: 2, p: { class: 'rail' }, g: [[[0, 500], [4096, 500]]] }, { t: 2, p: { class: 'minor_construction' }, g: [[[0, 0], [9, 9]]] },
     { t: 3, p: { class: 'path', subclass: 'pedestrian' }, g: [[[3000, 3000], [3100, 3000], [3100, 3100]]] }]),
   layer('transportation_name', [{ t: 2, p: { name: '세종대로', 'name:latin': 'Sejong-daero', 'name:en': 'Sejong-daero', class: 'primary' }, g: [[[0, 2048], [1000, 2048], [4096, 2048]]] },
     { t: 2, p: { name: 'Edge Road', class: 'minor' }, g: [[[4000, 100], [5000, 100]]] }]),
   layer('place', [{ t: 1, p: { name: '정동', 'name:en': 'Jeong-dong', class: 'quarter', rank: 12 }, g: [[[2048, 1024]]] }, { t: 1, p: { name: 'Outside', class: 'quarter', rank: 3 }, g: [[[-20, 10]]] }]),
-  layer('poi', [{ t: 1, p: { name: 'City Hall', class: 'town_hall', rank: 2 }, g: [[[2048, 2048]]] }, { t: 1, p: { name: 'Minor shop', class: 'shop', rank: 80 }, g: [[[10, 10]]] }]),
+  layer('poi', [{ t: 1, p: { name: 'City Hall', class: 'town_hall', rank: 2 }, g: [[[2048, 2048]]] }, { t: 1, p: { name: 'Minor shop', class: 'shop', rank: 80 }, g: [[[10, 10]]] },
+    { t: 1, p: famous({ name: 'Old Tower', class: 'attraction', subclass: 'attraction', rank: 3 }, 12), g: [[[2550, 550]]] },                 /* in the 240 m tower */
+    { t: 1, p: famous({ name: 'Star Cafe', class: 'cafe', subclass: 'cafe', rank: 4 }, 30), g: [[[1050, 1050]]] },                            /* a chain is not a landmark */
+    { t: 1, p: famous({ name: 'Tiny Shrine', class: 'place_of_worship', subclass: 'buddhist', rank: 5 }, 10), g: [[[2025, 2020]]] },           /* in the 6 m shed */
+    { t: 1, p: famous({ name: 'Small Chapel', class: 'place_of_worship', subclass: 'christian', rank: 70 }, 9), g: [[[1925, 2020]]] },         /* known, but not enough to mark its building */
+    { t: 1, p: famous({ name: 'Central', class: 'railway', subclass: 'subway', rank: 7 }, 14), g: [[[500, 3600]]] },                           /* a subway stop marks no building */
+    { t: 1, p: famous({ name: 'Grand Museum', class: 'museum', subclass: 'museum', rank: 9 }, 11), g: [[[3010, 1010]]] }]),                    /* over the low part of the two-part building */
   layer('mountain_peak', [{ t: 1, p: { name: 'Namsan', ele: 271, rank: 1 }, g: [[[3000, 3900]]] }])
 ));
 const kit = G.streetKit();
 const L = kit.readTile(tile);
-ok(Object.keys(L).length === 8 && L.building.feats.length === 3 && L.transportation.extent === 4096, 'layers and features read');
+ok(Object.keys(L).length === 8 && L.building.feats.length === 8 && L.transportation.extent === 4096, 'layers and features read');
 const bp = kit.props(L.building, L.building.feats[0]);
 ok(bp.render_height === 50.5 && bp.render_min_height === 0, 'number values');
 ok(kit.props(L.place, L.place.feats[0])['name:en'] === 'Jeong-dong' && kit.props(L.place, L.place.feats[0]).name === '정동', 'text values, UTF-8');
@@ -122,16 +135,87 @@ ok(kit.polylines(tile, L.building.feats[0].g).length === 2 && kit.polylines(tile
 
 const T = kit.prepare(tile, 14, 13970, 6344, 'en');
 ok(T.water.length === 1 && T.green.length === 1 && T.ped.length === 1, 'water, green and pedestrian areas');
-ok(T.bld[0].length === 1 && T.bld[2].length === 1 && T.bld[3].length === 1 && T.bld[1].length === 0, 'buildings by height');
+ok(T.bld[0].length === 2 && T.bld[2].length === 2 && T.bld[3].length === 3 && T.bld[1].length === 1, 'buildings by height');
 ok(T.road[5].length === 1 && T.tun[2].length === 1 && T.road[6].length === 1 && T.rail.length === 1 && T.road[2].length === 0, 'roads by class, tunnels apart, ramps one step down, building sites left out');
 ok(T.labels.place.length === 1 && T.labels.place[0][2] === 'Jeong-dong' && T.labels.place[0][3] === 'quarter', 'place names inside the tile only, in the reader\'s language');
-ok(T.labels.poi.length === 2 && T.labels.poi[0][2] === 'Namsan 271 m' && T.labels.poi[1][2] === 'City Hall', 'points of interest by rank, peaks with their height');
+ok(T.labels.poi.length === 7 && T.labels.poi[0][2] === 'Namsan 271 m' && T.labels.poi[1][2] === 'City Hall' && T.labels.poi[6][2] === 'Grand Museum', 'points of interest by rank, peaks with their height');
+ok(T.labels.lm.map(function (q) { return q[2] + ' ' + q[3]; }).join(', ') === 'Old Tower 13.2, Grand Museum 12.1, Tiny Shrine 10, Small Chapel 9, Central 8.4', 'landmarks: the names carried in many languages, weighed by their kind, the best known first: ' + T.labels.lm.map(function (q) { return q[2] + ' ' + q[3]; }).join(', '));
+ok(T.marks.filter(function (m) { return m.build; }).map(function (m) { return m.name; }).sort().join() === 'Grand Museum,Old Tower,Tiny Shrine', 'three of them may mark their building');
 const rl = T.labels.road;
 ok(rl.length === 1 && rl[0][0] === 'Sejong-daero' && rl[0][1] === 5, 'road names: the one whose middle lies in the tile');
 ok(Math.abs(rl[0][2] - ((13970 + 0.5) / 16384 * 360 - 180)) < 1e-9 && Math.abs(rl[0][3] - G.mercLat((6344 + 0.5) / 16384)) < 1e-9, 'road name sits at the middle of its line');
 ok(rl[0][4] < rl[0][2] && rl[0][6] > rl[0][2] && Math.abs(rl[0][8] - 40075016.686 / 16384 * Math.cos(rl[0][3] * Math.PI / 180)) < 0.01, 'road direction points and length in metres');
 ok(kit.prepare(tile, 14, 13970, 6344, 'ko').labels.place[0][2] === '정동' && kit.prepare(tile, 14, 13970, 6344, 'ko').labels.road[0][0] === '세종대로', 'local names when the reader\'s language has none');
 ok(kit.prepare(new Uint8Array([255, 255, 255]), 14, 0, 0, 'en').count === 0, 'a broken tile gives an empty map, not an error');
+
+/* ---- buildings in three dimensions ---- */
+(function () {
+  /* roofs: the triangles of random outlines, half of them with a hole, must add up to the outline's area exactly */
+  function area(d, s, e) { let a = 0; for (let i = s, j = e - 2; i < e; i += 2) { a += (d[j] - d[i]) * (d[i + 1] + d[j + 1]); j = i; } return Math.abs(a / 2); }
+  let seed = 12345, off = 0; const rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let t = 0; t < 600; t++) {
+    const n = 3 + Math.floor(rnd() * 40), d = [], holes = [], R = 1000 + rnd() * 1500;
+    for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n, r = R * (0.45 + 0.55 * rnd()); d.push(Math.round(2048 + r * Math.cos(a)), Math.round(2048 + r * Math.sin(a))); }
+    let A = area(d, 0, d.length);
+    if (rnd() < 0.5) { const m = 3 + Math.floor(rnd() * 6), hr = R * 0.12, hx = 2048 + (rnd() - 0.5) * R * 0.2, hy = 2048 + (rnd() - 0.5) * R * 0.2, s = d.length; holes.push(s / 2); for (let i = 0; i < m; i++) { const a = 2 * Math.PI * i / m; d.push(Math.round(hx + hr * Math.cos(a)), Math.round(hy + hr * Math.sin(a))); } A -= area(d, s, d.length); }
+    const tri = kit.earcut(d, holes); let S = 0;
+    for (let i = 0; i < tri.length; i += 3) { const a = tri[i] * 2, b = tri[i + 1] * 2, c = tri[i + 2] * 2; S += Math.abs((d[b] - d[a]) * (d[c + 1] - d[a + 1]) - (d[c] - d[a]) * (d[b + 1] - d[a + 1])) / 2; }
+    if (Math.abs(S - A) > 1e-9 * A) off++;
+  }
+  ok(off === 0, 'roof triangles cover the outline exactly, 600 random outlines: ' + off + ' off');
+  ok(kit.earcut([0, 0, 10, 0, 10, 10, 10, 10, 0, 10, 5, 5, 5, 5], []).length >= 6 && kit.earcut([0, 0, 5, 5], []).length === 0, 'repeated points and stubs do not break it');
+  /* the test tile: a 50.5 m block with a courtyard and a 240 m tower make the skyline, a 6 m shed belongs to its cell */
+  const RE = 6371008.8, fp = kit.footprints(T), lmOf = function (h) { return fp.filter(function (p) { return p.h === h; })[0].lm; };
+  ok(fp.length === 7 && fp.filter(function (p) { return p.own; }).length === 6 && fp.filter(function (p) { return p.r.length === 2 && p.h === 50.5; }).length === 1, 'footprints: seven buildings, one of them the next tile\'s, one with a courtyard; the replaced outline is left out');
+  ok(lmOf(240) === 12 && lmOf(6) === 10 && lmOf(20) === 11 && lmOf(120) === 11 && lmOf(5) === 0 && lmOf(50.5) === 0, 'landmark buildings: the tower, the shrine and both parts of the museum');
+  const lmBy = {}; T.labels.lm.forEach(function (q) { lmBy[q[2]] = q; });
+  ok(lmBy['Old Tower'][4] === 240 && lmBy['Tiny Shrine'][4] === 6 && lmBy.Central[4] === 0 && lmBy['Small Chapel'][4] === 5 && lmBy.Central[5] === 1 && lmBy['Old Tower'][5] === 0, 'landmark names know their roof, and stations are told apart');
+  ok(lmBy['Grand Museum'][4] === 120 && Math.abs(lmBy['Grand Museum'][0] - ((13970 + 3100 / 4096) / 16384 * 360 - 180)) < 1e-9 && Math.abs(lmBy['Grand Museum'][1] - G.mercLat((6344 + 1100 / 4096) / 16384)) < 1e-9, 'a name over a low part moves to the highest part of its building');
+  ok(Math.abs(lmBy['Old Tower'][0] - ((13970 + 2550 / 4096) / 16384 * 360 - 180)) < 1e-9, 'a name already on the highest part stays where it is');
+  const poiBy = {}; T.labels.poi.forEach(function (q) { poiBy[q[2]] = q; });
+  ok(poiBy['Old Tower'][5] === 240 && poiBy['City Hall'][5] === 0 && poiBy['Star Cafe'][5] === 51 && poiBy['Grand Museum'][5] === 20, 'points of interest know the roof they stand under');
+  kit.skyline(T, 45000);
+  ok(fp.filter(function (p) { return p.tall; }).length === 5 && !fp.filter(function (p) { return p.h === 5; })[0].tall && !fp.filter(function (p) { return p.h === 50; })[0].tall, 'skyline: the landmarks and the tall block');
+  const sky = kit.mesh(T, 'tall', 45000);
+  ok(sky && sky.count === 5 && sky.pos.length === 144 * 3 && sky.idx.length === 240 && sky.lin.length === 168 && sky.maxH === 240, 'skyline mesh: ' + (sky ? sky.pos.length / 3 + ' points, ' + sky.idx.length / 3 + ' triangles' : 'none'));
+  const kind = {}; for (let v = 0; v < sky.pos.length / 3; v++) kind[sky.top[v]] = sky.col[v * 4 + 3] + ':' + sky.col[v * 4];
+  ok(kind[2400] === '170:0' && kind[505] === '85:170' && kind[1200] === '255:255' && kind[200] === '170:0' && kind[60] === '170:0', 'colours: mapped 85, landmark 170, both 255');
+  const tight = kit.mesh(T, 'tall', 80);                                 /* a budget for the tower and the museum: the landmarks come before the taller block */
+  ok(tight && tight.count === 3 && tight.maxH === 240 && kit.mesh(T, 5, 80).count === 3, 'a tight budget keeps the best-known landmarks; the rest stay in their cells');
+  let e0 = 1e9, e1 = -1e9, z0 = 1e9, z1 = -1e9, east = 0;
+  for (let v = 0; v < sky.pos.length / 3; v++) if (sky.top[v] === 2400) {
+    e0 = Math.min(e0, sky.pos[v * 3]); e1 = Math.max(e1, sky.pos[v * 3]); z0 = Math.min(z0, sky.pos[v * 3 + 2]); z1 = Math.max(z1, sky.pos[v * 3 + 2]);
+    if (sky.nrm[v * 4] > 100 && Math.abs(sky.pos[v * 3] - e1) < 1e-12) east++;
+  }
+  const lat = G.mercLat((6344 + 550 / 4096) / 16384), width = 100 / 4096 * 2 * Math.PI * RE / 16384 * Math.cos(lat * Math.PI / 180);   /* on the globe's own sphere */
+  ok(Math.abs((e1 - e0) * RE - width) < 0.05, 'tower is ' + ((e1 - e0) * RE).toFixed(2) + ' m wide on the ground, expected ' + width.toFixed(2));
+  ok(Math.abs((z1 - z0) * RE - 240) < 0.01, 'tower is 240 m tall');
+  let outward = true;
+  for (let v = 0; v < sky.pos.length / 3; v++) if (sky.top[v] === 2400 && sky.nrm[v * 4 + 2] === 0) { const mid = (e0 + e1) / 2, nx = sky.nrm[v * 4]; if (nx > 100 && sky.pos[v * 3] < mid) outward = false; if (nx < -100 && sky.pos[v * 3] > mid) outward = false; }
+  ok(outward, 'walls face away from the building');
+  let wound = 0, under = 0;                                              /* every triangle runs counter-clockwise seen from the side it faces */
+  for (let i = 0; i < sky.idx.length; i += 3) {
+    const a = sky.idx[i], b = sky.idx[i + 1], c = sky.idx[i + 2];
+    const ux = sky.pos[b * 3] - sky.pos[a * 3], uy = sky.pos[b * 3 + 1] - sky.pos[a * 3 + 1], uz = sky.pos[b * 3 + 2] - sky.pos[a * 3 + 2], vx = sky.pos[c * 3] - sky.pos[a * 3], vy = sky.pos[c * 3 + 1] - sky.pos[a * 3 + 1], vz = sky.pos[c * 3 + 2] - sky.pos[a * 3 + 2];
+    if ((uy * vz - uz * vy) * sky.nrm[a * 4] + (uz * vx - ux * vz) * sky.nrm[a * 4 + 1] + (ux * vy - uy * vx) * sky.nrm[a * 4 + 2] > 0) wound++;
+    if (sky.nrm[a * 4 + 2] < -100) under++;
+  }
+  ok(wound === sky.idx.length / 3 && under === 2, 'triangles wind towards the side they face (' + wound + ' of ' + sky.idx.length / 3 + '); the part above the ground is closed underneath');
+  /* a tile whose rings run the other way round (outline counter-clockwise, hole clockwise) gives the same block, walls facing out */
+  const back = new Uint8Array(layer('building', [{ t: 3, p: { render_height: 50.5 }, g: [[[1000, 1400], [1400, 1400], [1400, 1000], [1000, 1000]], [[1300, 1100], [1300, 1300], [1100, 1300], [1100, 1100]]] }]));
+  const TB = kit.prepare(back, 14, 13970, 6344, 'en'), mb = kit.mesh(TB, 'tall', 45000); let good = 0, eastOut = 0;
+  for (let i = 0; mb && i < mb.idx.length; i += 3) {
+    const a = mb.idx[i], b = mb.idx[i + 1], c = mb.idx[i + 2];
+    const ux = mb.pos[b * 3] - mb.pos[a * 3], uy = mb.pos[b * 3 + 1] - mb.pos[a * 3 + 1], uz = mb.pos[b * 3 + 2] - mb.pos[a * 3 + 2], vx = mb.pos[c * 3] - mb.pos[a * 3], vy = mb.pos[c * 3 + 1] - mb.pos[a * 3 + 1], vz = mb.pos[c * 3 + 2] - mb.pos[a * 3 + 2];
+    if ((uy * vz - uz * vy) * mb.nrm[a * 4] + (uz * vx - ux * vz) * mb.nrm[a * 4 + 1] + (ux * vy - uy * vx) * mb.nrm[a * 4 + 2] > 0) good++;
+  }
+  let xe = -1e9; for (let v = 0; mb && v < mb.pos.length / 3; v++) xe = Math.max(xe, mb.pos[v * 3]);
+  let westIn = 0; for (let v = 0; mb && v < mb.pos.length / 3; v++) if (Math.abs(mb.pos[v * 3] - xe) < 2e-8) { if (mb.nrm[v * 4] > 100) eastOut++; else if (mb.nrm[v * 4] < -100) westIn++; }   /* the east wall: within a decimetre of the eastmost point */
+  ok(mb && mb.count === 1 && mb.pos.length === 40 * 3 && good === mb.idx.length / 3 && eastOut === 4 && westIn === 0 && kit.footprints(TB)[0].r.length === 2, 'rings the other way round: the same block, with its courtyard, walls facing out');
+  ok(Math.abs(sky.lon0 - ((13970.5) / 16384 * 360 - 180)) < 1e-9 && Math.abs(sky.lat0 - G.mercLat(6344.5 / 16384)) < 1e-9, 'mesh is centred on its tile');
+  const cell = kit.mesh(T, 5, 45000);
+  ok(cell && cell.count === 1 && cell.pos.length === 20 * 3 && cell.col[3] === 0 && kit.mesh(T, 0, 45000) === null, 'the plain shed is in cell 5, other cells are empty');
+})();
 
 /* ---- drawing: a recording canvas shows that the map tile at level 16 takes the right quarter of the data and scales it ---- */
 function recorder() {
@@ -161,6 +245,7 @@ handle({ t: 'tile', id: 2, zv: 14, x: 13970, y: 6345, prio: 2 });          /* no
 handle({ t: 'tile', id: 3, zv: 14, x: 13970 + 16384, y: 6346, prio: 3 });  /* a failing server, asked for past the date line */
 handle({ t: 'tile', id: 4, zv: 14, x: 13970, y: 6344, prio: 9 }); handle({ t: 'cancel', id: 4 });
 handle({ t: 'labels', key: 'k', z: 14, x: 13970, y: 6344 });
+handle({ t: 'mesh', id: 5, x: 13970, y: 6344, kind: 'tall', budget: 45000, prio: 5 });
 setTimeout(function () {
   const by = {}; posted.forEach(function (m) { by[m.t + (m.id || m.key || '')] = m; });
   ok(by.ready && by.ready.ok, 'engine ready');
@@ -169,7 +254,9 @@ setTimeout(function () {
   ok(by.tile3 && !by.tile3.ok, 'a failing tile is reported');
   ok(!by.tile4, 'a cancelled request is not answered');
   ok(by.labelsk && by.labelsk.ok && by.labelsk.labels.road[0][0] === 'Sejong-daero', 'names answered');
+  ok(by.mesh5 && by.mesh5.ok && by.mesh5.count === 5 && by.mesh5.pos.byteLength === 144 * 12 && by.mesh5.idx.byteLength === 240 * 4, 'building mesh answered');
+  ok(by.labelsk.labels.lm.filter(function (q) { return q[2] === 'Old Tower'; })[0][4] === 240, 'names answered with their roofs');
   ok(ctx2.urls.indexOf('https://example.test/14/13970/6344.pbf') >= 0 && ctx2.urls.indexOf('https://example.test/14/13970/6346.pbf') >= 0 && ctx2.urls.filter(function (u) { return /13970\/6344/.test(u); }).length === 1, 'data tiles fetched once, columns wrapped at the date line');
-  console.log((bad ? bad + ' problem(s)' : 'streets ok') + ' | levels ' + G.STREETS.minZ + '-' + G.STREETS.maxZ + ' | patch Mercator error near the centre ' + G.patchWorst + ' mm | reader, grouping, names, drawing and engine checked');
+  console.log((bad ? bad + ' problem(s)' : 'streets ok') + ' | levels ' + G.STREETS.minZ + '-' + G.STREETS.maxZ + ' | patch Mercator error near the centre ' + G.patchWorst + ' mm | reader, grouping, names, landmarks, drawing, roofs, building meshes and engine checked');
   process.exit(bad ? 1 : 0);
 }, 300);
