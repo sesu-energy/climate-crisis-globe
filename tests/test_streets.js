@@ -147,10 +147,14 @@ ok(rl.length === 1 && rl[0][0] === 'Sejong-daero' && rl[0][1] === 5, 'road names
 ok(Math.abs(rl[0][2] - ((13970 + 0.5) / 16384 * 360 - 180)) < 1e-9 && Math.abs(rl[0][3] - G.mercLat((6344 + 0.5) / 16384)) < 1e-9, 'road name sits at the middle of its line');
 ok(rl[0][4] < rl[0][2] && rl[0][6] > rl[0][2] && Math.abs(rl[0][8] - 40075016.686 / 16384 * Math.cos(rl[0][3] * Math.PI / 180)) < 0.01, 'road direction points and length in metres');
 ok(kit.prepare(tile, 14, 13970, 6344, 'ko').labels.place[0][2] === '정동' && kit.prepare(tile, 14, 13970, 6344, 'ko').labels.road[0][0] === '세종대로', 'local names when the reader\'s language has none');
-{ /* English is the language of the map: an English name first, else the name in Latin letters, and a local name only when the data has nothing else */
-  const names = function (p) { return kit.prepare(new Uint8Array(layer('place', [{ t: 1, p: Object.assign({ class: 'quarter', rank: 5 }, p), g: [[[2048, 1024]]] }])), 14, 13970, 6344, 'en').labels.place[0][2]; };
-  ok(names({ name: '시청', 'name:en': 'City Hall', 'name:latin': 'Sicheong', name_en: '시청' }) === 'City Hall' && names({ name: '시청', 'name:latin': 'Sicheong', name_en: '시청' }) === 'Sicheong' && names({ name: 'Rue de la Paix', 'name:latin': 'Rue de la Paix' }) === 'Rue de la Paix' && names({ name: '시청', name_en: 'City Hall' }) === 'City Hall' && names({ name: '시청' }) === '시청',
-    'names in English: the English name, else Latin letters, else what there is');
+{ /* English is the language of the map: an English name first, else the name in Latin letters; Cyrillic, Greek and Hangul are spelled out, and a name in any other writing gets no label */
+  const names = function (p) { const L = kit.prepare(new Uint8Array(layer('place', [{ t: 1, p: Object.assign({ class: 'quarter', rank: 5 }, p), g: [[[2048, 1024]]] }])), 14, 13970, 6344, 'en').labels.place; return L.length ? L[0][2] : ''; };
+  ok(names({ name: '시청', 'name:en': 'City Hall', 'name:latin': 'Sicheong', name_en: '시청' }) === 'City Hall' && names({ name: '시청', 'name:latin': 'Sicheong', name_en: '시청' }) === 'Sicheong' && names({ name: 'Rue de la Paix', 'name:latin': 'Rue de la Paix' }) === 'Rue de la Paix' && names({ name: '시청', name_en: 'City Hall' }) === 'City Hall',
+    'names in English: the English name, else Latin letters');
+  ok(names({ name: '시청' }) === 'Sicheong' && names({ name: '서울 시립 대학교' }) === 'Seoul Sirip Daehakgyo' && names({ name: 'Сүхбаатарын талбай' }) === 'Sukhbaataryn talbay' && names({ name: 'Школа №5' }) === 'Shkola No.5' && names({ name: 'Πλατεία Συντάγματος' }) === 'Plateia Syntagmatos' && names({ name: 'Phở Hà Nội' }) === 'Phở Hà Nội',
+    'names with no Latin letters are spelled out where that can be done: ' + [names({ name: '시청' }), names({ name: '서울 시립 대학교' }), names({ name: 'Сүхбаатарын талбай' }), names({ name: 'Школа №5' }), names({ name: 'Πλατεία Συντάγματος' })].join(' | '));
+  ok(names({ name: '国家体育场' }) === '' && names({ name: '渋谷メンタルクリニック' }) === '' && names({ name: 'عيادة كريم سعيد' }) === '' && names({ name: 'ชุมชนโรงคราม' }) === '' && names({ name: '東京 Tower' }) === '' && kit.prepare(new Uint8Array(layer('place', [{ t: 1, p: { name: '国家体育场', class: 'quarter', rank: 5 }, g: [[[2048, 1024]]] }])), 14, 13970, 6344, 'zh').labels.place[0][2] === '国家体育场',
+    'a name in any other writing gets no label on the English map, and is shown as it is when another language is asked for');
 }
 ok(kit.prepare(new Uint8Array([255, 255, 255]), 14, 0, 0, 'en').count === 0, 'a broken tile gives an empty map, not an error');
 
