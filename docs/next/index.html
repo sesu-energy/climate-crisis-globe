@@ -3057,7 +3057,9 @@ function createArcade(globe, O) {
     const v = globe.view, list = [], b = globe.buildings ? globe.buildings() : null; if (!globe.streets) return;
     const near = function (lon, lat) { return Math.hypot((((lon - v.lon) % 360 + 540) % 360 - 180) * Math.cos(v.lat * DEG), lat - v.lat) * 111195; };
     ARC.venues(globe, v, near, b).forEach(function (c) { list.push(c); });
-    list.sort(function (p, q) { return p.d - q.d; }); list.length = Math.min(list.length, 5); setCoins(list);
+    list.sort(function (p, q) { return p.d - q.d; });
+    const pick = [], per = {}; list.forEach(function (c) { const k = ARC.games[c.id].icon; per[k] = (per[k] || 0) + 1; if (per[k] <= (k === 'paddle' ? 2 : 1) && pick.length < 5) pick.push(c); });   /* the nearest of each kind; two landmarks at most */
+    setCoins(pick); list.length = 0; pick.forEach(function (c) { list.push(c); });
     if (A.pending) {
       const want = A.pending, hit = list.filter(function (c) { return c.id === want.id || (want.kind && ARC.games[c.id].icon === want.kind); })[0];
       if (hit && near(want.lon, want.lat) < 3000 && !v.fly) start(want.id && ARC.games[want.id] && hit.id !== want.id && ARC.games[want.id].icon === ARC.games[hit.id].icon ? want.id : hit.id, hit.venue);
@@ -3290,7 +3292,8 @@ function arcadeGames(K, A) {
   /* ================= SPHERE CLIMB & DIVE: up the face of the great ball, then down its side and into the pool =================
      The camera stands east of the Sphere in Las Vegas and looks west. A dome of pixels is drawn over it. First the climb, seen from the
      front: the ball has an eye, and whoever moves while it is open is thrown back. Then the slide down the side and the dive. */
-  const SPHERE = { name: 'Sphere, Las Vegas', lon: -115.1622, lat: 36.1208, h: 0 };
+  const SPHERE = { name: 'Sphere, Las Vegas', lon: -115.16207, lat: 36.12124, h: 0 };
+  function sphereBody() { return globe.landmarks().filter(function (m) { return m.h > 60 && Math.hypot((m.clon - SPHERE.lon) * 90000, (m.clat - SPHERE.lat) * 111000) < 400; })[0]; }   /* the real building, which the ball of pixels stands in for */
   const WALKER = { rows: ['..yyy..', '..yyy..', 'r.rrr.r', '.rrrrr.', '..rrr..', '..bbb..', '..b.b..', '.bb.bb.'], pal: { y: '#ffd9a8', r: '#ff5d5d', b: '#3b6cff' } };
   const WALKER2 = { rows: ['..yyy..', 'r.yyy.r', '.rrrrr.', '..rrr..', '..rrr..', '..bbb..', '.bb.b..', '....bb.'], pal: WALKER.pal };
   const DIVER = { rows: ['..y..', '.yyy.', '..y..', '.rrr.', 'r.r.r', '..r..', '.b.b.', '.b.b.', 'b...b'], pal: WALKER.pal };
@@ -3322,6 +3325,7 @@ function arcadeGames(K, A) {
   }
   games.sphere = {
     title: 'SPHERE CLIMB + DIVE', how: 'CLIMB. FREEZE WHEN THE EYE OPENS. THEN DIVE.', icon: 'sphere', pads: 'lruda',
+    ready: function () { const m = sphereBody(); return m ? globe.bodyReady(m.tx, m.ty) : A.t > 7; },
     frame: function (v) {
       const asp = K.W / K.H, tilt = 64, a1 = (tilt - Math.atan(0.56 * TAN15) / DEG) * DEG, R = 0.00017 * RE, Hc = R * Math.cos(tilt * DEG), ahead = Hc * (Math.tan(tilt * DEG) - Math.tan(a1));
       const side = asp > 1 ? (Hc / Math.cos(a1)) * TAN15 * asp * 0.36 : 0, t = K.ll(v.lon, v.lat, -ahead, side);   /* looking west: ahead is west, the right of the screen is north */
@@ -3329,6 +3333,7 @@ function arcadeGames(K, A) {
     },
     start: function (v) {
       const st = { v: v, phase: 'climb', t: 0, x: 0, y: 0, lives: 3, score: 0, hits: 0, time: 0, stam: 1, stun: 0, eye: { s: 'shut', t: rnd(3, 4.5), lx: 0, ly: 0 }, haz: [], spawn: 1.2, step: 0, dead: false, done: false, msg: '', msgT: 0 };
+      const m = sphereBody(); if (m) { st.body = globe.body(m.tx, m.ty, m.grp, m.clon, m.clat); if (st.body) { st.body.show = false; st.v = Object.assign({}, v, { lon: m.clon, lat: m.clat }); } }
       st.pool = [1.72, 2.86]; sphereGeom(st); globe.flatten(0.25); return st;
     },
     resize: function (st) { sphereGeom(st); },
@@ -3401,7 +3406,7 @@ function arcadeGames(K, A) {
       if (st.msgT > 0) K.text(st.msg, K.W / 2, K.H * 0.2, { a: 'c', s: u + 2, c: '#ffd76a' });
       K.hud(st.score, side ? null : st.lives, side ? 'DIVE' : 'CLIMB ' + Math.round(st.y * 100) + '%');
     },
-    over: function (st) { return st.dead; }, won: function (st) { return !!st.won; }, score: function (st) { return st.score; }, end: function () { globe.flatten(1); }
+    over: function (st) { return st.dead; }, won: function (st) { return !!st.won; }, score: function (st) { return st.score; }, end: function (st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }
   };
 
   /* ================= LAUNCH DUEL: an artillery duel on a real launch site =================
