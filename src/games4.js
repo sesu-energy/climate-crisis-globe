@@ -356,7 +356,7 @@ function arcadeGames4(K, A, games, places, kit) {
       const hx0 = T.rot ? st.fx + u * 4 : T.x, hx1 = T.rot ? st.fx + st.fw - u * 4 : T.x + T.w, by = Math.round(T.y + T.h + Math.max(u * 8, pr + u * 3)), pw0 = K.width('POWER', small) + u * 3, bar = (hx1 - hx0) * 0.3;
       K.text('POWER', hx0, by, { s: small, c: '#9fb6d4' }); K.rect(hx0 + pw0, by, bar, u * 5, '#05080f'); K.rect(hx0 + pw0, by, bar * st.pow, u * 5, st.pow > 0.8 ? '#ff6b6b' : '#7dff9b');
       for (let i = 0; i < st.shots; i++) K.rect(hx1 - u * 3 - i * u * 4, by, u * 3, u * 5, '#4d9bff'); K.text('SHOTS', hx1 - u * 4 - st.shots * u * 4, by, { a: 'r', s: small, c: '#9fb6d4' });
-      const ty = Math.round(T.y - Math.max(u * 16, pr + u * 2 + 7 * small));
+      const ty = Math.round(T.y - Math.max(u * 16, pr + u * 2 + 7 * (u + 1)));      /* what is said stands above the table, clear of its pockets */
       if (st.msgT > 0) K.text(st.msg, K.W / 2, ty, { a: 'c', s: K.width(st.msg, u + 1) > st.fw - 4 * u ? small : u + 1, c: st.good ? '#7dff9b' : '#ff6b6b' });
       else if (st.mode === 'aim' && st.t < 5 && Math.floor(st.t * 2.5) % 2) (K.coarse ? ['TAP THE TABLE TO AIM.', 'PRESS ● TO SHOOT.'] : K.width('MOVE THE MOUSE TO AIM, CLICK TO SHOOT. OR ARROWS + SPACE', small) > st.fw - 4 * u ? ['MOVE THE MOUSE TO AIM,', 'CLICK TO SHOOT.'] : ['MOVE THE MOUSE TO AIM, CLICK TO SHOOT. OR ARROWS + SPACE']).forEach(function (t, i, all) { K.text(t, K.W / 2, ty - (all.length - 1 - i) * 9 * small, { a: 'c', s: small, c: '#7fe0ff' }); });
       K.hud(st.score, st.lives, 'POCKETED ' + st.potted + '/' + st.need + '  SHOTS ' + st.shots);

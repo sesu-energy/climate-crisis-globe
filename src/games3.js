@@ -205,7 +205,7 @@ function arcadeGames3(K, A, games, places, kit) {
   }
   /* the same game in a ramen shop: the toppings go into the bowl in the order of the ticket */
   const RAMEN = [
-    { n: 'NOODLES', c: '#f6e3a1', d: '#d9b85a' }, { n: 'CHASHU', c: '#c98a6b', d: '#f3d2c1' }, { n: 'SPROUTS', c: '#f4f1e6', d: '#b7d67a' }, { n: 'EGG', c: '#fff6e0', d: '#ffb300' },
+    { n: 'NOODLE', c: '#f6e3a1', d: '#d9b85a' }, { n: 'CHASHU', c: '#c98a6b', d: '#f3d2c1' }, { n: 'SPROUT', c: '#f4f1e6', d: '#b7d67a' }, { n: 'EGG', c: '#fff6e0', d: '#ffb300' },
     { n: 'NORI', c: '#1f3b2c', d: '#4d7d62' }, { n: 'ONION', c: '#3fbf5f', d: '#c4f58a' }, { n: 'CORN', c: '#ffd84d', d: '#fff6c9' }, { n: 'NARUTO', c: '#ffffff', d: '#ff6fa3' }
   ];
   function ramenDraw(i, x, y, w, h) {                /* one topping in a box */
@@ -278,11 +278,11 @@ function arcadeGames3(K, A, games, places, kit) {
       if (gold) loot(st.gold[st.served], K.W / 2 + pw / 2 + 5 * u, py - u, u);
       for (let i = 0; i < (st.wait > 0 ? n : st.pos); i++) ingDraw(st.seq[i], K.W / 2 - sw / 2, py - (i + 1) * ph, sw, ph - 1);
       /* the ingredients to press: one row, or two on a narrow screen */
-      const rows = st.nb > 4 && st.fw < 520 ? 2 : 1, per = Math.ceil(st.nb / rows), bw = (st.fw - (per + 1) * 2 * u) / per, y0 = st.fy + st.fh * 0.73, bh = (st.fy + st.fh - y0 - (rows + 1) * 2 * u) / rows; st.btn = [];
+      const rows = st.nb > 4 && st.fw < 520 ? 2 : 1, per = Math.ceil(st.nb / rows), bw = (st.fw - (per + 1) * 2 * u) / per, y0 = st.fy + st.fh * 0.73, bh = (st.fy + st.fh - y0 - (rows + 1) * 2 * u) / rows, ls = ING.slice(0, st.nb).some(function (I) { return K.width(I.n, small) > bw - 2 * u; }) ? Math.max(1, small - 1) : small; st.btn = [];      /* the names under the pieces: all of one size, the largest that fits every one */
       for (let i = 0; i < st.nb; i++) {
         const x = st.fx + 2 * u + (i % per) * (bw + 2 * u), y = y0 + 2 * u + Math.floor(i / per) * (bh + 2 * u); st.btn.push([x, y, bw, bh]);
         K.rect(x, y, bw, bh, '#3a2a20'); K.frame(x, y, bw, bh, '#e9c46a', Math.max(1, u - 1)); const iw = Math.min(bw * 0.7, bh * 1.1), ihh = iw * 0.5; ingDraw(i, x + bw / 2 - iw / 2, y + bh * 0.42 - ihh / 2, iw, ihh);
-        if (bh > 13 * small + ihh) { const ls = K.width(ING[i].n, small) > bw - 2 * u ? Math.max(1, small - 1) : small; K.text(ING[i].n, x + bw / 2, y + bh - 7 * ls - 2 * u, { a: 'c', s: ls, c: '#fff6e0', sh: null }); }      /* its name, small enough to fit */
+        if (bh > 13 * small + ihh) K.text(ING[i].n, x + bw / 2, y + bh - 7 * ls - 2 * u, { a: 'c', s: ls, c: '#fff6e0', sh: null });
         if (!K.coarse) K.text(String(i + 1), x + 2 * u, y + 2 * u, { s: small, c: '#e9c46a', sh: null });
       }
       if (st.msgT > 0) K.text(st.msg, K.W / 2, st.fy + st.fh * 0.34, { a: 'c', s: u + 1, c: st.msg === 'SERVED' ? '#7dff9b' : '#ff6b6b' });
