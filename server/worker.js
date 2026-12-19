@@ -7,8 +7,10 @@
 
    The page reckons a score itself, so a board cannot be made proof against a player who alters the page; the checks here keep
    out what is plainly impossible, what is rude, and what comes too fast. A name belongs to the browser that first wrote it on a
-   board (it sends a key that only it has); nobody checks that an Instagram name is the player's own. No address of a visitor is
-   kept: the daily count of writes is held under a salted hash that is thrown away after two days. */
+   board (it sends a key that only it has; the service keeps a hash of that key alone, so the keeper may set or change SALT at any
+   time); nobody checks that an Instagram name is the player's own. No address of a visitor is kept: the daily count of writes is
+   held under a hash, salted with SALT when the keeper has set one, that is thrown away after two days. Without ADMIN_KEY no line
+   can be taken off through the service. */
 const KEEP = 50, DAY_WRITES = 200, ORIGINS = ['https://climate.sesu.ai', 'http://127.0.0.1:8765', 'http://localhost:8765'];
 const RUDE = ['fuck', 'shit', 'bitch', 'asshole', 'cunt', 'pussy', 'whore', 'slut', 'bastard', '씨발', '시발', '씨바', '병신', '좆', '개새끼', '지랄', '염병', '닥쳐', 'ㅅㅂ', 'ㅂㅅ'];
 
@@ -49,7 +51,7 @@ export default {
       if (!n || n === 'PLAYER' || !key || !Number.isInteger(s) || !Number.isInteger(g) || g < 1 || g > 200 || s < 1 || s > ceiling(g)) return reply({ error: 'not a score' }, 422, origin);
       const more = String(env.BLOCK || '').toLowerCase().split(',').map(function (w) { return w.trim(); }).filter(Boolean);
       if (rude(n, more) || (words && rude(words, more))) return reply({ error: 'words' }, 422, origin);
-      const kh = await sha(key + '|' + (env.SALT || '')), old = await DB.prepare('SELECT s, g, m, own FROM scores WHERE pid = ?1 AND name = ?2').bind(pid, n).first();
+      const kh = await sha(key), old = await DB.prepare('SELECT s, g, m, own FROM scores WHERE pid = ?1 AND name = ?2').bind(pid, n).first();
       if (old && old.own !== kh) return reply({ error: 'taken' }, 409, origin);                 /* that name on this board belongs to another browser */
       const better = !old || s > old.s || (s === old.s && g > old.g), said = words != null && (!old || words !== old.m);
       if (!better && !said) return reply({ ok: true, kept: true }, 200, origin);

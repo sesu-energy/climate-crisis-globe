@@ -27,7 +27,8 @@ carries some tens of thousands of new lines a day.
 - A name on a board belongs to the browser that wrote it first: the browser keeps a random key and the service a hash of it.
   Nobody checks that an Instagram name is the player's own, and a player who clears the browser's data cannot write under the
   old name on the boards where it stands.
-- No address of a visitor is kept. The daily count of writes is held under a salted hash, deleted after two days.
+- No address of a visitor is kept. The daily count of writes is held under a hash, salted once the keeper has set `SALT`, and
+  deleted after two days.
 
 ## Deploying it
 
@@ -39,9 +40,13 @@ npm install -g wrangler
 wrangler login                                   # the owner's own Cloudflare account
 cd server
 wrangler deploy                                  # prints the address, https://ccg-arcade.<account>.workers.dev
-wrangler secret put ADMIN_KEY                    # a long random text; needed to take a line off a board
-wrangler secret put SALT                         # another long random text
+wrangler secret put SALT                         # a long random text; set it before the site sends visitors here
+wrangler secret put ADMIN_KEY                    # optional: a long random text, needed to take a line off a board
 ```
+
+The service runs without either secret. `SALT` only salts the daily counts and can be set or changed at any time; names on the
+boards do not depend on it. Without `ADMIN_KEY` nothing can be taken off through the service (the keeper can still delete a row
+in the database).
 
 Then put that address in `src/app.js` (`ARC_API`), build and publish the site. A route such as `arcade.sesu.ai` can be set
 in the Cloudflare dashboard instead of the workers.dev address. Since names and lines written by visitors are then shown to
