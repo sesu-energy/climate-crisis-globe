@@ -9,7 +9,7 @@ let chance = +(process.env.SEED || 20261219);
 Math.random = function () { chance = (chance + 0x6D2B79F5) | 0; let t = Math.imul(chance ^ (chance >>> 15), 1 | chance); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const ctx = vm.createContext({ Math: Math, console: console, Promise: Promise, Uint8Array: Uint8Array, Int8Array: Int8Array, Int16Array: Int16Array, Uint32Array: Uint32Array, Set: Set, RegExp: RegExp, Float64Array: Float64Array, Map: Map, TextDecoder: TextDecoder, Array: Array, Object: Object, String: String, Date: Date, parseInt: parseInt, JSON: JSON });
-const G = vm.runInContext(['streets.js', 'arcade.js', 'games2.js', 'games.js'].map(function (f) { return fs.readFileSync(__dirname + '/../src/' + f, 'utf8'); }).join('\n') + '\n;({ ARC_FONT, arcPlain, arcName, arcIg, arcLine, arcEnu, arcLL, arcWide, arcCrc, arcStages, arcRand, arcLevel, arcPlace, arcTag, arcBoard, arcCaption, arcadeGames });', ctx);
+const G = vm.runInContext(['streets.js', 'arcade.js', 'games2.js', 'games.js'].map(function (f) { return fs.readFileSync(__dirname + '/../src/' + f, 'utf8'); }).join('\n') + '\n;({ ARC_FONT, arcPlain, arcName, arcIg, arcLine, arcEnu, arcLL, arcWide, arcCrc, arcStages, arcRand, arcLevel, arcPlace, arcTag, arcBoard, arcCaption, arcKm, arcNext, arcOrder, arcStore, arcadeGames });', ctx);
 
 /* ---- the pixel font: every sign is seven rows of five dots, and the letters differ from one another ---- */
 const signs = Object.keys(G.ARC_FONT), seen = {};
@@ -257,6 +257,31 @@ ok(L.lastR.st.notes.every(function (q, i, a) { return !i || q.t >= a[i - 1].t; }
 r = play('rhythm', campus, 60 * 60, idle, 1, 1); ok(r.over && !r.won && r.st.missN > r.st.allow, 'rhythm, silence: failed after ' + r.s + ' with ' + r.st.missN + ' beats missed');
 const mash = play('rhythm', campus, 60 * 60, function (st, n) { if (n % 5 === 0) { K.hits.left = true; K.hits.down = true; K.hits.right = true; } }, 1, 75);
 r = play('rhythm', campus, 60 * 60, drummer, 1, 75); ok(mash.over && !mash.won && r.won, 'rhythm: striking everything all the time fails the stage that keeping time clears (after ' + mash.s + ')');
+
+/* ---- the trip: distances, the next stop, the order of the cards, and what the browser keeps ---- */
+(function () {
+  const seoul = { id: 'a', lon: 126.978, lat: 37.5665 }, museum = { id: 'b', lon: 126.98, lat: 37.524 }, sydney = { id: 'c', lon: 151.215, lat: -33.857 }, vegas = { id: 'd', lon: -115.162, lat: 36.121 }, all = [seoul, museum, sydney, vegas];
+  const km = G.arcKm(seoul.lon, seoul.lat, sydney.lon, sydney.lat);
+  ok(Math.abs(km - 8325) < 25 && G.arcKm(10, 20, 10, 20) === 0 && Math.abs(G.arcKm(0, 0, 180, 0) - 20015) < 2 && Math.abs(G.arcKm(179.5, 0, -179.5, 0) - 111.2) < 0.2, 'distance along the great circle: Seoul to Sydney ' + Math.round(km) + ' km, half the equator, and across the date line');
+  let n = G.arcNext(all, seoul, {}); ok(n.p === museum && n.km < 6 && !n.lap, 'the next stop is the nearest other place');
+  n = G.arcNext(all, museum, { a: true }); ok(n.p === sydney && !n.lap, 'a place the trip has been to is passed over');
+  n = G.arcNext(all, sydney, { a: true, b: true }); ok(n.p === vegas, 'and so to the last one');
+  n = G.arcNext(all, vegas, { a: true, b: true, c: true }); ok(n.lap === true && n.p === seoul, 'when the trip has been everywhere a new round begins at the nearest place');
+  ok(G.arcNext([seoul], seoul, {}) === null && G.arcNext(all, { id: null, lon: 151, lat: -34 }, {}).p === sydney, 'a list of one has no next stop; a point that is no place of the list goes to its nearest');
+  const stops = [], count = {}; let at = seoul; const seen = {}; for (let i = 0; i < 12; i++) { const x = G.arcNext(all, at, seen); if (x.lap) Object.keys(seen).forEach(function (k) { delete seen[k]; }); seen[at.id] = true; at = x.p; stops.push(at.id); count[at.id] = (count[at.id] || 0) + 1; }
+  ok(stops.slice(0, 3).join('') === 'bcd' && all.every(function (p) { return count[p.id] >= 2; }) && stops.every(function (id, i) { return !i || id !== stops[i - 1]; }), 'a trip goes to every place before it comes back to one, round after round: ' + stops.join(' '));
+
+  const facts = [{ g: 0 }, { g: 0 }, { g: 2 }, { g: 0 }, { g: 1 }, { g: 2 }, { g: 2 }], o1 = G.arcOrder('x-kr-seoul-city-hall', facts), o2 = G.arcOrder('x-kr-seoul-city-hall', facts);
+  ok(o1.length === 7 && o1.slice().sort().join('') === '0123456' && o1.join() === o2.join(), 'the order of the cards names each card once and is the same every time for one place');
+  ok(o1.slice(0, 3).every(function (i) { return facts[i].g === 0; }) && o1[3] === 4 && o1.slice(4).every(function (i) { return facts[i].g === 2; }), 'the cards about the place come first, then the one that is close to home, then those about the world: ' + o1.join(' '));
+  const orders = {}; ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'p12'].forEach(function (id) { orders[G.arcOrder(id, facts).join('')] = 1; }); ok(Object.keys(orders).length >= 8, 'places differ in the order of their cards (' + Object.keys(orders).length + ' orders among 12 places)');
+
+  const kept = { name: 'jz', key: 'ab'.repeat(16), trip: false, places: { a: { k: 3, s: 900, hs: 900, hg: 2 } }, boards: { a: [{ n: 'jz', s: 900, g: 2 }] }, facts: { a: 4 } }, back = G.arcStore(JSON.parse(JSON.stringify(kept)), null);
+  ok(back.name === 'jz' && back.key === kept.key && back.trip === false && back.places.a.k === 3 && back.boards.a[0].s === 900 && back.facts.a === 4, 'what the browser kept comes back whole, with the key that makes its names on the shared boards its own');
+  const junk = G.arcStore({ name: 7, key: 'short', trip: 'yes', places: [1], boards: null, facts: 'x' }, null);
+  ok(junk.name === '' && !('key' in junk) && !('trip' in junk) && Object.keys(junk.places).length === 0 && Object.keys(junk.boards).length === 0 && Object.keys(junk.facts).length === 0, 'what has the wrong shape is not taken');
+  ok(G.arcStore(null, { name: 'old' }).name === 'old' && G.arcStore(null, null).name === '' && G.arcStore({ name: 'new' }, { name: 'old' }).name === 'new', 'the name of the first arcade is carried over when there is nothing newer');
+})();
 
 console.log((bad ? bad + ' problem(s)' : 'arcade ok') + ' | ' + signs.length + ' signs | fourteen games played by programs at stages 1, 75 and 150 of 150');
 process.exit(bad ? 1 : 0);

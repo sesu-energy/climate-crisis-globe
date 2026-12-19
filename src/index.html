@@ -105,6 +105,15 @@ body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
 .arc-bar{position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px}
 .arc-bar button{all:unset;cursor:pointer;font:700 13px var(--f-mono);letter-spacing:.06em;color:#ffe7b5;background:rgba(6,10,16,.9);border:2px solid #ffe7b5;padding:8px 14px;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
 .arc-bar button:hover,.arc-bar button:focus-visible{background:#ffe7b5;color:#060a10}
+.arc-bar button.on{background:#7dff9b;border-color:#7dff9b;color:#060a10}
+.arc-row .trip span{color:#7dff9b}
+.arc-fact{position:absolute;left:50%;bottom:max(46px,9vh);transform:translateX(-50%);width:min(560px,92vw);box-sizing:border-box;background:rgba(6,10,16,.93);border:2px solid #7dff9b;box-shadow:4px 4px 0 rgba(0,0,0,.6);padding:10px 14px 9px;color:#eaf2fb;font:500 14px/1.45 var(--f-sans)}
+#arcui>.arc-fact{pointer-events:none}
+.arc-fact .k{font:700 11px var(--f-mono);letter-spacing:.1em;color:#7dff9b;margin-bottom:3px}
+.arc-fact p{margin:0}
+.arc-fact b{color:#ffd76a;font-weight:700}
+.arc-fact small{display:block;margin-top:5px;font:500 10.5px/1.3 var(--f-sans);color:#8fa6c4}
+@media (max-height:520px){.arc-fact{bottom:8px;font-size:12px;padding:7px 10px}.arc-fact small{display:none}}
 body.arcade #top,body.arcade #time,body.arcade #mini,body.arcade #markers,body.arcade #here,body.arcade #story,body.arcade #coins,body.arcade #hint,body.arcade #flowkey,body.arcade #templegend,body.arcade aside{opacity:0!important;pointer-events:none!important;visibility:hidden}
 body.arcade #lbl{opacity:.0}
 /* in a game the map's credit moves to the bottom edge, one short line, out of the way of the play */

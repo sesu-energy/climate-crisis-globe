@@ -5,7 +5,10 @@
    are kept in the visitor's browser under the name they give, shown as @name; a place has a board of its own, and a card of the result
    can be handed to the phone's share sheet.
 
-   createArcade(globe, { canvas, ui, coins, api }) returns { start, stop, openMenu, play, state, games, kit }. The games are in games.js and games2.js. */
+   After a cleared stage the player can fly on to the nearest place of the list (a trip); on the way a card says one thing about the
+   climate of that place.
+
+   createArcade(globe, { canvas, ui, coins, api, facts }) returns { start, stop, openMenu, play, state, games, kit }. The games are in games.js and games2.js. */
 
 /* ---- pure parts, also used by the tests ---- */
 const ARC_FONT = (function () {                      /* 5 by 7 dots per sign, rows from the top */
@@ -82,10 +85,42 @@ function arcCaption(o) {
   return (o.done ? 'ALL ' + o.n + ' STAGES CLEAR' : 'STAGE ' + o.k + '/' + o.n) + ' - ' + o.game + ' at ' + o.place + '\nSCORE ' + Math.round(o.s).toLocaleString('en-US') + (o.name ? ' - @' + o.name : '') + '\n#sesuarcade #' + o.tag + ' @jazzson.park\n' + o.url;
 }
 
+/* ---- the trip: from one place of the list to the next, with a card about the climate of each ---- */
+function arcKm(lon1, lat1, lon2, lat2) {             /* kilometres along the great circle */
+  const D = Math.PI / 180, a = Math.pow(Math.sin((lat2 - lat1) * D / 2), 2) + Math.cos(lat1 * D) * Math.cos(lat2 * D) * Math.pow(Math.sin((lon2 - lon1) * D / 2), 2);
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+/* the next stop: the nearest place of the list that this trip has not been to; when it has been to all, the nearest of the others, and a new round begins (lap) */
+function arcNext(places, from, seen) {
+  let best = null, any = null; seen = seen || {};
+  places.forEach(function (p) {
+    if (p.id === from.id) return; const c = { p: p, km: arcKm(from.lon, from.lat, p.lon, p.lat) };
+    if (!any || c.km < any.km) any = c; if (!seen[p.id] && (!best || c.km < best.km)) best = c;
+  });
+  if (best) return best; if (any) any.lap = true; return any;
+}
+/* the order in which the cards of a place are shown: group 0 (about the place) before group 1 before group 2, each group mixed in a way that belongs to the place */
+function arcOrder(pid, facts) {
+  const rnd = arcRand(arcCrc('f' + pid)), mix = function (a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+  const groups = [[], [], []]; facts.forEach(function (f, i) { groups[Math.max(0, Math.min(2, f.g | 0))].push(i); });
+  return mix(groups[0]).concat(mix(groups[1]), mix(groups[2]));
+}
+/* what the browser kept, read back: only what has the right shape is taken. The key is what makes a name on a shared board this browser's own,
+   so it has to come back with the rest */
+function arcStore(j, old) {
+  const s = { name: '', places: {}, boards: {}, facts: {} }, obj = function (v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+  if (j && typeof j === 'object') {
+    s.name = typeof j.name === 'string' ? j.name : ''; s.places = obj(j.places); s.boards = obj(j.boards); s.facts = obj(j.facts);
+    if (typeof j.key === 'string' && /^[0-9a-f]{32}$/.test(j.key)) s.key = j.key;
+    if (typeof j.trip === 'boolean') s.trip = j.trip;
+  } else if (old && typeof old.name === 'string') s.name = old.name;                     /* the name given before places had ladders */
+  return s;
+}
+
 function createArcade(globe, O) {
   const cv = O.canvas, ctx = cv.getContext('2d'), ui = O.ui, coinBox = O.coins, RE = 6371008.8, DEG = Math.PI / 180;
   const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const A = { on: false, id: null, game: null, st: null, phase: 'idle', t: 0, venue: null, cam: null, mute: false, pending: null, tick: 0, shake: 0, dpr: 1, W: 1, H: 1, readyT: 0, best: 0, rank: -1, asked: false };
+  const A = { on: false, id: null, game: null, st: null, phase: 'idle', t: 0, venue: null, cam: null, mute: false, pending: null, tick: 0, shake: 0, dpr: 1, W: 1, H: 1, readyT: 0, best: 0, rank: -1, asked: false, to: null, next: null, fact: null, factOn: false, viaTrip: false };
   const K = { u: 3, W: 1, H: 1, t: 0, keys: {}, hits: {}, ptr: { x: 0, y: 0, down: false, tap: false, id: -1 }, globe: globe, coarse: coarse };
 
   /* ---- drawing ---- */
@@ -193,12 +228,10 @@ function createArcade(globe, O) {
 
   /* ---- the records: kept in this browser. places: the stage that is due (k), the total of the ladder being climbed (s), the best total and
      the stage it reached (hs, hg), how often the ladder was finished (done). boards: the lines of each place. ---- */
-  const store = { name: '', places: {}, boards: {} };
-  try {
-    const j = JSON.parse(localStorage.getItem('ccg.arcade.v2') || 'null'), old = j ? null : JSON.parse(localStorage.getItem('ccg.arcade.v1') || 'null');
-    if (j && typeof j === 'object') { store.name = typeof j.name === 'string' ? j.name : ''; store.places = j.places && typeof j.places === 'object' ? j.places : {}; store.boards = j.boards && typeof j.boards === 'object' ? j.boards : {}; }
-    else if (old && typeof old.name === 'string') store.name = old.name;   /* the name given before places had ladders */
-  } catch (e) { /* no storage: the records last for this visit */ }
+  const store = (function () {
+    try { const j = JSON.parse(localStorage.getItem('ccg.arcade.v2') || 'null'); return arcStore(j, j ? null : JSON.parse(localStorage.getItem('ccg.arcade.v1') || 'null')); }
+    catch (e) { return arcStore(null, null); }      /* no storage: the records last for this visit */
+  })();
   function saveStore() { try { localStorage.setItem('ccg.arcade.v2', JSON.stringify(store)); } catch (e) { /* fine */ } }
   K.best = function (pid) { const p = store.places[pid]; return p ? p.hs || 0 : 0; };
   const fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
@@ -273,9 +306,10 @@ function createArcade(globe, O) {
   function freeCamera() { const v = globe.view; if (globe.releaseTilt) globe.releaseTilt(); else v.tiltFix = null; v.heading = ((v.heading % 360) + 540) % 360 - 180; }
 
   /* ---- the run at a place: fly there, wait for the start, then stage after stage. A cleared stage is banked; a failed one waits to be tried again ---- */
-  function start(id, venue, key) {
-    const G = ARC.games[id]; if (!G || A.on) return false;
-    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.asked = false; A.panel = false; A.gain = 0; A.card = null; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null;
+  function start(id, venue, key) { if (!ARC.games[id] || A.on) return false; return begin(id, venue, key); }
+  function begin(id, venue, key) {                    /* the start of a run; a trip arrives here with the arcade already on */
+    const G = ARC.games[id]; A.viaTrip = A.phase === 'trip';
+    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.asked = false; A.panel = false; A.gain = 0; A.card = null; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null; A.to = null; A.next = null;
     A.place = Object.assign(arcPlace(id, venue, key), { gid: id, game: G.title, name: venue.label || venue.name || '', lon: venue.lon, lat: venue.lat, listed: !!venue.pid });
     A.prog = store.places[A.place.id] || { k: 1, s: 0, hs: 0, hg: 0, done: 0 };
     if (A.prog.k > A.place.n) { A.prog.k = 1; A.prog.s = 0; }              /* the ladder was finished: it starts again, and the best total stays on the board */
@@ -286,18 +320,59 @@ function createArcade(globe, O) {
     A.cam = G.frame(venue, K); const v = globe.view;
     const far = Math.hypot((v.lon - A.cam.lon) * Math.cos(A.cam.lat * DEG), v.lat - A.cam.lat) * 111195;
     if (far > 4000 || v.range > A.cam.range * 6) globe.flyTo(A.cam.lon, A.cam.lat, A.cam.range, { dur: far > 2e5 ? 4.5 : 2.2 });
-    pull(A.place.id); K.snd('coin'); return true;
+    if (A.place.listed) trip.seen[A.place.id] = true; if (A.viaTrip) trip.miss = 0;
+    showFact(A.place); pull(A.place.id); K.snd('coin'); return true;
+  }
+  function leave() {                                  /* the game in hand is put away and the map given back */
+    if (A.game && A.game.end && A.st) { try { A.game.end(A.st, K); } catch (e) { /* the map is restored below anyway */ } }
+    if (A.place) push(A.place.id);
+    A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; A.asked = false; A.pending = null; A.next = null; pads.length = 0; if (globe.flatten) globe.flatten(1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); freeCamera();
   }
   function stop() {
-    if (!A.on) return; if (A.game && A.game.end && A.st) { try { A.game.end(A.st, K); } catch (e) { /* the map is restored below anyway */ } }
-    if (A.place) push(A.place.id);
-    A.on = false; A.phase = 'idle'; A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; A.asked = false; if (globe.flatten) globe.flatten(1); document.body.classList.remove('arcade'); ui.hidden = true; ui.textContent = '';
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); freeCamera(); const g = document.getElementById('gl'); if (g) { try { g.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+    if (!A.on) return; leave();
+    A.on = false; A.phase = 'idle'; A.to = null; A.fact = null; A.factOn = false; document.body.classList.remove('arcade'); ui.hidden = true; ui.textContent = '';
+    const g = document.getElementById('gl'); if (g) { try { g.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+  }
+
+  /* ---- the trip: after a cleared stage the player can stay for the next one or fly on to the nearest place that this trip has not been to.
+     On the way, and until the game there begins, a card says one thing about the climate of that place (O.facts gives the cards): a
+     different one at each visit, until all have been shown. What was chosen last, staying or flying, is what SPACE does the next time ---- */
+  const trip = { n: 0, km: 0, seen: {}, miss: 0, asked: false };
+  function factOf(pl) {
+    if (!O.facts) return null; if (A.fact && A.fact.id === pl.id) return A.fact.f;
+    let list = null; try { list = O.facts(pl); } catch (e) { list = null; } if (!list || !list.length) return null;
+    if (Object.keys(store.facts).length > 600) store.facts = {};                      /* a list that only grows is cut back */
+    const seen = store.facts[pl.id] || 0, order = arcOrder(pl.id, list), f = list[order[seen % order.length]];
+    store.facts[pl.id] = seen + 1; saveStore(); A.fact = { id: pl.id, f: f }; return f;
+  }
+  function showFact(pl) {
+    const old = ui.querySelector('.arc-fact'); if (old) old.remove(); const f = factOf(pl); A.factOn = !!f; if (!f) return;
+    const d = el('div', 'arc-fact'), p = el('p'); d.setAttribute('role', 'note'); d.appendChild(el('div', 'k', f.k));
+    f.t.forEach(function (x) { p.appendChild(typeof x === 'string' ? document.createTextNode(x) : el('b', null, x[0])); }); d.appendChild(p);
+    if (f.s) d.appendChild(el('small', null, f.s)); ui.appendChild(d);
+  }
+  function nextStop(from) { return arcNext(ARC.places, from, trip.seen); }
+  function flyOn(from, skip) {                        /* on to the next stop: the game in hand is put away, the globe flies, and the map looks for the game there */
+    const nx = nextStop(from); if (!nx) return false;
+    if (nx.lap) trip.seen = {};
+    if (A.on) leave(); else { A.on = true; document.body.classList.add('arcade'); resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+    if (from.id) trip.seen[from.id] = true; if (!skip) trip.n++; trip.km += nx.km;
+    A.phase = 'trip'; A.t = 0; A.to = { p: nx.p, km: nx.km, pl: info(nx.p) }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
+    ui.hidden = false; ui.textContent = '';
+    const x = el('button', 'arc-x', '× ESC'); x.setAttribute('aria-label', 'Leave the trip'); x.addEventListener('click', stop); ui.appendChild(x); resize();
+    showFact(A.to.pl); go(nx.p, 45000); K.snd('coin'); return true;
+  }
+  function choice() {                                 /* a stage is cleared: stay for the next one, or fly on */
+    const nx = A.next; if (!nx) { bar(null); return; } const away = store.trip !== false;
+    bar([['STAGE ' + (A.lv.k + 1) + ' HERE', function () { store.trip = false; saveStore(); stage(); }, !away],
+      ['FLY ON ✈ ' + nx.p.name + ' · ' + fmt(nx.km) + ' KM', function () { store.trip = true; saveStore(); flyOn(A.place); }, away]]);
   }
   function stage() {                                  /* the stage that is due: laid on the state there is when the game can do that, or on a new one */
     A.lv = arcLevel(A.prog.k, A.place.n, A.place.id);
     if (A.st && A.game.stage) A.game.stage(A.st, A.lv, K);
     else { if (A.st && A.game.end) A.game.end(A.st, K); if (A.game.chase) A.cam = A.game.frame(A.venue, K); A.st = A.game.start(A.venue, K, A.lv); }
+    const fc = ui.querySelector('.arc-fact'); if (fc) fc.remove(); A.factOn = false; A.fact = null; A.next = null;
     A.phase = 'play'; A.t = 0; A.intro = 1.5; A.gain = 0; bar(null); setPads(); K.snd('up');
   }
   function post(pid, msg) {                           /* the player's line on the board of a place: the best total and the stage it reached */
@@ -312,19 +387,25 @@ function createArcade(globe, O) {
       if (A.lv.last) A.prog.done = (A.prog.done || 0) + 1;
       store.places[A.place.id] = A.prog; saveStore(); post(A.place.id);
     }
-    if (won && !A.lv.last) { A.phase = 'clear'; K.tune([988, 1175, 1319, 1568]); return; }
+    if (won && !A.lv.last) {
+      A.phase = 'clear'; K.tune([988, 1175, 1319, 1568]); A.next = nextStop(A.place);
+      if (!store.name && !trip.asked) { trip.asked = true; askName(function () { A.t = 0.6; choice(); }); } else choice();   /* a name for the boards: asked once at a cleared stage, and whenever a stage fails */
+      return;
+    }
     A.phase = won ? 'final' : 'over'; if (won) K.tune([784, 988, 1175, 1568, 1976, 2349], 130); else K.snd('lose');
-    if (!store.name && (A.prog.hs || 0) > 0) askName(); else actions();
+    if (!store.name && (A.prog.hs || 0) > 0) askName(actions); else actions();
   }
   function actions() {                                /* what can be done when a run has ended */
     const again = function () { if (A.phase === 'final') { A.prog.k = 1; A.prog.s = 0; saveStore(); } stage(); };
-    bar([[A.phase === 'final' ? 'PLAY AGAIN' : 'RETRY', again], ['BOARD', function () { openBoard(A.place); }], ['SHARE', function () { share(A.place); }]]);
+    const items = [[A.phase === 'final' ? 'PLAY AGAIN' : 'RETRY', again]]; A.next = nextStop(A.place);
+    if (A.next) items.push(['FLY ON ✈ ' + A.next.p.name, function () { flyOn(A.place); }]);
+    items.push(['BOARD', function () { openBoard(A.place); }], ['SHARE', function () { share(A.place); }]); bar(items);
     if ((A.prog.hs || 0) > 0) makeCard(A.place);
     push(A.place.id);
   }
   function bar(items) {                               /* a row of buttons at the foot of the screen */
     const o = ui.querySelector('.arc-bar'); if (o) o.remove(); if (!items) return; const d = el('div', 'arc-bar');
-    items.forEach(function (it) { const b = el('button', null, it[0]); b.addEventListener('click', function () { K.hits = {}; K.ptr.tap = false; it[1](); }); d.appendChild(b); }); ui.appendChild(d);
+    items.forEach(function (it) { const b = el('button', it[2] ? 'on' : null, it[0]); b.addEventListener('click', function () { K.hits = {}; K.ptr.tap = false; it[1](); }); d.appendChild(b); }); ui.appendChild(d);
   }
   function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function setName(n) {                               /* a new name: the lines this browser wrote under the old one go with it */
@@ -338,8 +419,8 @@ function createArcade(globe, O) {
     f.addEventListener('submit', function (e) { e.preventDefault(); setName(i.value); f.remove(); done(); });
     return f;
   }
-  function askName() {
-    A.asked = true; ui.appendChild(nameForm(function () { A.asked = false; K.hits = {}; post(A.place.id); actions(); try { cv.focus({ preventScroll: true }); } catch (x) { /* fine */ } }));
+  function askName(then) {
+    A.asked = true; ui.appendChild(nameForm(function () { A.asked = false; K.hits = {}; post(A.place.id); then(); try { cv.focus({ preventScroll: true }); } catch (x) { /* fine */ } }));
   }
   function card(rows, y) {                            /* a box of lines in the middle of the screen; a line too wide for it is drawn smaller, and broken in two when that is not enough */
     const u = K.u, room = K.W - 20 * u, wide = function (t, sz) { return K.width(arcPlain(t.toUpperCase()) ? t.toUpperCase() : t, sz); }, lines = [];
@@ -372,12 +453,23 @@ function createArcade(globe, O) {
     ctx.setTransform(A.dpr, 0, 0, A.dpr, 0, 0); ctx.clearRect(0, 0, K.W, K.H);
     if (A.shake > 0.3) { ctx.translate(Math.round((Math.random() - 0.5) * A.shake), Math.round((Math.random() - 0.5) * A.shake)); A.shake *= Math.pow(0.02, dt); } else A.shake = 0;
     const u = K.u, small = Math.max(2, u - 1), blink = Math.floor(A.t * 2.5) % 2, go = !A.panel && !A.asked && (K.hits.a || K.ptr.tap);
-    if (A.phase === 'fly') {
+    if (A.phase === 'trip') {                          /* on the way to the next stop: the globe flies, and the map looks for the game there */
+      if (A.tick % 20 === 0) look();
+      if (A.phase === 'trip') {                        /* (look may just have found the game and begun the run) */
+        const to = A.to;
+        card([['NEXT STOP', '#7dff9b', small], [to.p.name, '#fff', u], [to.pl.game + '   ' + fmt(to.km) + ' KM', '#9fb6d4', small],
+          [(globe.view.fly || A.t < 3 ? 'FLYING' : 'LOOKING FOR THE GAME') + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', small]], Math.max(K.top + 6, K.H * 0.09));
+        if (!A.pending) { trip.miss++; if (trip.miss > 3 || !flyOn(to.pl, true)) { stop(); return; } }   /* no game could be made ready there: on to the place after it */
+      }
+    } else if (A.phase === 'fly') {
       const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
       K.dim(0.38);
-      card([[A.game.title, '#ffe7b5', u + 2], [A.place.name, '#9fb6d4', u], [A.game.how, '#dfe9f7', small], ['STAGE ' + A.lv.k + ' OF ' + A.lv.n + (A.prog.s ? '   TOTAL ' + fmt(A.prog.s) : ''), '#ffd76a', small],
-        [A.readyT > 0.25 ? (blink ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]]);
-      if (A.readyT > 0.25 && (K.hits.a || K.ptr.tap)) stage(); else if (A.t > 25 && !ok) { K.float('NOT READY HERE', K.W / 2, K.H * 0.62, '#ff6b6b'); if (A.t > 27) { stop(); return; } }
+      const rows = [[A.game.title, '#ffe7b5', u + 2], [A.place.name, '#9fb6d4', u], [A.game.how, '#dfe9f7', small], ['STAGE ' + A.lv.k + ' OF ' + A.lv.n + (A.prog.s ? '   TOTAL ' + fmt(A.prog.s) : ''), '#ffd76a', small]];
+      if (trip.n > 0) rows.push(['TRIP: ' + trip.n + (trip.n > 1 ? ' FLIGHTS' : ' FLIGHT') + '   ' + fmt(trip.km) + ' KM', '#7dff9b', small]);
+      rows.push([A.readyT > 0.25 ? (blink ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]);
+      card(rows, A.factOn ? Math.max(K.top + 6, K.H * 0.09) : null);                 /* raised when a card about the climate stands below it */
+      if (A.readyT > 0.25 && (K.hits.a || K.ptr.tap)) stage();
+      else if (A.t > 25 && !ok) { K.float('NOT READY HERE', K.W / 2, K.H * 0.62, '#ff6b6b'); if (A.t > 27) { if (!(A.viaTrip && ++trip.miss <= 3 && flyOn(A.place, true))) stop(); return; } }
     } else if (A.phase === 'play') {
       steer(dt, !!A.game.chase);
       if (K.hits.pause) A.paused = !A.paused;
@@ -393,10 +485,11 @@ function createArcade(globe, O) {
       steer(dt); A.game.draw(A.st, K); K.dim(0.45);
       const nx = A.lv.k + 1, tenth = A.lv.k % 10 === 0, rows = [['STAGE ' + A.lv.k + ' CLEAR', '#7dff9b', u + 2], ['+' + fmt(A.gain) + (A.lv.mul > 1 ? '  (×' + A.lv.mul.toFixed(2) + ')' : ''), '#fff', u + 1], ['TOTAL ' + fmt(A.prog.s), '#ffd76a', u]];
       if (tenth) rows.push(['PRIZE ' + Math.round(prizeShare(A.place) * 100) + '%', '#b98cff', u]);
-      rows.push([blink ? (coarse ? 'TAP: STAGE ' + nx : 'SPACE: STAGE ' + nx) : ' ', '#7fe0ff', small]);
+      const away = !!A.next && store.trip !== false;                      /* what SPACE does: fly on, or stay for the next stage */
+      rows.push(A.asked ? ['YOUR NAME FOR THE BOARDS?', '#7fe0ff', small] : [blink ? (coarse ? 'TAP: ' : 'SPACE: ') + (away ? 'FLY ON' : 'STAGE ' + nx) : ' ', '#7fe0ff', small]);
       const yb = card(rows, K.H * 0.16);
       if (tenth) { const def = prizeOf(A.place), ps = Math.max(u, Math.floor(Math.min(K.H - yb - 80, K.H * 0.3, K.W * 0.5) / def.rows.length)); drawPrize(def, K.W / 2, yb + 20 + def.rows.length * ps / 2, ps, prizeShare(A.place)); }
-      if ((A.t > 0.5 && go) || A.t > (tenth ? 5 : 3.5)) stage();
+      if (!A.asked && ((A.t > 0.5 && go) || A.t > (away ? 6 : tenth ? 5 : 3.5))) { if (away) flyOn(A.place); else stage(); }
     } else {                                           /* over: the stage failed and can be tried again. final: the last stage is cleared */
       steer(dt); A.game.draw(A.st, K); K.dim(0.55);
       const fin = A.phase === 'final', t = boardOf(A.place.id), me = store.name || 'PLAYER';
@@ -526,7 +619,7 @@ function createArcade(globe, O) {
       /* a flight from far away ends at the imagery: once the street map has started, go on down to where the game waits */
       if (!v.fly && near(A.pending.lon, A.pending.lat) < 6000 && v.goal.range > A.pending.range * 1.05) v.goal.range = A.pending.range;
       const want = A.pending, kind = function (c) { return c.id === want.id || ARC.games[c.id].icon === want.kind; }, hit = (want.pid ? list.filter(function (c) { return c.venue.pid === want.pid; })[0] : null) || list.filter(kind)[0];
-      if (hit && near(want.lon, want.lat) < 3000 && !v.fly) start(ARC.games[want.id] && hit.id !== want.id && ARC.games[want.id].icon === ARC.games[hit.id].icon ? want.id : hit.id, hit.venue, hit.key);
+      if (hit && near(want.lon, want.lat) < 3000 && !v.fly) (A.on ? begin : start)(ARC.games[want.id] && hit.id !== want.id && ARC.games[want.id].icon === ARC.games[hit.id].icon ? want.id : hit.id, hit.venue, hit.key);
       else if (performance.now() > want.until) A.pending = null;
     }
   }
@@ -540,9 +633,9 @@ function createArcade(globe, O) {
   };
 
   /* ---- the list of places: fly to one and the game starts when it has loaded ---- */
-  function go(p) {
+  function go(p, wait) {
     closeMenu(); const r = p.range || (ARC.games[p.g].icon === 'pilot' ? 0.002 : 0.0006);
-    A.pending = { id: p.g, kind: ARC.games[p.g].icon, pid: p.id, lon: p.lon, lat: p.lat, range: r, until: performance.now() + 60000 };
+    A.pending = { id: p.g, kind: ARC.games[p.g].icon, pid: p.id, lon: p.lon, lat: p.lat, range: r, until: performance.now() + (wait || 60000) };
     globe.view.auto = false; globe.flyTo(p.lon, p.lat, r, {});
   }
   function play(q) {                                  /* a link to a place: its name in the list, or a game and a point (pilot@126.44,37.46) */
@@ -556,12 +649,17 @@ function createArcade(globe, O) {
     if (A.on) return; ui.hidden = false; ui.textContent = ''; A.panel = false;
     const box = el('div', 'arc-list'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Arcade');
     const h = el('h2', null, 'ARCADE'), x = el('button', 'arc-btn', '×'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
+    const v0 = globe.view, here = { id: null, lon: v0.lon, lat: v0.lat }, nx = nextStop(here);
+    if (nx) {                                        /* the trip: from where the globe looks to the nearest game, and on from there */
+      const row = el('div', 'arc-row'), t = el('button', 'go trip'); t.appendChild(el('span', null, '✈ TRIP · nearest game: ' + nx.p.name)); t.appendChild(el('b', null, fmt(nx.km) + ' km'));
+      t.addEventListener('click', function () { store.trip = true; saveStore(); flyOn(here); }); row.appendChild(t); box.appendChild(row);
+    }
     ARC.places.forEach(function (p) {                  /* a place: the stage that is due there, and its board */
       const pl = info(p), pr = store.places[p.id], row = el('div', 'arc-row'), b = el('button', 'go'), bd = el('button', 'brd', 'BOARD');
       b.appendChild(el('span', null, pl.game + ' · ' + p.name)); b.appendChild(el('b', null, pr && pr.done && pr.k > pl.n ? 'ALL ' + pl.n : pr && pr.k > 1 ? 'ST ' + pr.k + '/' + pl.n : '▶'));
       b.addEventListener('click', function () { go(p); }); bd.setAttribute('aria-label', 'Board of ' + p.name); bd.addEventListener('click', function () { openBoard(pl); }); row.appendChild(b); row.appendChild(bd); box.appendChild(row);
     });
-    const note = el('p', 'arc-note', 'Every place has a ladder of 100 to 200 stages, each harder than the last; the stage you reached is kept in this browser. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
+    const note = el('p', 'arc-note', 'Every place has a ladder of 100 to 200 stages, each harder than the last; the stage you reached is kept in this browser. After a cleared stage you can stay for the next one or fly on to the nearest place, and a card says something about the climate there. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
     if (store.name) {                                /* another name: the lines already on the boards of this browser go with it */
       const ch = el('button', 'arc-btn', 'Change name'); ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
     }
@@ -571,5 +669,5 @@ function createArcade(globe, O) {
 
   K.icons = ICON;                                    /* games2.js adds the coins of its games */
   const ARC = arcadeGames(K, A);
-  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, drawCard: drawCard };
+  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, drawCard: drawCard, flyOn: flyOn, trip: trip };
 }
