@@ -3228,7 +3228,7 @@ function createArcade(globe, O) {
     A.cam = G.frame(venue, K); const v = globe.view;
     const far = Math.hypot((v.lon - A.cam.lon) * Math.cos(A.cam.lat * DEG), v.lat - A.cam.lat) * 111195;
     if (far > 4000 || v.range > A.cam.range * 6) globe.flyTo(A.cam.lon, A.cam.lat, A.cam.range, { dur: far > 2e5 ? 4.5 : 2.2 });
-    if (A.place.listed) trip.seen[A.place.id] = true; if (A.viaTrip) trip.miss = 0;
+    if (A.place.listed) trip.seen[A.place.id] = true; if (A.viaTrip) { trip.miss = 0; if (A.fact) A.fact.id = A.place.id; }   /* the card shown on the way stays for the start */
     showFact(A.place); pull(A.place.id); K.snd('coin'); return true;
   }
   function leave() {                                  /* the game in hand is put away and the map given back */
@@ -3246,13 +3246,16 @@ function createArcade(globe, O) {
   /* ---- the trip: after a cleared stage the player can stay for the next one or fly on to the nearest place that this trip has not been to.
      On the way, and until the game there begins, a card says one thing about the climate of that place (O.facts gives the cards): a
      different one at each visit, until all have been shown. What was chosen last, staying or flying, is what SPACE does the next time ---- */
-  const trip = { n: 0, km: 0, seen: {}, miss: 0, asked: false };
+  const trip = { n: 0, km: 0, seen: {}, miss: 0, asked: false, said: {} };
   function factOf(pl) {
     if (!O.facts) return null; if (A.fact && A.fact.id === pl.id) return A.fact.f;
     let list = null; try { list = O.facts(pl); } catch (e) { list = null; } if (!list || !list.length) return null;
     if (Object.keys(store.facts).length > 600) store.facts = {};                      /* a list that only grows is cut back */
-    const seen = store.facts[pl.id] || 0, order = arcOrder(pl.id, list), f = list[order[seen % order.length]];
-    store.facts[pl.id] = seen + 1; saveStore(); A.fact = { id: pl.id, f: f }; return f;
+    const seen = store.facts[pl.id] || 0, order = arcOrder(pl.id, list), said = function (c) { return c.id + '|' + c.t.map(function (x) { return typeof x === 'string' ? x : x[0]; }).join(''); };
+    let step = 0; while (step < order.length && trip.said[said(list[order[(seen + step) % order.length]])]) step++;      /* places near one another have the same cards: one that was shown on this visit to the site is passed over */
+    if (step === order.length) { step = 0; trip.said = {}; }
+    const f = list[order[(seen + step) % order.length]]; trip.said[said(f)] = true;
+    store.facts[pl.id] = seen + step + 1; saveStore(); A.fact = { id: pl.id, f: f }; return f;
   }
   function showFact(pl) {
     const old = ui.querySelector('.arc-fact'); if (old) old.remove(); const f = factOf(pl); A.factOn = !!f; if (!f) return;
@@ -3265,7 +3268,7 @@ function createArcade(globe, O) {
     const nx = nextStop(from); if (!nx) return false;
     if (nx.lap) trip.seen = {};
     if (A.on) leave(); else { A.on = true; document.body.classList.add('arcade'); resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
-    if (from.id) trip.seen[from.id] = true; if (!skip) trip.n++; trip.km += nx.km;
+    if (from.id) trip.seen[from.id] = true; trip.seen[nx.p.id] = true; if (!skip) trip.n++; trip.km += nx.km;   /* the stop counts as visited from the moment the trip sets out for it, whatever the map then finds there */
     A.phase = 'trip'; A.t = 0; A.to = { p: nx.p, km: nx.km, pl: info(nx.p) }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
     ui.hidden = false; ui.textContent = '';
     const x = el('button', 'arc-x', '× ESC'); x.setAttribute('aria-label', 'Leave the trip'); x.addEventListener('click', stop); ui.appendChild(x); resize();
