@@ -5,7 +5,8 @@ are shared by everyone who plays: a name, a total, the stage reached and one lin
 
 It is one Cloudflare Worker (`worker.js`) over one D1 database (`schema.sql`). Since 19 December 2026 it runs at
 `https://ccg-arcade.jazzson.workers.dev` (Worker `ccg-arcade` and database `ccg-arcade` in the owner's Cloudflare account). The
-preview page (`/next/`) uses it; the live page does not yet, and keeps its boards in the browser.
+preview page (`/next/`) used it first; the live page has used it since the late evening of the same day. The two pages share
+their boards.
 
 ## What it does
 
@@ -49,14 +50,15 @@ wrangler secret put SALT                         # a long random text; set it be
 wrangler secret put ADMIN_KEY                    # optional: a long random text, needed to take a line off a board
 ```
 
-The service runs without either secret (neither is set yet). `SALT` only salts the daily counts and can be set or changed at
-any time; names on the boards do not depend on it. Without `ADMIN_KEY` nothing can be taken off through the service (the keeper
+The service runs without either secret. The owner set `SALT` on 19 December 2026 (in the dashboard; the repository cannot see
+whether a secret is there); `ADMIN_KEY` is not set. `SALT` only salts the daily counts and can be set or changed at any time;
+names on the boards do not depend on it. Without `ADMIN_KEY` nothing can be taken off through the service (the keeper
 can still delete a row in the database).
 
 No logs are stored. Cloudflare's invocation logs keep the headers of every request, and with them visitors' addresses, so they
 are off; to look into a fault, the live log view of the dashboard shows requests as they come.
 
-The page takes the address at build time: `python3 build.py --public --api https://ccg-arcade.jazzson.workers.dev ...`. A route such as `arcade.sesu.ai` can be set
+The page takes the address at build time: a public build carries the one written in `build.py` (`BOARDS`), `--api https://...` gives another and `--api none` builds a page without shared boards. A route such as `arcade.sesu.ai` can be set
 in the Cloudflare dashboard instead of the workers.dev address. Since names and lines written by visitors are then shown to
 everyone, the site should say so where the board asks for them (it does) and in its notes on data.
 

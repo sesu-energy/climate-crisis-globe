@@ -4,11 +4,16 @@
   python3 build.py                      private working build into dist/
   python3 build.py --public --out docs --site-url https://climate.sesu.ai/
   python3 build.py --public --preview --out docs/next     preview page that loads its data and images from the live site's folders
-  ... --api https://ccg-arcade.jazzson.workers.dev        with the shared boards of the arcade (the service in server/)
+  ... --api https://another.address                       another board service for the arcade than the site's own
+  ... --api none                                          no board service: the boards of the arcade stay in each browser
+
+A public build carries the address of the arcade's board service (BOARDS below; the service in server/), so that the shared boards do
+not fall away when the site is rebuilt. A private build has none, and takes one from ?api= in the address bar for trials.
 
 --copy-assets also copies docs/data and docs/img into the output folder, for a self-contained local build.
 
 --public keeps the blocks marked <!--PUBLIC: ... :PUBLIC--> in src/index.html and drops source lines marked /*PRIVATE*/.
+A build with a board service keeps the blocks marked <!--BOARDS: ... :BOARDS-->, one without it those marked <!--LOCAL: ... :LOCAL-->.
 When the site URL is a custom domain it also writes the CNAME file that GitHub Pages reads.
 """
 import argparse, os, re, shutil
@@ -16,8 +21,10 @@ H = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
 ap.add_argument('--public', action='store_true'); ap.add_argument('--out', default='dist'); ap.add_argument('--site-url', default='https://climate.sesu.ai/')
 ap.add_argument('--preview', action='store_true'); ap.add_argument('--copy-assets', action='store_true')
-ap.add_argument('--api', default='')              # the address of the arcade's board service (server/); without it boards stay in the browser
+ap.add_argument('--api', default=None)            # the address of the arcade's board service, or 'none'; left out, a public build uses BOARDS
 args = ap.parse_args()
+BOARDS = 'https://ccg-arcade.jazzson.workers.dev'  # the board service of the public site (server/README.md says where it runs)
+api = (BOARDS if args.public else '') if args.api is None else ('' if args.api.strip().lower() in ('', 'none', 'off') else args.api.strip())
 src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
 engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('globe.js'), src('levers.js'), src('app.js')
@@ -32,9 +39,12 @@ else:
     app = app.replace('/*PRIVATE*/ ', '')
 assert 'PUBLIC:' not in html and '{{SITE_URL}}' not in html and '/*PRIVATE*/' not in app
 assert app.count("let ARC_API = '';") == 1
-if args.api:
-    assert re.match(r'^https://[A-Za-z0-9.-]+$', args.api), 'the board service is given as https://host, without a path'
-    app = app.replace("let ARC_API = '';", "let ARC_API = '" + args.api + "';")
+if api:
+    assert re.match(r'^https://[A-Za-z0-9.-]+$', api), 'the board service is given as https://host, without a path'
+    app = app.replace("let ARC_API = '';", "let ARC_API = '" + api + "';")
+html = re.sub(r'<!--BOARDS:(.*?):BOARDS-->', (lambda m: m.group(1)) if api else '', html, flags=re.S)      # what the page says about shared boards
+html = re.sub(r'<!--LOCAL:(.*?):LOCAL-->', '' if api else (lambda m: m.group(1)), html, flags=re.S)        # and what it says where there are none
+assert 'BOARDS:' not in html and 'LOCAL:' not in html
 if args.preview:                                  # a page one folder down: noindex, and data and images from the folder above
     assert app.count("const AP = '';") == 1
     app = app.replace("const AP = '';", "const AP = '../';")
@@ -67,4 +77,4 @@ for root, _, files in os.walk(D):
     for f in sorted(files):
         p = os.path.join(root, f); s = os.path.getsize(p); tot += s
         print('%9d  %s' % (s, os.path.relpath(p, D)))
-print('%s build: total %.2f MB, index.html %.1f KB' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3))
+print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, 'boards at ' + api if api else 'boards in the browser only'))
