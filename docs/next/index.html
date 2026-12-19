@@ -1140,25 +1140,43 @@ function streetKit() {
       }
     }
     const n = Math.pow(2, T.z); let groups = 0;
-    for (let i = 0; i < T.marks.length; i++) {                           /* landmarks: the building the point stands in, and every part of it */
-      const m = T.marks[i]; if (!m.build) continue; const x = m.x * e, y = m.y * e, mine = []; let best = null;
-      const claim = function (p) { if (p.lm < m.fame) p.lm = m.fame; if (!p.grp && groups < 250) { p.grp = groups + 1; mine.push(p); } if (!best || p.h > best.h) best = p; };
-      for (let k = 0; k < out.length; k++) if (inOuter(out[k], x, y)) claim(out[k]);
+    /* landmarks: the building the point stands in, and every part of it. Named points that stand in the same building share it:
+       their parts are one body, with one number, so that the whole building moves when a game takes it up. */
+    const found = [], sets = [];
+    for (let i = 0; i < T.marks.length; i++) {
+      const m = T.marks[i]; found.push(null); if (!m.build) continue; const x = m.x * e, y = m.y * e, mine = [];
+      for (let k = 0; k < out.length; k++) if (inOuter(out[k], x, y)) mine.push(out[k]);
       for (let k = 0; k < hid.length; k++) {
         const o = hid[k]; if (!inOuter(o, x, y)) continue;
-        for (let j = 0; j < out.length; j++) if (inOuter(o, out[j].cx, out[j].cy)) claim(out[j]);
+        for (let j = 0; j < out.length; j++) if (inOuter(o, out[j].cx, out[j].cy) && mine.indexOf(out[j]) < 0) mine.push(out[j]);
       }
-      if (mine.length) {                                                 /* the landmark as one body: its number in this tile, its middle, the direction and size of its long side */
-        groups++; let sx = 0, sy = 0, cnt = 0, whole = 1, top = 0;
-        for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { sx += R[j]; sy += R[j + 1]; cnt++; } if (!mine[k].own) whole = 0; if (mine[k].h > top) top = mine[k].h; }
-        const mx = sx / cnt, my = sy / cnt, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + my / e) / n))), mpu = 40075016.686 * Math.cos(lat0) / (n * e);
-        let cxx = 0, cyy = 0, cxy = 0;
-        for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1]; cxx += dx * dx; cyy += dy * dy; cxy += dx * dy; } }
-        const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy), ux = Math.cos(th), uy = Math.sin(th); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
-        for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1], u = dx * ux + dy * uy, v = dy * ux - dx * uy; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; } }
-        const gx = mx + (u0 + u1) / 2 * ux - (v0 + v1) / 2 * uy, gy = my - ((u0 + u1) / 2 * uy + (v0 + v1) / 2 * ux);
-        if (m.label) m.label.length = 6; if (m.label) m.label.push(groups, (T.x + gx / e) / n * 360 - 180, Math.atan(Math.sinh(PI * (1 - 2 * (T.y + gy / e) / n))) * 180 / PI, Math.round(th * 1800 / PI) / 10, Math.round((u1 - u0) * mpu), Math.round((v1 - v0) * mpu), whole, Math.round(top));
+      if (!mine.length) continue; found[i] = mine;
+      let S = null;
+      for (let k = 0; k < mine.length; k++) { const q = mine[k].set; if (!q || q === S) continue; if (!S) S = q; else { for (let j = 0; j < q.parts.length; j++) { q.parts[j].set = S; S.parts.push(q.parts[j]); } for (let j = 0; j < q.marks.length; j++) S.marks.push(q.marks[j]); if (q.fame > S.fame) S.fame = q.fame; q.parts = []; q.marks = []; } }
+      if (!S) { S = { parts: [], marks: [], fame: 0 }; sets.push(S); }
+      for (let k = 0; k < mine.length; k++) if (mine[k].set !== S) { mine[k].set = S; S.parts.push(mine[k]); }
+      S.marks.push(i); if (m.fame > S.fame) S.fame = m.fame;
+    }
+    for (let si = 0; si < sets.length; si++) {                           /* each building as one body: its number in this tile, its middle, the direction and size of its long side */
+      const S = sets[si], mine = S.parts; if (!mine.length) continue;
+      for (let k = 0; k < mine.length; k++) { if (mine[k].lm < S.fame) mine[k].lm = S.fame; mine[k].set = null; }
+      if (groups >= 250) continue; groups++;
+      let sx = 0, sy = 0, cnt = 0, whole = 1, top = 0;
+      for (let k = 0; k < mine.length; k++) { mine[k].grp = groups; const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { sx += R[j]; sy += R[j + 1]; cnt++; } if (!mine[k].own) whole = 0; if (mine[k].h > top) top = mine[k].h; }
+      const mx = sx / cnt, my = sy / cnt, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + my / e) / n))), mpu = 40075016.686 * Math.cos(lat0) / (n * e);
+      let cxx = 0, cyy = 0, cxy = 0;
+      for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1]; cxx += dx * dx; cyy += dy * dy; cxy += dx * dy; } }
+      const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy), ux = Math.cos(th), uy = Math.sin(th); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1], u = dx * ux + dy * uy, v = dy * ux - dx * uy; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; } }
+      const gx = mx + (u0 + u1) / 2 * ux - (v0 + v1) / 2 * uy, gy = my - ((u0 + u1) / 2 * uy + (v0 + v1) / 2 * ux);
+      for (let k = 0; k < S.marks.length; k++) {
+        const m = T.marks[S.marks[k]]; if (!m.label) continue; m.label.length = 6;
+        m.label.push(groups, (T.x + gx / e) / n * 360 - 180, Math.atan(Math.sinh(PI * (1 - 2 * (T.y + gy / e) / n))) * 180 / PI, Math.round(th * 1800 / PI) / 10, Math.round((u1 - u0) * mpu), Math.round((v1 - v0) * mpu), whole, Math.round(top));
       }
+    }
+    for (let i = 0; i < T.marks.length; i++) {
+      const m = T.marks[i], mine = found[i]; if (!mine) continue; const x = m.x * e, y = m.y * e; let best = null;
+      for (let k = 0; k < mine.length; k++) if (!best || mine[k].h > best.h) best = mine[k];
       if (best && m.label) {                                             /* its name stands on the highest part */
         m.label[4] = Math.round(best.h); m.roofed = true;
         if (!inPoly(best, x, y)) { m.label[0] = (T.x + best.cx / e) / n * 360 - 180; m.label[1] = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + best.cy / e) / n))) * 180 / PI; }
@@ -3679,10 +3697,13 @@ function arcadeGames(K, A) {
   const finders = [];
   finders.push(function (v, near, b, out) {
     if (v.range > 0.0016 || !b || b.G < 0.6) return;
+    const seen = {};                                 /* several names can stand in one building: the best known gives the body its name */
     globe.landmarks().forEach(function (m) {
-      if (!arcWide(m) || Math.hypot((m.clon - SPHERE.lon) * 90000, (m.clat - SPHERE.lat) * 111000) < 300) return; const d = near(m.clon, m.clat); if (d > 1800) return;   /* the Sphere has its own game */ let hsh = 0; for (let i = 0; i < m.name.length; i++) hsh = (hsh * 31 + m.name.charCodeAt(i)) | 0;
-      out.push({ key: 'p' + m.tx + '/' + m.ty + '/' + m.grp, id: hsh & 1 ? 'invaders' : 'breaker', d: d - m.len, venue: { name: m.name, lon: m.clon, lat: m.clat, h: m.h, clon: m.clon, clat: m.clat, axis: m.axis, len: m.len, wid: m.wid, grp: m.grp, tx: m.tx, ty: m.ty } });
+      if (!arcWide(m) || Math.hypot((m.clon - SPHERE.lon) * 90000, (m.clat - SPHERE.lat) * 111000) < 300) return; const d = near(m.clon, m.clat); if (d > 1800) return;   /* the Sphere has its own game */
+      const key = 'p' + m.tx + '/' + m.ty + '/' + m.grp; if (seen[key] && seen[key].score >= m.score) return; let hsh = 0; for (let i = 0; i < m.name.length; i++) hsh = (hsh * 31 + m.name.charCodeAt(i)) | 0;
+      seen[key] = { key: key, score: m.score, id: hsh & 1 ? 'invaders' : 'breaker', d: d - m.len, venue: { name: m.name, lon: m.clon, lat: m.clat, h: m.h, clon: m.clon, clat: m.clat, axis: m.axis, len: m.len, wid: m.wid, grp: m.grp, tx: m.tx, ty: m.ty } };
     });
+    Object.keys(seen).forEach(function (k) { out.push(seen[k]); });
   });
   finders.push(function (v, near, b, out) { const d = near(SPHERE.lon, SPHERE.lat); if (d < 2500 && v.range < 0.003) out.push({ key: 'sphere', id: 'sphere', d: d - 400, venue: Object.assign({ h: 112 }, SPHERE) }); });
   finders.push(function (v, near, b, out) { if (v.range > 0.004) return; PADS.forEach(function (p) { const d = near(p[1], p[2]); if (d < 4000) out.push({ key: 'pad' + p[0], id: 'duel', d: d - 300, venue: { name: p[0], lon: p[1], lat: p[2], h: 60 } }); }); });
