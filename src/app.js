@@ -723,8 +723,12 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   if (!place) menu.querySelector('[data-act=here]').hidden = true;
 
   /* ---- the arcade: retro games on the map ---- */
-  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins') }) : null;
+  let ARC_API = '';                               /* the address of the board service of the arcade, once there is one */
+  /*PRIVATE*/ ARC_API = decodeURIComponent((/[?&]api=([^&#]+)/.exec(location.search) || ['', ''])[1]);
+  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API }) : null;
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
+  const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
+  if (playQ) setTimeout(function () { try { arcade.play(decodeURIComponent(playQ[1])); } catch (e) { /* an address that names no place */ } }, 2600);
   document.addEventListener('pointerdown', function (e) { if (!(e.target.closest && e.target.closest('.tp'))) { hov.hidden = true; hoverAt = null; } }, true);
   function regionInfo(cx, cy) {
     const p = globe.pick(cx, cy); hoverAt = p ? [cx, cy] : null; if (!p) { hov.hidden = true; return; }

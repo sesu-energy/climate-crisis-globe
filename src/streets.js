@@ -115,6 +115,8 @@ function streetKit() {
   const LMARK = { attraction: 1.1, castle: 1.3, monument: 1, museum: 1.1, town_hall: 0.9, stadium: 1.2, zoo: 1, theme_park: 1.1, park: 0.9, place_of_worship: 1, theatre: 0.8, art_gallery: 0.8, college: 0.7, library: 0.9,
     railway: 0.6, aerialway: 0.8, harbor: 0.8, cemetery: 0.6, cinema: 0.6, garden: 0.7, aquarium: 1, lodging: 0.5, hospital: 0.8 };   /* how much each kind counts when the best known are chosen */
   const LBUILD = { attraction: 1, castle: 1, monument: 1, museum: 1, town_hall: 1, stadium: 1, place_of_worship: 1, theatre: 1, art_gallery: 1, library: 1, cinema: 1, aquarium: 1, lodging: 1, railway: 1 };
+  /* places of worship, of burial and remembrance, and royal houses: named and built like other landmarks, but the arcade plays no game on them */
+  const QUIET = { place_of_worship: 1, cemetery: 1, grave_yard: 1, monument: 1, memorial: 1, tomb: 1, mausoleum: 1, castle: 1, palace: 1, shrine: 1, wayside_shrine: 1, monastery: 1, battlefield: 1 };
   function emptyTile(z, x, y) {
     return { z: z, x: x, y: y, u8: null, park: [], green: [], sand: [], ice: [], inst: [], water: [], ww: [[], []], apron: [], air: [[], []], ped: [], pier: [],
       bld: [[], [], [], []], road: [[], [], [], [], [], [], [], []], tun: [[], [], [], [], [], [], [], []], rail: [], tram: [], ferry: [], count: 0,
@@ -164,7 +166,7 @@ function streetKit() {
       let fame = 0; for (const k in p) if (k.charCodeAt(4) === 58 && k.slice(0, 5) === 'name:' && k !== 'name:latin' && k !== 'name:nonlatin') fame++;
       const w = c === 'grocery' ? (sub === 'marketplace' ? 0.8 : 0) : c === 'railway' && sub === 'station' ? 1 : c === 'art_gallery' && sub === 'artwork' ? 0.5 : LMARK[c] || 0;
       if (fame * w >= (c === 'railway' ? 3 : 5) && fx > -0.02 && fy > -0.02 && fx < 1.02 && fy < 1.02)   /* a name in two or three languages is the rule, not fame */
-        T.marks.push({ x: fx, y: fy, own: own, name: s, fame: fame, score: Math.round(fame * w * 10) / 10, rail: c === 'railway' ? 1 : 0, lon: lonOf(lay, q[0]), lat: latOf(lay, q[1]), label: null,
+        T.marks.push({ x: fx, y: fy, own: own, name: s, fame: fame, score: Math.round(fame * w * 10) / 10, rail: c === 'railway' ? 1 : 0, lon: lonOf(lay, q[0]), lat: latOf(lay, q[1]), label: null, calm: QUIET[c] || QUIET[sub] ? 1 : 0,
           build: fame >= 10 && !!LBUILD[c] && !(c === 'railway' && sub !== 'station') && !(c === 'art_gallery' && sub === 'artwork') });
     });
     each('mountain_peak', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s + (p.ele ? ' ' + Math.round(+p.ele).toLocaleString('en-US') + ' m' : ''), 'peak', Math.min(5, +p.rank || 5)]); });
@@ -467,9 +469,10 @@ function streetKit() {
       const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy), ux = Math.cos(th), uy = Math.sin(th); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
       for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1], u = dx * ux + dy * uy, v = dy * ux - dx * uy; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; } }
       const gx = mx + (u0 + u1) / 2 * ux - (v0 + v1) / 2 * uy, gy = my - ((u0 + u1) / 2 * uy + (v0 + v1) / 2 * ux);
+      let calm = 0; for (let k = 0; k < S.marks.length; k++) if (T.marks[S.marks[k]].calm) calm = 1;   /* one name of worship or remembrance on a building makes the whole of it a place where no game is played */
       for (let k = 0; k < S.marks.length; k++) {
         const m = T.marks[S.marks[k]]; if (!m.label) continue; m.label.length = 6;
-        m.label.push(groups, (T.x + gx / e) / n * 360 - 180, Math.atan(Math.sinh(PI * (1 - 2 * (T.y + gy / e) / n))) * 180 / PI, Math.round(th * 1800 / PI) / 10, Math.round((u1 - u0) * mpu), Math.round((v1 - v0) * mpu), whole, Math.round(top));
+        m.label.push(groups, (T.x + gx / e) / n * 360 - 180, Math.atan(Math.sinh(PI * (1 - 2 * (T.y + gy / e) / n))) * 180 / PI, Math.round(th * 1800 / PI) / 10, Math.round((u1 - u0) * mpu), Math.round((v1 - v0) * mpu), whole, Math.round(top), calm);
       }
     }
     for (let i = 0; i < T.marks.length; i++) {

@@ -1,6 +1,8 @@
 /* The games of the arcade. Each is an object with a title, one line of how to play, an icon, the buttons it wants for fingers, and:
-   frame(venue, K) where the camera stands, ready(venue, K), start(venue, K) -> state, update(state, dt, K), draw(state, K),
-   over(state), won(state), score(state), end(state, K). K is the arcade's kit: drawing, sound, input and the map. */
+   frame(venue, K) where the camera stands, ready(venue, K), start(venue, K, lv) -> state, stage(state, lv) which lays another stage on a
+   state (optional), update(state, dt, K), draw(state, K), over(state) when the stage has ended, won(state) when it was cleared,
+   score(state) for this stage, end(state, K). K is the arcade's kit: drawing, sound, input and the map. lv is the stage (arcLevel): its number k
+   of n, how hard it is (p, from 0 to 1), whether it is a tenth one (boss), and a seed, so that a stage is laid out the same way each time. */
 function arcadeGames(K, A) {
   const games = {}, globe = K.globe, DEG = Math.PI / 180, RE = 6371008.8, TAN15 = Math.tan(15 * DEG);
   const rnd = function (a, b) { return a + Math.random() * (b - a); }, clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
@@ -16,7 +18,7 @@ function arcadeGames(K, A) {
     const Hc = R * Math.cos(tilt * DEG), ahead = Hc * (Math.tan(tilt * DEG) - Math.tan(a1)), t = K.ll(v.clon, v.clat, Math.sin(b * DEG) * ahead, Math.cos(b * DEG) * ahead);
     return { lon: t[0], lat: t[1], range: R / RE, tilt: tilt, heading: b };
   }
-  function paddleReady(v) { return globe.bodyReady(v.tx, v.ty); }
+  function paddleReady(v) { return v.tx == null || globe.bodyReady(v.tx, v.ty); }
   function paddleMeasure(st) {                       /* where the roof of the landmark is on the screen, and how many pixels a metre sideways is */
     const v = st.v, b = st.cam.heading * DEG, p0 = K.at(v.clon, v.clat, v.h), q = K.ll(v.clon, v.clat, 40 * Math.cos(b), -40 * Math.sin(b)), p1 = K.at(q[0], q[1], v.h), g = K.at(v.clon, v.clat, 0);
     if (!p0 || !p1 || !g) return false;
@@ -24,19 +26,24 @@ function arcadeGames(K, A) {
     st.hw0 = clamp(v.len * st.ppm / 2, 38, K.W * 0.16); st.x0 = K.W * 0.07; st.x1 = K.W * 0.93; st.y0 = Math.max(K.top + 4, K.H * 0.11); return true;
   }
   function paddleBase(v, mode) {
-    const st = { v: v, mode: mode, cam: A.cam, body: globe.body(v.tx, v.ty, v.grp, v.clon, v.clat), px: 0, lives: 3, score: 0, dead: false, t: 0, squash: 0, flash: 0, wide: 0 };
+    const st = { v: v, mode: mode, cam: A.cam, body: v.tx == null ? null : globe.body(v.tx, v.ty, v.grp, v.clon, v.clat), px: 0, lives: 3, score: 0, dead: false, t: 0, squash: 0, flash: 0, wide: 0 };
     if (st.body) st.body.ang = -A.cam.heading * DEG;
     globe.flatten(0.3); paddleMeasure(st); return st;                    /* the city bows down around the player */
   }
   function paddleMove(st, dt) {
-    const hw = st.hw0 * (st.wide > 0 ? 1.45 : 1), lim = Math.max(0, Math.min(st.x1 - st.bx, st.bx - st.x0) - hw);
+    const hw = st.hw0 * (st.shrink || 1) * (st.wide > 0 ? 1.45 : 1), lim = Math.max(0, Math.min(st.x1 - st.bx, st.bx - st.x0) - hw);
     if (K.keys.left) st.px -= K.W * 0.95 * dt; if (K.keys.right) st.px += K.W * 0.95 * dt;
     if (K.ptr.moved || (K.ptr.down && K.coarse)) st.px += (K.ptr.x - st.bx - st.px) * Math.min(1, dt * 22);
     st.px = clamp(st.px, -lim, lim); st.hw = hw; st.squash = Math.max(0, st.squash - dt * 6); st.flash = Math.max(0, st.flash - dt * 4); st.wide = Math.max(0, st.wide - dt);
-    const B = st.body; if (B) { const s = st.px / st.ppm, b = st.cam.heading * DEG; B.e = s * Math.cos(b); B.n = -s * Math.sin(b); B.sx = st.wide > 0 ? 1.45 : 1; B.sz = 1 - 0.14 * st.squash; B.tint.set(st.flash * 0.5, st.flash * 0.38, st.flash * 0.15); }
+    const B = st.body; if (B) { const s = st.px / st.ppm, b = st.cam.heading * DEG; B.e = s * Math.cos(b); B.n = -s * Math.sin(b); B.sx = (st.wide > 0 ? 1.45 : 1) * (st.shrink || 1); B.sz = 1 - 0.14 * st.squash; B.tint.set(st.flash * 0.5, st.flash * 0.38, st.flash * 0.15); }
   }
   function paddleDraw(st, label) {                   /* the line the ball meets, drawn over the building so that it is never lost behind another */
-    const x = st.bx + st.px, u = K.u; K.rect(x - st.hw, st.by - u, st.hw * 2, u * 2, st.flash > 0.1 ? '#ffffff' : '#ffe7b5'); K.rect(x - st.hw, st.by - u * 3, u, u * 3, '#ffe7b5'); K.rect(x + st.hw - u, st.by - u * 3, u, u * 3, '#ffe7b5');
+    const x = st.bx + st.px, u = K.u;
+    if (!st.body) {                                  /* no building of this place in the map: one of pixels stands in */
+      const h = u * 9 * (1 - 0.14 * st.squash); K.rect(x - st.hw, st.by, st.hw * 2, h, '#b9a887'); K.rect(x - st.hw, st.by, st.hw * 2, u, '#e9dcc0'); K.rect(x - st.hw * 0.3, st.by - u * 3, st.hw * 0.6, u * 3, '#b9a887');
+      for (let wx = x - st.hw + u * 2; wx < x + st.hw - u * 2; wx += u * 4) { K.rect(wx, st.by + u * 2, u * 2, u * 2, '#1c2740'); K.rect(wx, st.by + u * 5, u * 2, u * 2, '#ffd84d'); }
+    }
+    K.rect(x - st.hw, st.by - u, st.hw * 2, u * 2, st.flash > 0.1 ? '#ffffff' : '#ffe7b5'); K.rect(x - st.hw, st.by - u * 3, u, u * 3, '#ffe7b5'); K.rect(x + st.hw - u, st.by - u * 3, u, u * 3, '#ffe7b5');
     if (label) K.text(label, x, st.by + u * 3, { a: 'c', s: Math.max(2, u - 1), c: '#ffe7b5' });
   }
   function paddleEnd(st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }
@@ -45,25 +52,31 @@ function arcadeGames(K, A) {
   }
 
   /* ---- CARBON BREAKER: knock the carbon bricks out of the sky with the landmark ---- */
-  const LAYOUTS = [
-    function (c, r) { return r < 5 ? 1 : 0; },
-    function (c, r, C) { const d = Math.abs(c - (C - 1) / 2); return r >= d * 0.9 - 0.5 && r < 6 ? (r === Math.round(d * 0.9) ? 2 : 1) : 0; },
-    function (c, r) { return r < 6 && (c + r) % 2 === 0 ? (r === 0 ? 2 : 1) : 0; },
-    function (c, r, C) { return r < 6 && (c % 3 !== 2) ? (r % 3 === 0 ? 2 : 1) : 0; },
-    function (c, r, C) { const m = Math.min(c, C - 1 - c); return r < 6 && (r < 2 || m < 2 || (r === 3 && m > 2)) ? (m === 0 ? 2 : 1) : 0; }
+  const LAYOUTS = [                                  /* which bricks stand: column c of C, row r of R; 2 is a brick that takes two hits */
+    function () { return 1; },
+    function (c, r, C) { const d = Math.abs(c - (C - 1) / 2); return r >= d * 0.9 - 0.5 ? (r === Math.round(d * 0.9) ? 2 : 1) : 0; },
+    function (c, r) { return (c + r) % 2 === 0 ? (r === 0 ? 2 : 1) : 0; },
+    function (c, r) { return c % 3 !== 2 ? (r % 3 === 0 ? 2 : 1) : 0; },
+    function (c, r, C, R) { const m = Math.min(c, C - 1 - c); return r < 1 || m < 2 || r === R - 1 ? (m === 0 ? 2 : 1) : 0; },
+    function (c, r) { return (c + (r >> 1)) % 4 < 2 ? 1 : 0; },
+    function (c, r, C, R) { const d = Math.abs(c - (C - 1) / 2) / (C / 2), e = Math.abs(r - (R - 1) / 2) / (R / 2); return d + e < 1.05 ? (d + e < 0.4 ? 2 : 1) : 0; }
   ];
-  function breakerBricks(st) {
-    const C = K.W < 700 ? 9 : 12, R = 6, gap = K.u, bw = (st.x1 - st.x0 - gap * (C - 1)) / C, bh = Math.max(12, Math.round(K.H * 0.026)), lay = LAYOUTS[(st.level - 1) % LAYOUTS.length]; st.bricks = []; st.left = 0;
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const hp = lay(c, r, C); if (hp) { st.bricks.push({ x: st.x0 + c * (bw + gap), y: st.y0 + K.u * 10 + r * (bh + gap), w: bw, h: bh, hp: hp, row: r }); st.left++; } }
+  function breakerBricks(st) {                       /* the wall of a stage: more columns and rows, and more bricks that take two hits, the higher the stage */
+    const lv = st.lv, rand = arcRand(lv.seed), C = (K.W < 700 ? 7 : 9) + Math.round(3 * lv.p), R = Math.min(7, 2 + Math.round(4 * lv.p) + (lv.boss ? 1 : 0)), gap = K.u, bw = (st.x1 - st.x0 - gap * (C - 1)) / C, bh = Math.max(12, Math.round(K.H * 0.026));
+    const lay = LAYOUTS[(lv.k - 1) % LAYOUTS.length], hard = 0.45 * lv.p + (lv.boss ? 0.2 : 0); st.bricks = []; st.left = 0;
+    const put = function (c, r, hp) { st.bricks.push({ x: st.x0 + c * (bw + gap), y: st.y0 + K.u * 10 + r * (bh + gap), w: bw, h: bh, hp: hp, row: r }); st.left++; };
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { let hp = lay(c, r, C, R); if (hp && rand() < hard) hp = 2; if (hp) put(c, r, hp); }
+    if (st.left < 1.5 * C) { const have = {}; st.bricks.forEach(function (k) { have[k.row + '/' + Math.round((k.x - st.x0) / (bw + gap))] = 1; }); for (let r = 0; r < 2; r++) for (let c = 0; c < C; c++) if (!have[r + '/' + c]) put(c, r, 1); }   /* a shape that leaves few bricks on a low wall gets its two top rows filled */
   }
   function breakerBall(st) { st.balls = [{ x: 0, y: 0, vx: 0, vy: 0, stuck: true }]; st.combo = 0; }
   games.breaker = {
     title: 'CARBON BREAKER', how: 'MOVE THE LANDMARK. KEEP THE BALL UP.', icon: 'paddle', pads: 'lra', frame: paddleFrame, ready: paddleReady,
-    start: function (v) { const st = paddleBase(v, 'breaker'); st.level = 1; st.drops = []; st.slow = 0; st.dry = 0; breakerBricks(st); breakerBall(st); return st; },
+    stage: function (st, lv) { st.lv = lv; st.lives = 3; st.score = 0; st.dead = false; st.cleared = false; st.t = 0; st.drops = []; st.slow = 0; st.dry = 0; st.wide = 0; st.shrink = 1 - 0.28 * lv.p; breakerBricks(st); breakerBall(st); },
+    start: function (v, k, lv) { const st = paddleBase(v, 'breaker'); games.breaker.stage(st, lv); return st; },
     resize: function (st) { paddleMeasure(st); breakerBricks(st); },
     update: function (st, dt) {
       st.t += dt; paddleMove(st, dt); st.slow = Math.max(0, st.slow - dt); st.dry += dt;
-      const r = K.u * 1.5, sp = K.H * (0.6 + 0.035 * Math.min(8, st.level - 1) + 0.12 * (1 - st.left / Math.max(1, st.bricks.length))) * (st.slow > 0 ? 0.68 : 1), cx = st.bx + st.px;
+      const r = K.u * 1.5, sp = K.H * (0.58 + 0.27 * st.lv.p + 0.12 * (1 - st.left / Math.max(1, st.bricks.length))) * (st.slow > 0 ? 0.68 : 1), cx = st.bx + st.px;
       for (let bi = st.balls.length - 1; bi >= 0; bi--) {
         const b = st.balls[bi];
         if (b.stuck) { b.x = cx; b.y = st.by - r - K.u * 2; if (K.hit('a') || K.ptr.tap) { b.stuck = false; const a = rnd(-0.5, 0.5); b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp; K.snd('shot'); } continue; }
@@ -79,14 +92,14 @@ function arcadeGames(K, A) {
             if (!k.hp) {
               const pts = Math.round((60 - k.row * 10) * (1 + Math.min(st.combo, 20) * 0.1)); st.score += pts; st.left--; K.burst(k.x + k.w / 2, k.y + k.h / 2, [PAL[k.row % 6], '#1b2333', '#fff'], 9, 190); K.snd('brick', 1 + Math.min(st.combo, 12) * 0.06);
               if (st.combo > 2) K.float('+' + pts, k.x + k.w / 2, k.y, '#ffd76a');
-              if (Math.random() < 0.18 && st.drops.length < 3) st.drops.push({ x: k.x + k.w / 2, y: k.y + k.h, kind: 'WMS♥'[Math.random() < 0.08 ? 3 : Math.floor(Math.random() * 3)] });
+              if (Math.random() < 0.2 - 0.1 * st.lv.p && st.drops.length < 3) st.drops.push({ x: k.x + k.w / 2, y: k.y + k.h, kind: 'WMS♥'[Math.random() < 0.08 ? 3 : Math.floor(Math.random() * 3)] });
             } else K.snd('hit', 1.6);
             break;
           }
           if (b.vy > 0 && b.y + r >= st.by && b.y - r <= st.by + K.u * 5 && Math.abs(b.x - cx) <= st.hw + r) {
             const rel = clamp((b.x - cx) / st.hw, -1, 1); let a = rel * 62 * DEG;
-            if (st.left <= 4 && st.dry > 8) {       /* the last bricks: after a long spell without a hit the landmark sends the ball at one, so that a stage does not drag */
-              let k = null; st.bricks.forEach(function (q) { if (q.hp && (!k || q.y > k.y)) k = q; }); if (k) { a = clamp(Math.atan2(k.x + k.w / 2 - b.x, b.y - (k.y + k.h / 2)), -70 * DEG, 70 * DEG); st.dry = 4; }
+            if (st.left <= 4 && st.dry > 5) {       /* the last bricks: after a long spell without a hit the landmark sends the ball at one, so that a stage does not drag */
+              let k = null; st.bricks.forEach(function (q) { if (q.hp && (!k || q.y > k.y)) k = q; }); if (k) { a = clamp(Math.atan2(k.x + k.w / 2 - b.x, b.y - (k.y + k.h / 2)), -70 * DEG, 70 * DEG); st.dry = 2; }
             }
             b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp; b.y = st.by - r - 1; st.combo = 0; st.squash = 1; st.flash = 1; K.snd('bounce');
           }
@@ -102,7 +115,7 @@ function arcadeGames(K, A) {
         } else if (d.y > st.foot + 40) st.drops.splice(i, 1);
       }
       if (!st.balls.length) { st.lives--; K.snd('lose'); K.shake(10); if (st.lives <= 0) st.dead = true; else breakerBall(st); }
-      if (!st.left) { st.score += 1000 + st.level * 250; st.level++; K.tune([988, 1175, 1319, 1568]); K.float('STAGE CLEAR', K.W / 2, K.H * 0.4, '#7dff9b'); breakerBricks(st); breakerBall(st); st.drops.length = 0; }
+      if (!st.left && !st.dead) { st.cleared = true; st.score += 300 + st.lives * 150 + Math.round(Math.max(0, 90 - st.t) * 4); st.balls.length = 0; st.drops.length = 0; }
     },
     draw: function (st) {
       backdrop(); const u = K.u;
@@ -112,9 +125,9 @@ function arcadeGames(K, A) {
       paddleDraw(st, st.wide > 0 ? 'WIDE ' + Math.ceil(st.wide) : null);
       st.balls.forEach(function (b) { K.rect(b.x - u * 1.5, b.y - u * 1.5, u * 3, u * 3, '#ffffff'); K.rect(b.x - u * 0.5, b.y - u * 0.5, u, u, '#ffd76a'); });
       if (st.balls.length === 1 && st.balls[0].stuck && Math.floor(st.t * 2.5) % 2) K.text(K.coarse ? 'TAP' : 'SPACE', st.bx + st.px, st.by - u * 16, { a: 'c', s: u, c: '#7fe0ff' });
-      K.hud(st.score, st.lives, 'STAGE ' + st.level);
+      K.hud(st.score, st.lives, 'BRICKS ' + st.left);
     },
-    over: function (st) { return st.dead; }, won: function () { return false; }, score: function (st) { return st.score; }, end: paddleEnd
+    over: function (st) { return st.dead || st.cleared; }, won: function (st) { return !!st.cleared; }, score: function (st) { return st.score; }, end: paddleEnd
   };
 
   /* ---- SMOG INVADERS: the landmark shoots down what comes out of the sky ---- */
@@ -125,33 +138,34 @@ function arcadeGames(K, A) {
   ];
   FOE.forEach(function (f) { f.b = { rows: f.alt, pal: f.pal }; });
   const TANKER = { rows: ['......ww.......', '.....wwww......', '..rrrrrrrrrr...', 'rrrrrrrrrrrrrrr', '.rrrrrrrrrrrrr.', '..rrrrrrrrrrr..'], pal: { w: '#dfe9f7', r: '#c44d6e' } };
-  function invWave(st) {
-    const C = K.W < 700 ? 7 : 9, R = 4, u = K.u; st.cw = Math.max(13 * u, K.W * 0.056); st.chh = 11.5 * u; st.cols = C; st.inv = []; st.alive = C * R;
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) st.inv.push({ c: c, r: r, on: true, type: r === 0 ? 2 : r < 3 ? 1 : 0 });
-    st.fx = st.x0 + 4; st.fy = st.y0 + u * 10 + Math.min(st.wave - 1, 5) * u * 5; st.dir = 1; st.stepT = 0; st.frameB = false; st.shots = []; st.bombs = []; st.ufo = null; st.ufoT = rnd(9, 16);
+  function invWave(st) {                             /* the fleet of a stage: wider, deeper and lower the higher the stage */
+    const lv = st.lv, nar = K.W < 700, C = (nar ? 5 : 6) + Math.round((nar ? 2 : 3) * lv.p), R = Math.min(5, 2 + Math.round(2.2 * lv.p) + (lv.boss ? 1 : 0)), u = K.u; st.cw = Math.max(13 * u, K.W * 0.056); st.chh = 11.5 * u; st.cols = C; st.rows = R; st.inv = []; st.alive = C * R;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) st.inv.push({ c: c, r: r, on: true, type: r === 0 ? 2 : r < R - 1 ? 1 : 0 });
+    st.fx = st.x0 + 4; st.fy = st.y0 + u * 10 + Math.round(4 * lv.p) * u * 5; st.dir = 1; st.stepT = 0; st.frameB = false; st.shots = []; st.bombs = []; st.ufo = null; st.ufoT = rnd(9, 16);
   }
-  function invShields(st) {
-    st.shield = []; const u = K.u, n = K.W < 700 ? 3 : 4, y = st.by - u * 26;
+  function invShields(st) {                          /* fewer walls to hide behind as the ladder is climbed */
+    st.shield = []; const u = K.u, n = Math.max(1, (K.W < 700 ? 3 : 4) - Math.round(2 * st.lv.p) - (st.lv.boss ? 1 : 0)), y = st.by - u * 26;
     for (let s = 0; s < n; s++) { const cx = st.x0 + (st.x1 - st.x0) * (s + 0.5) / n; for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) if (!(r === 0 && (c === 0 || c === 7)) && !(r === 3 && c > 2 && c < 5)) st.shield.push({ x: cx + (c - 4) * u * 2, y: y + r * u * 2, on: true }); }
   }
   function shieldHit(st, x, y, w) { for (let i = 0; i < st.shield.length; i++) { const s = st.shield[i]; if (s.on && x + w > s.x && x - w < s.x + K.u * 2 && y > s.y && y < s.y + K.u * 2) { s.on = false; return true; } } return false; }
   games.invaders = {
     title: 'SMOG INVADERS', how: 'MOVE THE LANDMARK. SHOOT THE SMOG DOWN.', icon: 'paddle', pads: 'lra', frame: paddleFrame, ready: paddleReady,
-    start: function (v) { const st = paddleBase(v, 'invaders'); st.wave = 1; st.cool = 0; st.safe = 0; invWave(st); invShields(st); return st; },
+    stage: function (st, lv) { st.lv = lv; st.lives = 3; st.score = 0; st.dead = false; st.cleared = false; st.t = 0; st.cool = 0; st.safe = 0; st.wide = 0; st.shrink = 1; invWave(st); invShields(st); },
+    start: function (v, k, lv) { const st = paddleBase(v, 'invaders'); games.invaders.stage(st, lv); return st; },
     resize: function (st) { paddleMeasure(st); invShields(st); },
     update: function (st, dt) {
-      st.t += dt; paddleMove(st, dt); st.cool -= dt; st.safe = Math.max(0, st.safe - dt); const u = K.u, cx = st.bx + st.px, total = st.cols * 4; st.core = Math.max(u * 5, st.hw * 0.3);
+      st.t += dt; paddleMove(st, dt); st.cool -= dt; st.safe = Math.max(0, st.safe - dt); const u = K.u, cx = st.bx + st.px, total = st.cols * st.rows, P = st.lv.p; st.core = Math.max(u * 5, st.hw * 0.3);
       if ((K.keys.a || K.ptr.down || K.ptr.tap) && st.cool <= 0 && st.shots.length < 2 && st.safe < 0.9) { st.shots.push({ x: cx, y: st.by - u * 4 }); st.cool = 0.3; K.snd('shot'); st.squash = 0.6; }
       /* the fleet steps sideways, faster as it thins, and comes down a row at each wall */
       st.stepT -= dt;
       if (st.stepT <= 0) {
-        st.stepT = 0.03 + 0.33 * st.alive / total * Math.pow(0.9, st.wave - 1); st.frameB = !st.frameB; let lo = 99, hi = -1; st.inv.forEach(function (e) { if (e.on) { if (e.c < lo) lo = e.c; if (e.c > hi) hi = e.c; } });
+        st.stepT = 0.03 + (0.32 - 0.17 * P) * st.alive / total; st.frameB = !st.frameB; let lo = 99, hi = -1; st.inv.forEach(function (e) { if (e.on) { if (e.c < lo) lo = e.c; if (e.c > hi) hi = e.c; } });
         const nx = st.fx + st.dir * u * 5;
         if (nx + lo * st.cw < st.x0 + 2 || nx + (hi + 1) * st.cw > st.x1 - 2) { st.dir = -st.dir; st.fy += u * 12; } else st.fx = nx;
         K.snd('step', 1 + (1 - st.alive / total) * 0.8);
       }
       /* what the lowest of a column drops */
-      if (Math.random() < dt * Math.min(2.4, 0.5 + st.wave * 0.2) && st.bombs.length < 5) {
+      if (Math.random() < dt * (0.45 + 1.9 * P) && st.bombs.length < 3 + Math.round(3 * P)) {
         const c = Math.floor(Math.random() * st.cols); let low = null; st.inv.forEach(function (e) { if (e.on && e.c === c && (!low || e.r > low.r)) low = e; });
         if (low) st.bombs.push({ x: st.fx + (low.c + 0.5) * st.cw, y: st.fy + (low.r + 1) * st.chh, z: Math.random() * 6 });
       }
@@ -168,7 +182,7 @@ function arcadeGames(K, A) {
         if (gone) st.shots.splice(i, 1);
       }
       for (let i = st.bombs.length - 1; i >= 0; i--) {
-        const b = st.bombs[i]; b.y += K.H * (0.3 + 0.02 * st.wave) * dt; b.z += dt * 14; let gone = b.y > st.foot + 20;
+        const b = st.bombs[i]; b.y += K.H * (0.28 + 0.2 * P) * dt; b.z += dt * 14; let gone = b.y > st.foot + 20;
         if (!gone && shieldHit(st, b.x, b.y, u)) gone = true;
         if (!gone && b.y >= st.by - u * 2 && b.y <= st.foot && Math.abs(b.x - cx) <= st.hw && Math.abs(b.x - cx) > st.core) { gone = true; K.burst(b.x, st.by, ['#ffd84d'], 4, 90); }   /* the wings of the building shrug it off */
         if (!gone && st.safe <= 0 && b.y >= st.by - u * 2 && b.y <= st.foot && Math.abs(b.x - cx) <= st.core) { gone = true; st.lives--; st.safe = 1.6; st.flash = 1; K.burst(cx, st.by, ['#ffe7b5', '#ff9f43', '#fff'], 26, 260); K.snd('boom'); K.shake(14); if (st.lives <= 0) st.dead = true; }
@@ -176,7 +190,7 @@ function arcadeGames(K, A) {
       }
       let lowest = 0; st.inv.forEach(function (e) { if (e.on) lowest = Math.max(lowest, st.fy + (e.r + 1) * st.chh); });
       if (st.alive > 0 && lowest >= st.by - u * 4) { st.dead = true; K.snd('boom'); K.shake(18); }
-      if (!st.alive) { st.score += 500 + st.wave * 250; st.wave++; K.tune([988, 1175, 1319, 1568]); K.float('SKY CLEARED', K.W / 2, K.H * 0.4, '#7dff9b'); invWave(st); }
+      if (!st.alive && !st.dead) { st.cleared = true; st.score += 300 + st.lives * 150 + Math.round(Math.max(0, 60 - st.t) * 5); st.bombs.length = 0; }
       if (st.body) st.body.show = st.safe <= 0 || Math.floor(st.t * 14) % 2 === 0;
     },
     draw: function (st) {
@@ -188,9 +202,9 @@ function arcadeGames(K, A) {
       st.bombs.forEach(function (b) { const z = Math.floor(b.z) % 2 ? u : -u; K.rect(b.x + z - u / 2, b.y - u * 3, u, u * 2, '#ff9f43'); K.rect(b.x - z - u / 2, b.y - u, u, u * 2, '#ffd84d'); });
       K.rect(st.x0, st.foot + u * 2, st.x1 - st.x0, u, 'rgba(107,230,117,0.6)');
       if (st.safe <= 0 || Math.floor(st.t * 14) % 2 === 0) { paddleDraw(st, null); const x = st.bx + st.px; K.rect(x - st.core, st.by - u * 3, st.core * 2, u * 2, '#ff6b6b'); K.rect(x - u, st.by - u * 7, u * 2, u * 4, '#7fe0ff'); }   /* the gun, and under it the part that can be hit */
-      K.hud(st.score, st.lives, 'WAVE ' + st.wave);
+      K.hud(st.score, st.lives, 'SMOG ' + st.alive);
     },
-    over: function (st) { return st.dead; }, won: function () { return false; }, score: function (st) { return st.score; }, end: paddleEnd
+    over: function (st) { return st.dead || st.cleared; }, won: function (st) { return !!st.cleared; }, score: function (st) { return st.score; }, end: paddleEnd
   };
 
   /* ================= SPHERE CLIMB & DIVE: up the face of the great ball, then down its side and into the pool =================
@@ -235,8 +249,11 @@ function arcadeGames(K, A) {
       const side = asp > 1 ? (Hc / Math.cos(a1)) * TAN15 * asp * 0.36 : 0, t = K.ll(v.lon, v.lat, -ahead, side);   /* looking west: ahead is west, the right of the screen is north */
       return { lon: t[0], lat: t[1], range: R / RE, tilt: tilt, heading: -90 };
     },
-    start: function (v) {
-      const st = { v: v, phase: 'climb', t: 0, x: 0, y: 0, lives: 3, score: 0, hits: 0, time: 0, stam: 1, stun: 0, eye: { s: 'shut', t: rnd(3, 4.5), lx: 0, ly: 0 }, haz: [], spawn: 1.2, step: 0, dead: false, done: false, msg: '', msgT: 0 };
+    stage: function (st, lv) {                       /* the eye opens sooner and longer, more comes down the face, and the arms tire faster, the higher the stage */
+      Object.assign(st, { lv: lv, phase: 'climb', t: 0, x: 0, y: 0, lives: 3, score: 0, hits: 0, time: 0, stam: 1, stun: 0, eye: { s: 'shut', t: rnd(3, 4.5) * (1 - 0.25 * lv.p), lx: 0, ly: 0 }, limit: Math.round(120 - 50 * lv.p), haz: [], spawn: 1.2, step: 0, dead: false, done: false, won: false, climb: 0, dive: 0, msg: '', msgT: 0 });
+    },
+    start: function (v, k, lv) {
+      const st = { v: v }; games.sphere.stage(st, lv);
       const m = sphereBody(); if (m) { st.body = globe.body(m.tx, m.ty, m.grp, m.clon, m.clat); if (st.body) { st.body.show = false; st.v = Object.assign({}, v, { lon: m.clon, lat: m.clat }); } }
       st.pool = [1.72, 2.86]; sphereGeom(st); globe.flatten(0.25); return st;
     },
@@ -244,26 +261,26 @@ function arcadeGames(K, A) {
     update: function (st, dt) {
       st.t += dt; st.msgT -= dt; const u = K.u, moving = K.keys.up || K.keys.down || K.keys.left || K.keys.right;
       if (st.phase === 'climb') {
-        st.time += dt; st.stun = Math.max(0, st.stun - dt); const e = st.eye, p = sphereXY(st, st.x, st.y); e.t -= dt; e.lx = p[0]; e.ly = p[1];
-        if (e.s === 'shut' && e.t <= 0) { e.s = 'warn'; e.t = 0.85; K.snd('tick'); } else if (e.s === 'warn' && e.t <= 0) { e.s = 'open'; e.t = rnd(1.2, 2.1); e.grace = 0.14; K.snd('bad', 1.5); } else if (e.s === 'open' && e.t <= 0) { e.s = 'shut'; e.t = rnd(2.4, 4.4) * (1 - 0.3 * st.y); }
+        st.time += dt; st.stun = Math.max(0, st.stun - dt); const e = st.eye, p = sphereXY(st, st.x, st.y), P = st.lv.p; e.t -= dt; e.lx = p[0]; e.ly = p[1];
+        if (e.s === 'shut' && e.t <= 0) { e.s = 'warn'; e.t = 0.85 - 0.45 * P; K.snd('tick'); } else if (e.s === 'warn' && e.t <= 0) { e.s = 'open'; e.t = rnd(1.2, 2.1) * (1 + 0.15 * P); e.grace = 0.14 - 0.06 * P; K.snd('bad', 1.5); } else if (e.s === 'open' && e.t <= 0) { e.s = 'shut'; e.t = rnd(2.4, 4.4) * (1 - 0.3 * st.y) * (1 - 0.25 * P); }
         if (e.s === 'warn' && Math.floor(e.t * 9) !== Math.floor((e.t + dt) * 9)) K.snd('tick');
         const frozen = e.s === 'open';
         if (frozen) { e.grace -= dt; if (moving && e.grace <= 0 && st.stun <= 0) { st.lives--; st.y = Math.max(0, st.y - 0.22); st.stun = 1.1; K.snd('boom', 1.6); K.shake(12); K.burst(p[0], p[1], ['#d2263c', '#fff'], 18, 240); st.msg = 'IT SAW YOU'; st.msgT = 1.2; } }
         else if (st.stun <= 0) {
           const climbing = K.keys.up && st.stam > 0.02;
-          if (climbing) { st.y += 0.17 * dt; st.stam -= 0.27 * dt; st.step += dt * 9; if (Math.floor(st.step) !== Math.floor(st.step - dt * 9)) K.snd('step', 2 + st.y); } else st.stam = Math.min(1, st.stam + 0.5 * dt);
+          if (climbing) { st.y += 0.17 * dt; st.stam -= (0.27 + 0.1 * P) * dt; st.step += dt * 9; if (Math.floor(st.step) !== Math.floor(st.step - dt * 9)) K.snd('step', 2 + st.y); } else st.stam = Math.min(1, st.stam + 0.5 * dt);
           if (K.keys.down) st.y = Math.max(0, st.y - 0.25 * dt); if (K.keys.left) st.x = Math.max(-1, st.x - 1.2 * dt); if (K.keys.right) st.x = Math.min(1, st.x + 1.2 * dt);
         }
         if (!frozen) {                               /* things come down the face: lamps that fell out, and birds that cross it */
-          st.spawn -= dt; if (st.spawn <= 0) { st.spawn = Math.max(0.5, 1.3 - 0.65 * st.y) * rnd(0.7, 1.3); const bird = Math.random() < 0.3; st.haz.push({ x: Math.random() < 0.3 ? clamp(st.x + rnd(-0.15, 0.15), -1, 1) : rnd(-0.95, 0.95), y: 1.04, vy: rnd(0.34, 0.6) + 0.2 * st.y, vx: bird ? rnd(-0.5, 0.5) : 0, bird: bird }); }
+          st.spawn -= dt; if (st.spawn <= 0) { st.spawn = Math.max(0.5, 1.3 - 0.65 * st.y) * rnd(0.7, 1.3) * (1 - 0.4 * P); const bird = Math.random() < 0.3 + 0.3 * P; st.haz.push({ x: Math.random() < 0.3 ? clamp(st.x + rnd(-0.15, 0.15), -1, 1) : rnd(-0.95, 0.95), y: 1.04, vy: rnd(0.34, 0.6) + 0.2 * st.y + 0.25 * P, vx: bird ? rnd(-0.5, 0.5) : 0, bird: bird }); }
           for (let i = st.haz.length - 1; i >= 0; i--) {
             const h = st.haz[i]; h.y -= h.vy * dt; h.x = clamp(h.x + h.vx * dt, -1, 1); if (h.y < -0.05) { st.haz.splice(i, 1); continue; }
             const q = sphereXY(st, h.x, h.y);
             if (st.stun <= 0 && Math.abs(q[0] - p[0]) < u * 5 && Math.abs(q[1] - p[1]) < u * 6) { st.haz.splice(i, 1); st.hits++; st.y = Math.max(0, st.y - 0.13); st.stun = 0.7; K.snd('thud'); K.shake(8); K.burst(p[0], p[1], ['#ffd84d', '#fff'], 12, 200); }
           }
         }
-        if (st.lives <= 0) { st.dead = true; st.score = Math.round(st.y * 1000); return; }
-        if (st.y >= 1) { st.phase = 'top'; st.t = 0; st.climb = Math.round(Math.max(300, 3000 - st.time * 30 - st.hits * 60) + st.lives * 300); st.score = st.climb; K.tune([784, 988, 1175, 1568]); st.msg = 'TOP! +' + st.climb; st.msgT = 2.2; st.haz.length = 0; st.eye.s = 'shut'; }
+        if (st.lives <= 0 || st.time > st.limit) { st.dead = true; st.score = 0; if (st.lives > 0) K.snd('lose'); return; }
+        if (st.y >= 1) { st.phase = 'top'; st.t = 0; st.climb = Math.round(300 + 700 * Math.max(0, 1 - st.time / st.limit) - st.hits * 20 + st.lives * 100); st.score = st.climb; K.tune([784, 988, 1175, 1568]); st.msg = 'TOP! +' + st.climb; st.msgT = 2.2; st.haz.length = 0; st.eye.s = 'shut'; }
       } else if (st.phase === 'top') {
         if (st.t > 0.7 && (K.hit('a') || K.ptr.tap)) { st.phase = 'slide'; st.t = 0; st.phi = 0.06; st.om = 0.7; K.snd('whoosh'); }
       } else if (st.phase === 'slide') {               /* down the side: gravity does the work, and every push adds a little */
@@ -278,10 +295,10 @@ function arcadeGames(K, A) {
           const inPool = st.px > st.pool[0] && st.px < st.pool[1], X = st.cx + st.px * st.R, a = ((st.rot % 6.283) + 6.283) % 6.283, err = Math.abs(a - Math.PI), half = Math.floor(st.turns * 2) / 2;
           st.phase = 'done'; st.t = 0; st.done = true; st.won = inPool;
           if (inPool) {
-            const mult = err < 0.3 ? 3 : err < 0.7 ? 2 : err > 2.6 ? 1.5 : 0.6; st.dive = Math.round((500 + half * 400) * mult); st.msg = err < 0.3 ? 'PERFECT DIVE' : err < 0.7 ? 'GOOD DIVE' : err > 2.6 ? 'FEET FIRST' : 'BELLY FLOP';
+            const mult = err < 0.3 ? 3 : err < 0.7 ? 2 : err > 2.6 ? 1.5 : 0.6; st.dive = Math.round((150 + half * 120) * mult); st.msg = err < 0.3 ? 'PERFECT DIVE' : err < 0.7 ? 'GOOD DIVE' : err > 2.6 ? 'FEET FIRST' : 'BELLY FLOP';
             K.burst(X, st.gy, ['#7fe0ff', '#fff', '#4d7cff'], err < 0.7 ? 14 : 46, err < 0.7 ? 170 : 330); K.snd(err < 0.7 ? 'good' : 'thud'); const j = err < 0.3 ? 9.5 : err < 0.7 ? 8 : err > 2.6 ? 6.5 : 3;
             [0, 1, 2].forEach(function (i) { K.float((Math.min(10, j + rnd(-0.5, 0.5))).toFixed(1), X - 60 + i * 60, st.gy - 60 - i * 8, '#ffd76a'); });
-          } else { st.dive = 100; st.msg = 'MISSED THE POOL'; K.snd('boom'); K.shake(16); K.burst(X, st.gy, ['#9fb6d4', '#fff'], 22, 240); }
+          } else { st.dive = 30; st.msg = 'MISSED THE POOL'; K.snd('boom'); K.shake(16); K.burst(X, st.gy, ['#9fb6d4', '#fff'], 22, 240); }
           st.msgT = 3; st.score = st.climb + st.dive;
         }
       } else if (st.phase === 'done') { if (st.t > 2.4) st.dead = true; }
@@ -308,9 +325,9 @@ function arcadeGames(K, A) {
         if (st.phase === 'air') { K.text('TURNS ' + (Math.floor(st.turns * 2) / 2).toFixed(1), st.cx + st.pool[0] * R + pw / 2, st.gy + u * 8, { a: 'c', s: u, c: '#ffd76a' }); K.text('LEFT RIGHT = FLIP   DOWN = TUCK', K.W / 2, K.H - u * 12, { a: 'c', s: Math.max(2, u - 1), c: '#9fb6d4' }); }
       }
       if (st.msgT > 0) K.text(st.msg, K.W / 2, K.H * 0.2, { a: 'c', s: u + 2, c: '#ffd76a' });
-      K.hud(st.score, side ? null : st.lives, side ? 'DIVE' : 'CLIMB ' + Math.round(st.y * 100) + '%');
+      K.hud(st.score, side ? null : st.lives, side ? 'DIVE' : 'CLIMB ' + Math.round(st.y * 100) + '%  TIME ' + Math.max(0, Math.ceil(st.limit - st.time)));
     },
-    over: function (st) { return st.dead; }, won: function (st) { return !!st.won; }, score: function (st) { return st.score; }, end: function (st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }
+    over: function (st) { return st.dead; }, won: function (st) { return st.climb > 0; }, score: function (st) { return st.score; }, end: function (st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }   /* the stage is cleared at the top; the dive adds to it */
   };
 
   /* ================= LAUNCH DUEL: an artillery duel on a real launch site =================
@@ -332,15 +349,17 @@ function arcadeGames(K, A) {
   function duelFire(st, from, v0, el, az, mine) {
     st.shot = { e: from.e, n: from.n, u: 4, ve: v0 * Math.cos(el * DEG) * Math.sin(az * DEG), vn: v0 * Math.cos(el * DEG) * Math.cos(az * DEG), vu: v0 * Math.sin(el * DEG), mine: mine, trail: [] }; st.turn = 'fly'; K.snd('whoosh', 0.8);
   }
-  function duelWind(st) { st.wind = Math.round(rnd(-10, 10)); }
+  function duelWind(st) { st.wind = Math.round(rnd(-1, 1) * (5 + 9 * st.lv.p)); }
   games.duel = {
     title: 'LAUNCH DUEL', how: 'AIM WITH THE ARROWS. HOLD SPACE TO CHARGE.', icon: 'duel', pads: 'lruda',
     frame: function (v) { const t = K.ll(v.lon, v.lat, 0, 850); return { lon: t[0], lat: t[1], range: 0.00046, tilt: 55, heading: 0 }; },
-    start: function (v) {
-      const side = Math.min(900, 0.62 * 3000 * TAN15 * (K.W / K.H)), st = { v: v, t: 0, turn: 'aim', me: { e: 0, n: 0, hp: 100 }, foes: [], az: 0, el: 50, pw: 0, charging: false, dir: 1, shot: null, booms: [], marks: [], last: null, shots: 0, score: 0, round: 0, dead: false, won: false, wait: 0, msg: '', msgT: 0 };
-      [-1, 0, 1].forEach(function (k, i) { st.foes.push({ e: k * side * rnd(0.6, 1) + rnd(-80, 80), n: rnd(950, 1250) + (k === 0 ? 480 : 0) + i * 30, hp: 100, err: 330 }); });
-      duelWind(st); globe.flatten(0.5); return st;
+    stage: function (st, lv) {                       /* one rival at first, then two and three; they stand up to more, aim better and the wind blows harder, the higher the stage */
+      const side = Math.min(900, 0.62 * 3000 * TAN15 * (K.W / K.H)), hp = Math.round(60 + 40 * lv.p), spots = lv.p > 0.7 ? [-1, 0, 1] : lv.p > 0.3 ? [-1, 1] : [lv.seed & 1 ? 0.5 : -0.5];
+      Object.assign(st, { lv: lv, t: 0, turn: 'aim', me: { e: 0, n: 0, hp: 100 }, foes: [], az: 0, el: 50, pw: 0, charging: false, armed: false, dir: 1, shot: null, booms: [], marks: [], last: null, shots: 0, score: 0, round: 0, dead: false, won: false, wait: 0, msg: '', msgT: 0, conv: 0.72 - 0.14 * lv.p });
+      spots.forEach(function (k, i) { st.foes.push({ e: k * side * rnd(0.6, 1) + rnd(-80, 80), n: rnd(950, 1250) + (k === 0 ? 480 : 0) + i * 30, hp: hp, hp0: hp, err: 330 - 130 * lv.p }); });
+      duelWind(st);
     },
+    start: function (v, k, lv) { const st = { v: v }; games.duel.stage(st, lv); globe.flatten(0.5); return st; },
     update: function (st, dt) {
       st.t += dt; st.msgT -= dt; st.wait -= dt;
       for (let i = st.booms.length - 1; i >= 0; i--) { st.booms[i].t += dt; if (st.booms[i].t > 0.7) st.booms.splice(i, 1); }
@@ -357,18 +376,18 @@ function arcadeGames(K, A) {
           const p = K.ll(st.v.lon, st.v.lat, s.e, s.n), q = K.at(p[0], p[1], 0); if (q) K.burst(q[0], q[1], ['#ffd84d', '#ff9f43', '#fff'], 26, 260);
           const hurt = function (o, who) {
             const d = Math.hypot(o.e - s.e, o.n - s.n); if (o.hp <= 0 || d > 130) return; const dmg = Math.round(70 * (1 - d / 130)) + (d < 36 ? 30 : 0); o.hp = Math.max(0, o.hp - dmg);
-            if (who && s.mine) { st.score += dmg * 5; if (o.hp <= 0) { st.score += 500; st.msg = 'RIVAL DOWN'; st.msgT = 1.4; K.snd('good'); } }
+            if (who && s.mine) { st.score += dmg * 3; if (o.hp <= 0) { st.score += 200; st.msg = 'RIVAL DOWN'; st.msgT = 1.4; K.snd('good'); } }
           };
           st.foes.forEach(function (f) { hurt(f, true); }); hurt(st.me, false);
           const mine = s.mine; st.shot = null; st.turn = 'wait'; st.wait = 0.9; st.next = mine ? 'foe' : 'aim';
           if (st.me.hp <= 0) { st.next = 'end'; st.msg = 'PAD LOST'; st.msgT = 2; }
-          else if (!st.foes.some(function (f) { return f.hp > 0; })) { st.next = 'end'; st.won = true; st.score += 1000 + st.me.hp * 10 + Math.max(0, 14 - st.shots) * 100; st.msg = 'SITE SECURED'; st.msgT = 2; K.tune([784, 988, 1175, 1568]); }
+          else if (!st.foes.some(function (f) { return f.hp > 0; })) { st.next = 'end'; st.won = true; st.score += 400 + st.me.hp * 4 + Math.max(0, 10 - st.shots) * 60; st.msg = 'SITE SECURED'; st.msgT = 2; }
         }
       } else if (st.turn === 'wait' && st.wait <= 0) {
         if (st.next === 'end') { st.dead = true; return; }
         if (st.next === 'foe') {                       /* one rival answers, in turn; each of its shots is closer than its last */
           const alive = st.foes.filter(function (f) { return f.hp > 0; }), f = alive[st.round % alive.length]; st.round++;
-          const a = rnd(0, 6.283), aim = duelAim(st.me.e + Math.cos(a) * f.err - f.e, st.me.n + Math.sin(a) * f.err - f.n, st.wind); f.err = Math.max(45, f.err * 0.72); duelFire(st, f, aim[0], aim[1], aim[2], false);
+          const a = rnd(0, 6.283), aim = duelAim(st.me.e + Math.cos(a) * f.err - f.e, st.me.n + Math.sin(a) * f.err - f.n, st.wind); f.err = Math.max(45, f.err * st.conv); duelFire(st, f, aim[0], aim[1], aim[2], false);
         } else { st.turn = 'aim'; duelWind(st); }
       }
     },
@@ -379,7 +398,7 @@ function arcadeGames(K, A) {
       if (st.last) { const p = at(st.last[0], st.last[1]); if (p) { K.rect(p[0] - u * 3, p[1] - u / 2, u * 6, u, '#7fe0ff'); K.rect(p[0] - u / 2, p[1] - u * 3, u, u * 6, '#7fe0ff'); } }
       const unit = function (o, spr, col) {
         const p = at(o.e, o.n); if (!p) return; if (o.hp <= 0) { K.rect(p[0] - u * 4, p[1] - u, u * 8, u * 2, '#2a2f3a'); return; }
-        K.spr(spr, p[0], p[1] - (u + 1) * 4, u + 1); K.rect(p[0] - u * 7, p[1] - u * 15, u * 14, u * 2, '#0a1020'); K.rect(p[0] - u * 7, p[1] - u * 15, u * 14 * o.hp / 100, u * 2, col);
+        K.spr(spr, p[0], p[1] - (u + 1) * 4, u + 1); K.rect(p[0] - u * 7, p[1] - u * 15, u * 14, u * 2, '#0a1020'); K.rect(p[0] - u * 7, p[1] - u * 15, u * 14 * o.hp / (o.hp0 || 100), u * 2, col);
       };
       st.foes.forEach(function (f) { unit(f, RIVAL, '#ff6b6b'); }); unit(st.me, TRUCK, '#7dff9b');
       if (st.turn === 'aim') {                         /* the first part of the arc, as far as the charge so far (or half a charge) would send it */
@@ -434,10 +453,11 @@ function arcadeGames(K, A) {
       let a = v.ang || 0; if (a > 45) a -= 90; const B = 540, d = Math.max(2.19 * B, 2.07 * B / (K.W / K.H)) * 1.06;
       return { lon: v.lon, lat: v.lat, range: Math.max(0.000125, d / RE), tilt: 30, heading: -a };
     },
-    start: function (v) {
-      let a = v.ang || 0; if (a > 45) a -= 90; const m = sudokuMake(Math.random, 36), st = { v: v, ang: a, cell: 60, sol: m.sol, g: Int8Array.from(m.puz), fixed: Array.from(m.puz, function (d) { return d > 0; }), cur: 40, lives: 5, time: 0, t: 0, bad: -1, badT: 0, badD: 0, dead: false, won: false, score: 0, left: 81 - m.left, pts: [] };
-      globe.flatten(0.04); return st;
+    stage: function (st, lv) {                       /* a few empty squares at first, more with every stage, and fewer hearts in the upper half of the ladder */
+      const blanks = 4 + Math.round(24 * lv.p) + (lv.boss ? 4 : 0), m = sudokuMake(arcRand(lv.seed), 81 - blanks); let first = 40; for (let i = 0; i < 81; i++) if (!m.puz[i]) { first = i; break; }
+      Object.assign(st, { lv: lv, sol: m.sol, g: Int8Array.from(m.puz), fixed: Array.from(m.puz, function (d) { return d > 0; }), cur: first, lives: lv.boss ? 3 : lv.p > 0.5 ? 4 : 5, time: 0, t: 0, bad: -1, badT: 0, badD: 0, dead: false, won: false, score: 0, left: 81 - m.left, n0: 81 - m.left });
     },
+    start: function (v, k, lv) { let a = v.ang || 0; if (a > 45) a -= 90; const st = { v: v, ang: a, cell: 60, pts: [] }; games.sudoku.stage(st, lv); globe.flatten(0.04); return st; },
     update: function (st, dt) {
       st.t += dt; if (!st.won) st.time += dt; st.badT -= dt; const r = (st.cur / 9) | 0, c = st.cur % 9;
       if (K.hit('left') && c > 0) st.cur--; if (K.hit('right') && c < 8) st.cur++; if (K.hit('up') && r > 0) st.cur -= 9; if (K.hit('down') && r < 8) st.cur += 9;
@@ -453,10 +473,10 @@ function arcadeGames(K, A) {
       }
       if (d >= 0 && !st.fixed[st.cur] && !st.won) {
         if (d === 0) st.g[st.cur] = 0;
-        else if (d === st.sol[st.cur]) { if (st.g[st.cur] !== d) { st.g[st.cur] = d; st.left--; st.score += 40; K.snd('good', 0.8 + d * 0.06); if (!st.left) { st.won = true; st.score = Math.max(500, Math.round(6000 - 4 * st.time - 250 * (5 - st.lives))); K.tune([784, 988, 1175, 1568, 1976]); st.t = 0; } } }
-        else { st.bad = st.cur; st.badD = d; st.badT = 1.1; st.lives--; K.snd('bad'); K.shake(6); if (st.lives <= 0) { st.dead = true; st.score = Math.max(0, st.score); } }
+        else if (d === st.sol[st.cur]) { if (st.g[st.cur] !== d) { st.g[st.cur] = d; st.left--; st.score += 30; K.snd('good', 0.8 + d * 0.06); if (!st.left) { st.won = true; st.score += Math.max(0, st.n0 * 45 - Math.round(st.time * 3)) + st.lives * 60; st.t = 0; } } }
+        else { st.bad = st.cur; st.badD = d; st.badT = 1.1; st.lives--; K.snd('bad'); K.shake(6); if (st.lives <= 0) st.dead = true; }
       }
-      if (st.won && st.t > 2.2) st.dead = true;
+      if (st.won && st.t > 1.2) st.dead = true;
     },
     draw: function (st) {
       K.dim(0.3); const u = K.u, c = K.ctx, P = st.pts; P.length = 0; for (let j = 0; j <= 9; j++) for (let i = 0; i <= 9; i++) P.push(sudokuNode(st, i, j));
@@ -483,14 +503,16 @@ function arcadeGames(K, A) {
      The camera follows from behind and above. Left and right bank, up climbs, down descends; hold the button to fly slowly for landing. */
   const JET = { rows: ['.......w.......', '.......w.......', '......www......', '......wbw......', '.....wwwww.....', '...wwwwwwwww...', '.wwwwwwwwwwwww.', 'wwwww.www.wwwww', '......www......', '.....wwwww.....', '....ww.w.ww....'], pal: { w: '#eef3fa', b: '#4dd0ff' } };
   const JETL = { rows: ['.......w.......', '.......w.......', '......www......', '......wbw......', '....wwwww......', '..wwwwwwwww....', 'wwwwwwwwwwwww..', '.www..www.wwww.', '......www...www', '.....wwwww.....', '....ww.w.ww....'], pal: JET.pal };
-  function pilotRings(L) {                           /* the circuit: along the runway (metres from its middle), to the right of it, height */
-    const h = L / 2; return [[h + 900, 0, 130], [h + 1700, 800, 260], [h * 0.4, 1500, 320], [-h - 900, 1400, 300], [-h - 1900, 500, 210], [-h - 800, 0, 75]];
+  function pilotRings(L, size) {                     /* the circuit: along the runway (metres from its middle), to the right of it, height; size shrinks it for the low stages */
+    const h = L / 2 * (size || 1), k = size || 1; return [[h + 900 * k, 0, 130], [h + 1700 * k, 800, 260], [h * 0.4, 1500, 320], [-h - 900 * k, 1400, 300], [-h - 1900 * k, 500, 210], [-h - 800 * k, 0, 75]];
   }
   games.pilot = {
     title: 'SKY PILOT', how: 'UP TO CLIMB. FLY THE RINGS. LAND ON THE RUNWAY.', icon: 'pilot', pads: 'lruda', chase: true,
     frame: function (v) { const b = v.brg * DEG, s = K.ll(v.lon, v.lat, -Math.sin(b) * (v.len / 2 - 700), -Math.cos(b) * (v.len / 2 - 700)); return { lon: s[0], lat: s[1], range: 0.0003, tilt: 68, heading: v.brg }; },
-    start: function (v) {
-      const L = v.len, st = { v: v, t: 0, a: -L / 2 + 60, r: 0, alt: 0, hdg: v.brg, spd: 0, vs: 0, bank: 0, air: false, rings: pilotRings(L).map(function (q) { return { a: q[0], r: q[1], h: q[2], done: false }; }), next: 0, time: Math.round(100 + L / 50), score: 0, dead: false, won: false, land: false, msg: 'UP = TAKE OFF', msgT: 4, camH: v.brg, puffs: [] };
+    start: function (v, k, lv) {                       /* two rings at first and six at the top of the ladder; the rings get tighter, the fuel shorter, the landing gentler, and a wind comes from the side */
+      const L = v.len, all = pilotRings(L, 0.55 + 0.45 * lv.p), nr = 2 + Math.round(4 * lv.p), keep = [[0, 4], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5]][nr - 2];
+      const st = { v: v, lv: lv, t: 0, a: -L / 2 + 60, r: 0, alt: 0, hdg: v.brg, spd: 0, vs: 0, bank: 0, air: false, rings: keep.map(function (i) { return { a: all[i][0], r: all[i][1], h: all[i][2], done: false }; }), next: 0, time: Math.round((100 + L / 50) * (1.25 - 0.3 * lv.p)), score: 0, dead: false, won: false, land: false, msg: 'UP = TAKE OFF', msgT: 4, camH: v.brg, puffs: [],
+        tol: 120 - 35 * lv.p, tolH: 75 - 25 * lv.p, hard: 8.5 - 2 * lv.p, xw: lv.p < 0.25 ? 0 : (lv.seed & 1 ? 1 : -1) * Math.round(8 * lv.p) };
       globe.flatten(1); return st;
     },
     update: function (st, dt) {
@@ -505,12 +527,13 @@ function arcadeGames(K, A) {
         else if (K.keys.left) st.hdg -= 6 * dt; else if (K.keys.right) st.hdg += 6 * dt;
       }
       /* position in the runway's own frame: along it and to its right */
-      const rel = (st.hdg - v.brg) * DEG; st.a += st.spd * Math.cos(rel) * dt; st.r += st.spd * Math.sin(rel) * dt;
+      const rel = (st.hdg - v.brg) * DEG; st.a += st.spd * Math.cos(rel) * dt; st.r += st.spd * Math.sin(rel) * dt; if (st.air) st.r += st.xw * dt;
       const R = st.rings[st.next];
-      if (R && st.air && Math.hypot(st.a - R.a, st.r - R.r) < 120 && Math.abs(st.alt - R.h) < 75) { R.done = true; st.next++; st.score += 400; K.snd('coin'); K.float('+400', K.W / 2, K.H * 0.4, '#ffd76a'); if (st.next === st.rings.length) { st.msg = 'NOW LAND'; st.msgT = 3; } }
+      if (R && st.air && Math.hypot(st.a - R.a, st.r - R.r) < st.tol && Math.abs(st.alt - R.h) < st.tolH) { R.done = true; st.next++; st.score += 150; K.snd('coin'); K.float('+150', K.W / 2, K.H * 0.4, '#ffd76a'); if (st.next === st.rings.length) { st.msg = 'NOW LAND'; st.msgT = 3; } }
       if (st.air && st.alt <= 0) {                     /* the ground: the runway, straight and gently, or not */
         const on = Math.abs(st.r) < 48 && Math.abs(st.a) < v.len / 2, off = Math.abs((((st.hdg - v.brg) % 180) + 270) % 180 - 90);
-        if (on && st.vs > -8.5 && off < 15) { st.air = false; st.land = true; st.alt = 0; const soft = Math.round(clamp((8.5 + st.vs) / 8.5, 0, 1) * 800), mid = Math.round(clamp(1 - Math.abs(st.r) / 48, 0, 1) * 400); st.score += 1200 + soft + mid + Math.round(Math.max(0, st.time) * 6); st.msg = soft > 600 ? 'SMOOTH LANDING' : 'LANDED'; st.msgT = 3; K.snd('thud'); K.tune([784, 988, 1175, 1568]); }
+        if (on && st.vs > -st.hard && off < 15 && st.next === st.rings.length) { st.air = false; st.land = true; st.alt = 0; const soft = Math.round(clamp((st.hard + st.vs) / st.hard, 0, 1) * 300), mid = Math.round(clamp(1 - Math.abs(st.r) / 48, 0, 1) * 150); st.score += 500 + soft + mid + Math.round(Math.max(0, st.time) * 3); st.msg = soft > 220 ? 'SMOOTH LANDING' : 'LANDED'; st.msgT = 3; K.snd('thud'); }
+        else if (on && st.vs > -st.hard && off < 15) { st.alt = 0.5; st.vs = 6; st.msg = 'RINGS FIRST'; st.msgT = 2; K.snd('bad'); }   /* a landing before the last ring is a touch and go */
         else { st.dead = true; st.alt = 0; st.msg = on ? 'TOO HARD' : 'CRASHED'; K.snd('boom'); K.shake(20); K.burst(K.W / 2, K.H * 0.6, ['#ff9f43', '#ffd84d', '#fff'], 40, 320); }
       }
       if (!st.air && !st.land && Math.abs(st.r) > 60 && st.spd > 30) { st.dead = true; st.msg = 'OFF THE RUNWAY'; K.snd('boom'); K.shake(14); }
@@ -525,7 +548,7 @@ function arcadeGames(K, A) {
       const u = K.u, v = st.v, b = v.brg * DEG, c = K.ctx, at = function (a, r, h) { const p = K.ll(v.lon, v.lat, a * Math.sin(b) + r * Math.cos(b), a * Math.cos(b) - r * Math.sin(b)); return K.at(p[0], p[1], h || 0); };
       [[-v.len / 2, '#7dff9b'], [v.len / 2, '#ff6b6b']].forEach(function (e) { const p = at(e[0], -48), q = at(e[0], 48); if (p && q) K.line(p[0], p[1], q[0], q[1], e[1], u * 2); });
       st.rings.forEach(function (R, i) {
-        if (R.done) return; const p = at(R.a, R.r, R.h), q = at(R.a, R.r + 110, R.h), g = at(R.a, R.r, 0); if (!p || !q) return; const rad = Math.max(6, Math.hypot(q[0] - p[0], q[1] - p[1])), now = i === st.next;
+        if (R.done) return; const p = at(R.a, R.r, R.h), q = at(R.a, R.r + 110, R.h), g = at(R.a, R.r, 0); if (!p || !q) return; const rad = Math.max(6, Math.hypot(q[0] - p[0], q[1] - p[1]) * st.tol / 110), now = i === st.next;
         if (g) K.line(g[0], g[1], p[0], p[1], 'rgba(255,231,181,0.25)', 1);
         c.strokeStyle = now ? (Math.floor(st.t * 5) % 2 ? '#ffd76a' : '#fff') : 'rgba(127,224,255,0.45)'; c.lineWidth = now ? u * 2 : u; c.beginPath(); c.ellipse(p[0], p[1], rad, rad * 0.9, 0, 0, 6.283); c.stroke();
         if (now) K.text(String(i + 1), p[0], p[1] - 3.5 * u, { a: 'c', s: u, c: '#ffd76a' });
@@ -537,7 +560,8 @@ function arcadeGames(K, A) {
       const R = st.rings[st.next];                     /* an arrow at the edge of the screen when the next ring is out of sight */
       if (R && st.air) { const q = at(R.a, R.r, R.h); if (!q || q[0] < 20 || q[0] > K.W - 20 || q[1] < 60 || q[1] > K.H - 20) { const ang = Math.atan2(R.r - st.r, R.a - st.a) / DEG + v.brg - st.camH, s = Math.sin(ang * DEG), k = Math.cos(ang * DEG); K.text(s > 0.25 ? '▶' : s < -0.25 ? '◀' : k > 0 ? '▲' : '▼', K.W / 2 + clamp(s * 400, -K.W * 0.4, K.W * 0.4), K.H * 0.26, { a: 'c', s: u + 2, c: '#ffd76a' }); } }
       const bx = 14, by = K.H - 26 * u; K.text('SPD ' + Math.round(st.spd * 3.6), bx, by, { s: u }); K.text('ALT ' + Math.round(st.alt), bx, by + 9 * u, { s: u, c: st.air && st.alt < 60 ? '#ff6b6b' : '#fff' });
-      K.text((st.vs > 2 ? '▲' : st.vs < -2 ? '▼' : '-') + ' ' + Math.abs(Math.round(st.vs)), bx, by + 18 * u, { s: u, c: st.vs < -8.5 ? '#ff6b6b' : '#9fb6d4' });
+      K.text((st.vs > 2 ? '▲' : st.vs < -2 ? '▼' : '-') + ' ' + Math.abs(Math.round(st.vs)), bx, by + 18 * u, { s: u, c: st.vs < -st.hard ? '#ff6b6b' : '#9fb6d4' });
+      if (st.xw) K.text('WIND ' + (st.xw > 0 ? '> ' : '< ') + Math.abs(st.xw), bx, by - 9 * u, { s: u, c: '#7fe0ff' });
       if (st.msgT > 0 || st.dead) K.text(st.msg, K.W / 2, K.H * 0.32, { a: 'c', s: u + 1, c: '#ffd76a' });
       K.hud(st.score, null, 'RINGS ' + st.next + '/' + st.rings.length + '  FUEL ' + Math.max(0, Math.ceil(st.time)));
     },
@@ -570,14 +594,32 @@ function arcadeGames(K, A) {
     if (!best) return; let nm = 'AIRPORT', bd = 9000; T.place.forEach(function (q) { if (q[3] !== 'airport') return; const k = near(q[0], q[1]); if (k < bd) { bd = k; nm = q[2]; } });
     out.push({ key: 'air' + best.lon.toFixed(3) + best.lat.toFixed(3), id: 'pilot', d: best.far - 800, venue: { name: nm, lon: best.lon, lat: best.lat, h: 0, len: best.len, brg: best.brg } });
   });
-  function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); return out; }
-  const featured = [
-    ['breaker', 'Seoul City Hall', 126.9779, 37.5663, 0.0005], ['invaders', 'National Museum of Korea, Seoul', 126.9811, 37.5239, 0.0005],
-    ['breaker', 'Buckingham Palace, London', -0.1426, 51.5007, 0.0005], ['invaders', 'Sydney Opera House', 151.2150, -33.8570, 0.0005],
-    ['sphere', 'Sphere, Las Vegas', SPHERE.lon, SPHERE.lat, 0.0005],
-    ['duel', 'Naro Space Center', PADS[0][1], PADS[0][2], 0.0008], ['duel', 'Kennedy LC-39A', PADS[1][1], PADS[1][2], 0.0008], ['duel', 'Baikonur', PADS[4][1], PADS[4][2], 0.0008],
-    ['sudoku', 'Manhattan, New York', -73.9857, 40.7549, 0.0006], ['sudoku', 'Eixample, Barcelona', 2.1620, 41.3917, 0.0006],
-    ['pilot', 'Incheon Airport', 126.4407, 37.4602, 0.002], ['pilot', 'Gimpo Airport', 126.7906, 37.5583, 0.002], ['pilot', 'Haneda, Tokyo', 139.7798, 35.5494, 0.002]
+  finders.push(function (v, near, b, out) {              /* the places of the list whose games need nothing from the map */
+    if (v.range > 0.004) return;
+    places.forEach(function (p) { const g = games[p.g]; if (!g || !g.free) return; const d = near(p.lon, p.lat); if (d < 5000) out.push({ key: 'pl' + p.id, id: p.g, d: d - 300, venue: { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: p.h || 30, pid: p.id, n: p.n, skin: p.skin } }); });
+  });
+  /* The list: places with a name, a ladder and a board of their own. A place the map finds near one of them (a landmark, a grid, a runway)
+     takes the list's name for it; without a number of stages (n) a place has the number its name gives (arcStages). */
+  const places = [
+    { id: 'x-kr-seoul-city-hall', g: 'breaker', name: 'Seoul City Hall', lon: 126.9779, lat: 37.5663, range: 0.0005 },
+    { id: 'x-kr-national-museum-of-korea', g: 'invaders', name: 'National Museum of Korea, Seoul', lon: 126.9811, lat: 37.5239, range: 0.0005 },
+    { id: 'x-au-sydney-opera-house', g: 'invaders', name: 'Sydney Opera House', lon: 151.2150, lat: -33.8570, range: 0.0005 },
+    { id: 'x-us-sphere', g: 'sphere', name: 'Sphere, Las Vegas', lon: SPHERE.lon, lat: SPHERE.lat, range: 0.0005 },
+    { id: 'x-kr-naro-space-center', g: 'duel', name: 'Naro Space Center', lon: PADS[0][1], lat: PADS[0][2], range: 0.0008 },
+    { id: 'x-us-kennedy-lc-39a', g: 'duel', name: 'Kennedy LC-39A', lon: PADS[1][1], lat: PADS[1][2], range: 0.0008 },
+    { id: 'x-kz-baikonur-cosmodrome', g: 'duel', name: 'Baikonur', lon: PADS[4][1], lat: PADS[4][2], range: 0.0008 },
+    { id: 'x-us-midtown-manhattan-grid', g: 'sudoku', name: 'Manhattan, New York', lon: -73.9857, lat: 40.7549, range: 0.0006 },
+    { id: 'x-es-eixample-barcelona', g: 'sudoku', name: 'Eixample, Barcelona', lon: 2.1620, lat: 41.3917, range: 0.0006 },
+    { id: 'x-kr-incheon-international-airp', g: 'pilot', name: 'Incheon Airport', lon: 126.4407, lat: 37.4602, range: 0.002 },
+    { id: 'x-kr-gimpo-international-airpor', g: 'pilot', name: 'Gimpo Airport', lon: 126.7906, lat: 37.5583, range: 0.002 },
+    { id: 'x-jp-haneda-airport', g: 'pilot', name: 'Haneda, Tokyo', lon: 139.7798, lat: 35.5494, range: 0.002 }
   ];
-  return { games: games, venues: venues, featured: featured, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings };
+  const REACH = { paddle: 450, sphere: 600, duel: 2500, sudoku: 900, pilot: 4500 };
+  function claim(c) {
+    if (c.venue.pid) return; const ic = games[c.id].icon;
+    for (let i = 0; i < places.length; i++) { const p = places[i]; if (!games[p.g] || games[p.g].icon !== ic) continue; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); if (Math.hypot(d[0], d[1]) > (REACH[ic] || 500)) continue; c.venue.pid = p.id; c.venue.n = p.n; c.venue.label = p.name; c.id = p.g; return; }
+  }
+  function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim); return out; }
+  const more = typeof arcadeGames2 === 'function' ? arcadeGames2(K, A, games, places) : {};   /* the games that need nothing from the map (games2.js) */
+  return Object.assign(more, { games: games, venues: venues, places: places, claim: claim, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings });
 }

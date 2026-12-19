@@ -240,7 +240,8 @@ ok(kit.prepare(new Uint8Array([255, 255, 255]), 14, 0, 0, 'en').count === 0, 'a 
   ok(Math.abs(sky.lon0 - ((13970.5) / 16384 * 360 - 180)) < 1e-9 && Math.abs(sky.lat0 - G.mercLat(6344.5 / 16384)) < 1e-9, 'mesh is centred on its tile');
   const cell = kit.mesh(T, 5, 45000);
   ok(cell && cell.count === 1 && cell.pos.length === 20 * 3 && cell.col[3] === 0 && kit.mesh(T, 0, 45000) === null, 'the plain shed is in cell 5, other cells are empty');
-  T.fp = null; kit.footprints(T); ok(lmBy['Tiny Shrine'].length === 14 && lmBy['Tiny Shrine'][6] === 3, 'reading the footprints again does not lengthen the names');
+  T.fp = null; kit.footprints(T); ok(lmBy['Tiny Shrine'].length === 15 && lmBy['Tiny Shrine'][6] === 3, 'reading the footprints again does not lengthen the names');
+  ok(lmBy['Tiny Shrine'][14] === 1 && lmBy['Grand Museum'][14] === 0 && lmBy['Old Tower'][14] === 0, 'a place of worship is marked as one where no game is played; a museum and a tower are not');
 })();
 
 /* ---- a street grid is recognised by its directions ---- */

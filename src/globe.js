@@ -1331,7 +1331,7 @@ function createGlobe(canvas, A, stageEl) {
     landmarks: function () {
       const out = []; lab.tiles.forEach(function (T, k) {
         if (k.slice(0, 3) !== '14/' || !T.lm) return; const p = k.split('/');
-        T.lm.forEach(function (q) { if (q[6]) out.push({ name: q[2], lon: q[0], lat: q[1], score: q[3], grp: q[6], clon: q[7], clat: q[8], axis: q[9], len: q[10], wid: q[11], whole: q[12], h: q[13], tx: +p[1], ty: +p[2] }); });
+        T.lm.forEach(function (q) { if (q[6]) out.push({ name: q[2], lon: q[0], lat: q[1], score: q[3], grp: q[6], clon: q[7], clat: q[8], axis: q[9], len: q[10], wid: q[11], whole: q[12], h: q[13], calm: q[14] || 0, tx: +p[1], ty: +p[2] }); });
       }); return out;
     },
     body: landmarkBody, flatten: function (k) { b3.flatTo = k == null ? 1 : k; },
