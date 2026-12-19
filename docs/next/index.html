@@ -5207,7 +5207,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   if (!place) menu.querySelector('[data-act=here]').hidden = true;
 
   /* ---- the arcade: retro games on the map ---- */
-  let ARC_API = '';                               /* the address of the board service of the arcade, once there is one */
+  let ARC_API = 'https://ccg-arcade.jazzson.workers.dev';                               /* the address of the board service of the arcade, once there is one */
   const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API }) : null;
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
