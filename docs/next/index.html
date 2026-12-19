@@ -59,7 +59,7 @@ body #top{padding-right:144px}
 @media (max-width:640px){#sesu{top:7px;right:10px;padding:3px 7px} #sesu img{height:30px} body .brand{padding-right:104px;min-height:38px}}
 </style>
 <div id="app">
-<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to move, scroll, pinch, double-click or press plus and minus to zoom down to satellite imagery and a street map, shift-drag to tilt, point at a place for its regional outlook."></canvas>
+<canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to move, scroll, pinch, double-click or press plus and minus to zoom down to satellite imagery and a street map with buildings in three dimensions, shift-drag or right-drag to tilt and turn, point at a place for its regional outlook."></canvas>
 <canvas id="lbl" aria-hidden="true"></canvas>
 <div id="markers"></div>
 
@@ -275,7 +275,7 @@ body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)
   </section>
   <div id="mini"><span id="mini-y">2026</span> · <span id="mini-t">–</span><small id="mini-s"></small></div>
   <div id="legend">
-    <div id="hint" hidden><span>Zoom in for NASA satellite imagery, and on down to street level</span><button id="hint-tour">▶ Take the tour</button><button id="hint-x" aria-label="Dismiss">✕</button></div>
+    <div id="hint" hidden><span>Zoom in for NASA satellite imagery, and on down to streets and buildings in 3D</span><button id="hint-tour">▶ Take the tour</button><button id="hint-x" aria-label="Dismiss">✕</button></div>
     <div id="flowkey"></div>
     <div id="templegend" style="width:100%">
       <div class="bar" id="tempbar"></div>
@@ -445,7 +445,7 @@ window.addEventListener('error', function (e) {
     <h3>Satellite imagery, street map, sky and stories</h3>
     <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000, with some seams and colour fringes from its source scenes; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
     <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
-    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and building outlines, lighter where the data give a taller building, with names in your browser’s language where the data have them. First the roads appear over the photograph; closer in, the photograph gives way to the map. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
+    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in your browser’s language where the data have them. First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and the ground itself is flat. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is the Milky Way background of NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio: the light of the Gaia DR2 stars, drawn by the studio without the brighter Hipparcos and Tycho stars. The stars brighter than magnitude 6 are drawn over it from the Yale Bright Star Catalogue, and the sky is turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
     <h3>Climate engine</h3>
@@ -758,8 +758,8 @@ function streetKit() {
   const GREEN = { wood: 1, grass: 1, wetland: 1 }, GREENUSE = { cemetery: 1, pitch: 1, playground: 1, zoo: 1 }, INST = { school: 1, university: 1, college: 1, hospital: 1, kindergarten: 1, library: 1 };
   /* Landmarks: a point of interest whose name the map carries in many languages is a place the world knows. These kinds may be named
      as landmarks; the second list may also lend their fame to the building they stand in, which is then drawn in a warmer colour. */
-  const LMARK = { attraction: 1.1, castle: 1.3, monument: 1, museum: 1.1, town_hall: 1.3, stadium: 1.2, zoo: 1, theme_park: 1.1, park: 0.9, place_of_worship: 1, theatre: 0.8, art_gallery: 0.8, college: 0.7, library: 0.9,
-    railway: 0.6, aerialway: 0.8, harbor: 0.8, cemetery: 0.6, cinema: 0.6, garden: 0.7, aquarium: 1, lodging: 0.5, hospital: 0.5 };   /* how much each kind counts when the best known are chosen */
+  const LMARK = { attraction: 1.1, castle: 1.3, monument: 1, museum: 1.1, town_hall: 1.1, stadium: 1.2, zoo: 1, theme_park: 1.1, park: 0.9, place_of_worship: 1, theatre: 0.8, art_gallery: 0.8, college: 0.7, library: 0.9,
+    railway: 0.6, aerialway: 0.8, harbor: 0.8, cemetery: 0.6, cinema: 0.6, garden: 0.7, aquarium: 1, lodging: 0.5, hospital: 0.8 };   /* how much each kind counts when the best known are chosen */
   const LBUILD = { attraction: 1, castle: 1, monument: 1, museum: 1, town_hall: 1, stadium: 1, place_of_worship: 1, theatre: 1, art_gallery: 1, library: 1, cinema: 1, aquarium: 1, lodging: 1, railway: 1 };
   function emptyTile(z, x, y) {
     return { z: z, x: x, y: y, u8: null, park: [], green: [], sand: [], ice: [], inst: [], water: [], ww: [[], []], apron: [], air: [[], []], ped: [], pier: [],
@@ -809,7 +809,7 @@ function streetKit() {
       if (own && r <= 60) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, c, r, 0, fx, fy]);   /* [5]: the height of the roof it stands under, known once the footprints are */
       let fame = 0; for (const k in p) if (k.charCodeAt(4) === 58 && k.slice(0, 5) === 'name:' && k !== 'name:latin' && k !== 'name:nonlatin') fame++;
       const w = c === 'grocery' ? (sub === 'marketplace' ? 0.8 : 0) : c === 'railway' && sub === 'station' ? 1 : c === 'art_gallery' && sub === 'artwork' ? 0.5 : LMARK[c] || 0;
-      if (fame >= 3 && w && fx > -0.02 && fy > -0.02 && fx < 1.02 && fy < 1.02)
+      if (fame * w >= (c === 'railway' ? 3 : 5) && fx > -0.02 && fy > -0.02 && fx < 1.02 && fy < 1.02)   /* a name in two or three languages is the rule, not fame */
         T.marks.push({ x: fx, y: fy, own: own, name: s, fame: fame, score: Math.round(fame * w * 10) / 10, rail: c === 'railway' ? 1 : 0, lon: lonOf(lay, q[0]), lat: latOf(lay, q[1]), label: null,
           build: fame >= 10 && !!LBUILD[c] && !(c === 'railway' && sub !== 'station') && !(c === 'art_gallery' && sub === 'artwork') });
     });
@@ -892,8 +892,16 @@ function streetKit() {
   }
 
   /* ---- buildings in three dimensions: each footprint lifted to its height, as triangles ----
-     Roofs are cut into triangles by ear clipping, after Mapbox's earcut (ISC licence, copyright (c) 2016, Mapbox): holes are
-     first joined to the outline by a bridge, then ears are cut off one by one; three fallbacks deal with untidy outlines. */
+     Roofs are cut into triangles by ear clipping, after Mapbox's earcut (https://github.com/mapbox/earcut): holes are first joined
+     to the outline by a bridge, then ears are cut off one by one; three fallbacks deal with untidy outlines.
+
+     earcut: ISC License. Copyright (c) 2016, Mapbox.
+     Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided
+     that the above copyright notice and this permission notice appear in all copies.
+     THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED
+     WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
+     CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
+     NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
   function ecNode(i, x, y, last) { const p = { i: i, x: x, y: y, prev: null, next: null, st: false }; if (!last) { p.prev = p; p.next = p; } else { p.next = last.next; p.prev = last; last.next.prev = p; last.next = p; } return p; }
   function ecDrop(p) { p.next.prev = p.prev; p.prev.next = p.next; }
   function ecRingArea(d, s, e) { let sum = 0; for (let i = s, j = e - 2; i < e; i += 2) { sum += (d[j] - d[i]) * (d[i + 1] + d[j + 1]); j = i; } return sum; }
@@ -2200,8 +2208,13 @@ function createGlobe(canvas, A, stageEl) {
       const place = function (c) {
         if (count >= lab.max || (c.lm && marks >= lmMax) || (c.st && stops >= stMax)) return;
         /* a name that belongs to a building stands on its roof, and rises with it */
-        if (!labelPoint(c.lon, c.lat, lq, c.h ? 1 + c.h / 6371008.8 * roofRise(c.lon, c.lat, c.tall) : 1)) return;
-        const x = lq[0], y = lq[1]; if (x < -40 || y < -20 || x > width + 40 || y > height + 20) return;
+        const rise = c.h ? c.h / 6371008.8 * roofRise(c.lon, c.lat, c.tall) : 0, top = c.dot >= 2 ? 96 : 70;
+        let seen = labelPoint(c.lon, c.lat, lq, 1 + rise), x = lq[0], y = lq[1];
+        if (rise > 0 && (!seen || y < top)) {                             /* a roof above the top of the screen: the name comes down the building to where it can be read */
+          const xr = x, yr = y, roof = seen; seen = labelPoint(c.lon, c.lat, lq);
+          if (seen && lq[1] > top) { x = roof ? xr + (lq[0] - xr) * (top - yr) / (lq[1] - yr) : lq[0]; y = top; } else if (seen && !roof) { x = lq[0]; y = lq[1]; } else { x = xr; y = yr; seen = roof; }
+        }
+        if (!seen || x < -40 || y < -20 || x > width + 40 || y > height + 20) return;
         const sp = labelSprite(c.text, c.style, c.dot); let ang = 0, hw = sp.w / 2, hh = 11;
         if (c.road) {
           if (!labelPoint(c.road[0], c.road[1], lq)) return; const xa = lq[0], ya = lq[1];
