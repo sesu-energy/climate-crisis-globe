@@ -567,8 +567,8 @@ function createArcade(globe, O) {
       rows.push(A.asked ? ['YOUR NAME FOR THE BOARDS?', '#7fe0ff', small] : [blink ? (coarse ? 'TAP: ' : 'SPACE: ') + (away ? 'FLY ON' : 'STAGE ' + nx) : ' ', '#7fe0ff', small]);
       const yb = card(rows, Math.max(K.top - 6 * u, K.H * 0.09));
       if (gift && !A.asked) {                          /* the souvenir itself, as large as the room above the card about the climate allows */
-        const room = (A.factTop == null ? K.H - 80 : A.factTop) - yb - 22, ps = Math.min(u * 4, Math.floor(Math.min(room, K.W * 0.45) / 11));
-        if (ps >= 2) { const gy = yb + 12 + 5.5 * ps; drawPrize(gift, K.W / 2, gy, ps, 1); if (A.tick % 11 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * 13 * ps, gy + (Math.random() - 0.5) * 11 * ps, ['#b98cff', '#fff', '#ffd84d'], 2, 70); }
+        const room = (A.factTop == null ? K.H - 80 : A.factTop) - yb - 24, ps = Math.min(u * 4, Math.floor(Math.min(room, K.W * 0.45) / 13));
+        if (ps >= 2) { const gy = yb + 12 + 6.5 * ps; K.rect(K.W / 2 - 6.5 * ps, gy - 6.5 * ps, 13 * ps, 13 * ps, 'rgba(6,10,18,0.86)'); K.frame(K.W / 2 - 6.5 * ps, gy - 6.5 * ps, 13 * ps, 13 * ps, '#b98cff', Math.max(1, u - 1)); drawPrize(gift, K.W / 2, gy, ps, 1); if (A.tick % 11 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * 13 * ps, gy + (Math.random() - 0.5) * 11 * ps, ['#b98cff', '#fff', '#ffd84d'], 2, 70); }
       }
       if (!A.asked && ((A.t > 0.5 && go) || A.t > 9)) { if (away) flyOn(A.place); else stage(); }
     } else {                                           /* over: the stage failed and can be tried again. final: the last stage is cleared */

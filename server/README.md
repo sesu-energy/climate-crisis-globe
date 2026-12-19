@@ -35,8 +35,10 @@ carries some tens of thousands of new lines a day.
 
 The Worker was first put up through the Cloudflare dashboard: a Worker named `ccg-arcade`, the code of `worker.js` pasted into
 its editor, the database bound as `DB`, stored logs turned off. The code that runs was then read back from Cloudflare and
-compared with `worker.js` (commit 40f6e9c): the same, sign for sign. `wrangler.toml` states the same settings, so a later
-change can go up either way:
+compared with `worker.js`: the same, sign for sign. It was put up again the same way on the evening of 19 December 2026, when
+the ladders became ten to twenty stages long (commit 367a5c1: at most twenty stages, and at most 8000 points a stage before
+its worth is reckoned in), and read back and compared again. `wrangler.toml` states the same settings, so a later change can
+go up either way:
 
 ```sh
 npm install -g wrangler
