@@ -138,7 +138,7 @@ const T = kit.prepare(tile, 14, 13970, 6344, 'en');
 ok(T.water.length === 1 && T.green.length === 1 && T.ped.length === 1, 'water, green and pedestrian areas');
 ok(T.bld[0].length === 2 && T.bld[2].length === 2 && T.bld[3].length === 3 && T.bld[1].length === 1, 'buildings by height');
 ok(T.road[5].length === 1 && T.tun[2].length === 1 && T.road[6].length === 1 && T.rail.length === 1 && T.road[2].length === 0, 'roads by class, tunnels apart, ramps one step down, building sites left out');
-ok(T.labels.place.length === 1 && T.labels.place[0][2] === 'Jeong-dong' && T.labels.place[0][3] === 'quarter', 'place names inside the tile only, in the reader\'s language');
+ok(T.labels.place.length === 1 && T.labels.place[0][2] === 'Jeong-dong' && T.labels.place[0][3] === 'quarter', 'place names inside the tile only, in English');
 ok(T.labels.poi.length === 7 && T.labels.poi[0][2] === 'Namsan 271 m' && T.labels.poi[1][2] === 'City Hall' && T.labels.poi[6][2] === 'Grand Museum', 'points of interest by rank, peaks with their height');
 ok(T.labels.lm.map(function (q) { return q[2] + ' ' + q[3]; }).join(', ') === 'Old Tower 13.2, Grand Museum 12.1, Tiny Shrine 10, Small Chapel 9, Central 8.4', 'landmarks: the names carried in many languages, weighed by their kind, the best known first: ' + T.labels.lm.map(function (q) { return q[2] + ' ' + q[3]; }).join(', '));
 ok(T.marks.filter(function (m) { return m.build; }).map(function (m) { return m.name; }).sort().join() === 'Grand Museum,Old Tower,Tiny Shrine', 'three of them may mark their building');
@@ -147,6 +147,11 @@ ok(rl.length === 1 && rl[0][0] === 'Sejong-daero' && rl[0][1] === 5, 'road names
 ok(Math.abs(rl[0][2] - ((13970 + 0.5) / 16384 * 360 - 180)) < 1e-9 && Math.abs(rl[0][3] - G.mercLat((6344 + 0.5) / 16384)) < 1e-9, 'road name sits at the middle of its line');
 ok(rl[0][4] < rl[0][2] && rl[0][6] > rl[0][2] && Math.abs(rl[0][8] - 40075016.686 / 16384 * Math.cos(rl[0][3] * Math.PI / 180)) < 0.01, 'road direction points and length in metres');
 ok(kit.prepare(tile, 14, 13970, 6344, 'ko').labels.place[0][2] === '정동' && kit.prepare(tile, 14, 13970, 6344, 'ko').labels.road[0][0] === '세종대로', 'local names when the reader\'s language has none');
+{ /* English is the language of the map: an English name first, else the name in Latin letters, and a local name only when the data has nothing else */
+  const names = function (p) { return kit.prepare(new Uint8Array(layer('place', [{ t: 1, p: Object.assign({ class: 'quarter', rank: 5 }, p), g: [[[2048, 1024]]] }])), 14, 13970, 6344, 'en').labels.place[0][2]; };
+  ok(names({ name: '시청', 'name:en': 'City Hall', 'name:latin': 'Sicheong', name_en: '시청' }) === 'City Hall' && names({ name: '시청', 'name:latin': 'Sicheong', name_en: '시청' }) === 'Sicheong' && names({ name: 'Rue de la Paix', 'name:latin': 'Rue de la Paix' }) === 'Rue de la Paix' && names({ name: '시청', name_en: 'City Hall' }) === 'City Hall' && names({ name: '시청' }) === '시청',
+    'names in English: the English name, else Latin letters, else what there is');
+}
 ok(kit.prepare(new Uint8Array([255, 255, 255]), 14, 0, 0, 'en').count === 0, 'a broken tile gives an empty map, not an error');
 
 /* ---- buildings in three dimensions ---- */

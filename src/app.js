@@ -210,7 +210,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce, labelCanvas: $('lbl'), noPatch: /[?&]patch=off/.test(location.search), noBuildings: /[?&]buildings=off/.test(location.search),
       /* the street map below the imagery: OpenStreetMap data from OpenFreeMap; ?tiles=local reads a local copy for tests, ?streets=off leaves it out */
       streets: /[?&]streets=off/.test(location.search) ? null : { json: STREETS.json, tpl: TILE_BASE ? new URL('tiles/streets/', location.href).href + '{z}/{x}/{y}.pbf' : null,
-        lang: (navigator.language || 'en').slice(0, 2).toLowerCase(), noWorker: /[?&]streets=inline/.test(location.search) } }, $('globearea'));
+        lang: (/[?&]lang=([a-z]{2})(?![a-z])/.exec(location.search) || ['', 'en'])[1], noWorker: /[?&]streets=inline/.test(location.search) } }, $('globearea'));
   } catch (e) { globe = null; noGlobe = 'WebGL is not available in this browser'; }
   if (!globe) {
     globe = nullGlobe(); document.body.classList.add('noglobe');
