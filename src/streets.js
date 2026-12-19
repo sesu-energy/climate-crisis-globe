@@ -147,11 +147,12 @@ function streetKit() {
       else if (c === 'pier') put(T.road[0], lay, F);
       else if (ROAD[c] !== undefined) { const i = p.ramp ? Math.max(Math.min(2, ROAD[c]), ROAD[c] - 1) : ROAD[c]; put((tun ? T.tun : T.road)[i], lay, F); }
     });
-    /* names: the reader's language where the data has it, else the local name */
+    /* names: in English where the data has an English name, else the name in Latin letters (the local name, or the data's own spelling-out of it), else the local name.
+       Another language can be asked for (?lang=ko): then that language where the data has it, else the local name */
     const n = Math.pow(2, z);
     function lonOf(lay, px) { return (x + px / lay.extent) / n * 360 - 180; }
     function latOf(lay, py) { return Math.atan(Math.sinh(PI * (1 - 2 * (y + py / lay.extent) / n))) * 180 / PI; }
-    function name(p) { return String((lang && p['name:' + lang]) || (lang === 'en' ? (p.name_en || p['name:latin']) : '') || p.name || p['name:latin'] || ''); }
+    function name(p) { return String((lang && p['name:' + lang]) || (lang === 'en' ? (p['name:latin'] || p.name_en) : '') || p.name || p['name:latin'] || ''); }
     function inside(lay, q) { return q && q[0] >= 0 && q[1] >= 0 && q[0] < lay.extent && q[1] < lay.extent; }
     function first(F) { const q = polylines(u8, F.g); return q.length ? q[0][0] : null; }
     const LB = T.labels;
