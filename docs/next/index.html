@@ -2146,7 +2146,10 @@ function createGlobe(canvas, A, stageEl) {
     const k = z + '/' + x + '/' + y, T = lab.tiles.get(k); if (T) return T;
     if (!lab.asked.has(k)) {
       lab.asked.add(k);
-      street.svc.labels(z, x, y, function (L) { lab.asked.delete(k); if (L) { lab.tiles.set(k, L); if (lab.tiles.size > 60) lab.tiles.delete(lab.tiles.keys().next().value); } });
+      street.svc.labels(z, x, y, function (L) {
+        if (!L) { setTimeout(function () { lab.asked.delete(k); }, 30000); return; }             /* no answer: ask again in a while, not every frame */
+        lab.asked.delete(k); lab.tiles.set(k, L); if (lab.tiles.size > 60) lab.tiles.delete(lab.tiles.keys().next().value);
+      });
     }
     return null;
   }
@@ -2306,7 +2309,7 @@ function createGlobe(canvas, A, stageEl) {
     it.job = street.svc.mesh(it.x, it.y, it.kind, B3_BUDGET, it.prio, function (m) {
       it.job = 0; b3.jobs--;
       if (b3.items.get(it.key) === it) {                                   /* else: forgotten while it was built */
-        if (!m) { it.fails = (it.fails || 0) + 1; it.state = it.fails >= 3 ? 3 : 0; it.retry = performance.now() + 8000 * it.fails; }   /* asked three times at most */
+        if (!m) { it.fails = (it.fails || 0) + 1; it.state = 0; it.retry = performance.now() + Math.min(60000, 8000 * it.fails); }   /* no answer: asked again, more and more slowly */
         else if (m.empty) it.state = 3;                                    /* no buildings here */
         else addBuilding(it, m);
       }
@@ -2330,7 +2333,10 @@ function createGlobe(canvas, A, stageEl) {
       /* close to the ground: every other building, cell by cell (a quarter of a tile across) outwards from the point in view,
          as far as the reach and a budget of points allow; the reach stays inside the tiles of the skylines */
       if (view.range < B3_NEAR) {
-        const cellM = 2 * Math.PI * 6371008.8 * Math.cos(view.lat * DEG) / 65536, cx = ax * 4, cy = ay * 4, cells = [];
+        /* the ground the eye sees begins between it and the point in view: the count starts a quarter of the way back towards the eye */
+        const eye = camera.position, el = eye.length() || 1, ex = mercX(Math.atan2(-eye.z, eye.x) / DEG) * n, ey = mercY(Math.max(-85, Math.min(85, Math.asin(Math.max(-1, Math.min(1, eye.y / el))) / DEG))) * n;
+        let bx = ex - ax, by = ey - ay; if (bx > n / 2) bx -= n; else if (bx < -n / 2) bx += n; const back = Math.hypot(bx, by), pull = back > 1e-9 ? Math.min(0.25, 0.6 / back) : 0;
+        const cellM = 2 * Math.PI * 6371008.8 * Math.cos(view.lat * DEG) / 65536, cx = (ax + bx * pull) * 4, cy = (ay + by * pull) * 4, cells = [];
         const rad = SMALL ? Math.min(1.6, Math.max(300, Math.min(700, view.range * 6371008.8 * 1.5)) / cellM) : Math.min(4, Math.max(500, Math.min(2600, view.range * 6371008.8 * 2.4)) / cellM);
         for (let j = Math.floor(cy - rad); j <= Math.floor(cy + rad); j++) for (let i = Math.floor(cx - rad); i <= Math.floor(cx + rad); i++) {
           const d = Math.hypot(Math.max(i - cx, 0, cx - i - 1), Math.max(j - cy, 0, cy - j - 1)); if (j < 0 || j >= n * 4 || d > rad) continue;
