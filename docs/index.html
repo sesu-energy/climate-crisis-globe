@@ -815,6 +815,13 @@ function streetKit() {
      as landmarks; the second list may also lend their fame to the building they stand in, which is then drawn in a warmer colour. */
   const LMARK = { attraction: 1.1, castle: 1.3, monument: 1, museum: 1.1, town_hall: 0.9, stadium: 1.2, zoo: 1, theme_park: 1.1, park: 0.9, place_of_worship: 1, theatre: 0.8, art_gallery: 0.8, college: 0.7, library: 0.9,
     railway: 0.6, aerialway: 0.8, harbor: 0.8, cemetery: 0.6, cinema: 0.6, garden: 0.7, aquarium: 1, lodging: 0.5, hospital: 0.8 };   /* how much each kind counts when the best known are chosen */
+  /* letters outside the Latin ones (and their marks, signs and punctuation) */
+  const OTHER = /[^\u0000-\u024F\u0300-\u036F\u1E00-\u1EFF\u2000-\u206F\u2100-\u214F]/;
+  const SPELL = { 'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'yo', 'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'kh', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'shch', 'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya',
+    'ө': 'o', 'ү': 'u', 'і': 'i', 'ї': 'yi', 'є': 'ye', 'ґ': 'g', 'қ': 'q', 'ғ': 'gh', 'ң': 'ng', 'ұ': 'u', 'һ': 'h', 'ә': 'a', 'ј': 'j', 'љ': 'lj', 'њ': 'nj', 'ћ': 'c', 'ђ': 'dj', 'џ': 'dz', 'ў': 'w', '№': 'No.',
+    'α': 'a', 'β': 'v', 'γ': 'g', 'δ': 'd', 'ε': 'e', 'ζ': 'z', 'η': 'i', 'θ': 'th', 'ι': 'i', 'κ': 'k', 'λ': 'l', 'μ': 'm', 'ν': 'n', 'ξ': 'x', 'ο': 'o', 'π': 'p', 'ρ': 'r', 'σ': 's', 'ς': 's', 'τ': 't', 'υ': 'y', 'φ': 'f', 'χ': 'ch', 'ψ': 'ps', 'ω': 'o', 'ά': 'a', 'έ': 'e', 'ή': 'i', 'ί': 'i', 'ό': 'o', 'ύ': 'y', 'ώ': 'o', 'ϊ': 'i', 'ϋ': 'y', 'ΐ': 'i', 'ΰ': 'y' };
+  const HAN_I = ['g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's', 'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h'], HAN_V = ['a', 'ae', 'ya', 'yae', 'eo', 'e', 'yeo', 'ye', 'o', 'wa', 'wae', 'oe', 'yo', 'u', 'wo', 'we', 'wi', 'yu', 'eu', 'ui', 'i'],
+    HAN_F = ['', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'k', 'm', 'l', 'l', 'l', 'p', 'l', 'm', 'p', 'p', 't', 't', 'ng', 't', 't', 'k', 't', 'p', 't'];   /* Hangul: the first, middle and last sound of a syllable */
   const LBUILD = { attraction: 1, castle: 1, monument: 1, museum: 1, town_hall: 1, stadium: 1, place_of_worship: 1, theatre: 1, art_gallery: 1, library: 1, cinema: 1, aquarium: 1, lodging: 1, railway: 1 };
   function emptyTile(z, x, y) {
     return { z: z, x: x, y: y, u8: null, park: [], green: [], sand: [], ice: [], inst: [], water: [], ww: [[], []], apron: [], air: [[], []], ped: [], pier: [],
@@ -848,12 +855,24 @@ function streetKit() {
       else if (c === 'pier') put(T.road[0], lay, F);
       else if (ROAD[c] !== undefined) { const i = p.ramp ? Math.max(Math.min(2, ROAD[c]), ROAD[c] - 1) : ROAD[c]; put((tun ? T.tun : T.road)[i], lay, F); }
     });
+    /* A name that the data gives in no Latin letters: Cyrillic, Greek and Hangul are spelled out letter by letter (roughly: no rules of sound are applied);
+       a name in any other writing comes back empty, and a thing without a name gets no label. So the English map shows no writing a reader of English cannot read. */
+    function latin(s) {
+      if (!OTHER.test(s)) return s; let out = '', first = true;
+      for (const ch of s) {
+        const c = ch.codePointAt(0), lo = ch.toLowerCase(); let t = null;
+        if (c >= 0xAC00 && c <= 0xD7A3) { const k = c - 0xAC00; t = HAN_I[(k / 588) | 0] + HAN_V[((k % 588) / 28) | 0] + HAN_F[k % 28]; if (first) t = t.charAt(0).toUpperCase() + t.slice(1); }
+        else if (SPELL[lo] != null) { t = SPELL[lo]; if (ch !== lo) t = t.charAt(0).toUpperCase() + t.slice(1); }
+        if (t == null) { out += ch; first = !/[A-Za-z0-9]/.test(ch); } else { out += t; first = false; }
+      }
+      return OTHER.test(out) ? '' : out.replace(/\s+/g, ' ').trim();
+    }
     /* names: in English where the data has an English name, else the name in Latin letters (the local name, or the data's own spelling-out of it), else the local name.
        Another language can be asked for (?lang=ko): then that language where the data has it, else the local name */
     const n = Math.pow(2, z);
     function lonOf(lay, px) { return (x + px / lay.extent) / n * 360 - 180; }
     function latOf(lay, py) { return Math.atan(Math.sinh(PI * (1 - 2 * (y + py / lay.extent) / n))) * 180 / PI; }
-    function name(p) { return String((lang && p['name:' + lang]) || (lang === 'en' ? (p['name:latin'] || p.name_en) : '') || p.name || p['name:latin'] || ''); }
+    function name(p) { const s = String((lang && p['name:' + lang]) || (lang === 'en' ? (p['name:latin'] || p.name_en) : '') || p.name || p['name:latin'] || ''); return lang === 'en' ? latin(s) : s; }
     function inside(lay, q) { return q && q[0] >= 0 && q[1] >= 0 && q[0] < lay.extent && q[1] < lay.extent; }
     function first(F) { const q = polylines(u8, F.g); return q.length ? q[0][0] : null; }
     const LB = T.labels;
