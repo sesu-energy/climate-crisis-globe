@@ -43,7 +43,7 @@ function climateFacts(d) {
   }
   if (isFinite(d.pr) && isFinite(d.ag)) {
     const v = d.pr * d.T2100t;
-    if (d.ag >= 0.8) add('rain', HERE, ['Rainfall here: ', [Math.abs(v) < 0.5 ? 'little change' : signed(v, 0) + '%'], ' a year by 2100 on the current trend, against 1850–1900. ' + Math.round(d.ag * 100) + '% of the climate models agree on the direction.'], 'CMIP6 models, IPCC WGI Atlas');
+    if (d.ag >= 0.8) add('rain', HERE, ['Yearly rainfall here: ', [Math.abs(v) < 0.5 ? 'little change' : signed(v, 0) + '%'], ' by 2100 on the current trend, against 1850–1900. ' + Math.round(d.ag * 100) + '% of the climate models agree on the direction.'], 'CMIP6 models, IPCC WGI Atlas');
     else add('rain', HERE, ['Rainfall here: only ', [Math.round(d.ag * 100) + '%'], ' of the climate models agree on whether it rises or falls as the world warms. That is too few to say which.'], 'CMIP6 models, IPCC WGI Atlas');
   }
   if (d.country && d.country.mt > 0) {
