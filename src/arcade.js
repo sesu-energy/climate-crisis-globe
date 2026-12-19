@@ -10,8 +10,8 @@
    stage or fly on to the nearest place of the list (a trip). While a stage is played, two lines under what the player steers say where
    this is and what the climate does here.
 
-   createArcade(globe, { canvas, ui, coins, api, facts, tag }) returns { start, stop, openMenu, play, state, games, kit }. The games are in
-   games.js, games2.js and games3.js. */
+   createArcade(globe, { canvas, ui, coins, api, facts, tag }) returns { start, stop, openMenu, play, flyTo, cruise, state, games, kit }. The games are in
+   games.js, games2.js, games3.js and games4.js. */
 
 /* ---- pure parts, also used by the tests ---- */
 const ARC_FONT = (function () {                      /* 5 by 7 dots per sign, rows from the top */
@@ -403,15 +403,38 @@ function createArcade(globe, O) {
     if (f.s) d.appendChild(el('small', null, f.s)); ui.appendChild(d);
   }
   function nextStop(from) { return arcNext(ARC.places, from, trip.seen); }
-  function flyOn(from, skip) {                        /* on to the next stop: the game in hand is put away, the globe flies, and the map looks for the game there */
-    const nx = nextStop(from); if (!nx) return false;
-    if (nx.lap) trip.seen = {};
+  function depart(p, km) {                            /* the game in hand is put away, the globe flies to a place of the list, and the map looks for the game there */
     if (A.on) leave(); else { A.on = true; document.body.classList.add('arcade'); resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
-    if (from.id) trip.seen[from.id] = true; trip.seen[nx.p.id] = true; if (!skip) trip.n++; trip.km += nx.km;   /* the stop counts as visited from the moment the trip sets out for it, whatever the map then finds there */
-    A.phase = 'trip'; A.t = 0; A.to = { p: nx.p, km: nx.km, pl: info(nx.p) }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
+    const v0 = globe.view; A.phase = 'trip'; A.t = 0; A.to = { p: p, km: km, pl: info(p), west: (((p.lon - v0.lon) % 360) + 540) % 360 - 180 < 0 }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
     ui.hidden = false; ui.textContent = '';
     const x = el('button', 'arc-x', '× ESC'); x.setAttribute('aria-label', 'Leave the trip'); x.addEventListener('click', stop); ui.appendChild(x); resize();
-    showFact(A.to.pl); go(nx.p, 45000); K.snd('coin'); return true;
+    showFact(A.to.pl); go(p, 45000); K.snd('coin'); return true;
+  }
+  function flyOn(from, skip) {                        /* on to the next stop: the nearest place this trip has not been to */
+    const nx = nextStop(from); if (!nx) return false;
+    if (nx.lap) trip.seen = {};
+    if (from.id) trip.seen[from.id] = true; trip.seen[nx.p.id] = true; if (!skip) trip.n++; trip.km += nx.km;   /* the stop counts as visited from the moment the trip sets out for it, whatever the map then finds there */
+    return depart(nx.p, nx.km);
+  }
+  /* ---- a flight the visitor asked for by name (the search box of the page): to a place of the list, where its game then starts, or to a town
+     without a game, where the flight simply ends over the town ---- */
+  function flyTo(id) {
+    const p = ARC.places.filter(function (x) { return x.id === id; })[0]; if (!p) return false; const v0 = globe.view, km = arcKm(v0.lon, v0.lat, p.lon, p.lat);
+    trip.seen[p.id] = true; trip.n++; trip.km += km; trip.miss = 0; return depart(p, km);
+  }
+  function cruise(c) {
+    if (!c || !isFinite(c.lon) || !isFinite(c.lat)) return false;
+    if (A.on) leave(); else { A.on = true; document.body.classList.add('arcade'); resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+    const v0 = globe.view, km = arcKm(v0.lon, v0.lat, c.lon, c.lat); A.phase = 'cruise'; A.t = 0; A.pending = null; A.to = { p: { name: c.name || '' }, km: km, west: (((c.lon - v0.lon) % 360) + 540) % 360 - 180 < 0 }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
+    ui.hidden = false; ui.textContent = '';
+    const x = el('button', 'arc-x', '× ESC'); x.setAttribute('aria-label', 'Leave the flight'); x.addEventListener('click', stop); ui.appendChild(x); resize();
+    v0.auto = false; globe.flyTo(c.lon, c.lat, c.range || 0.0045, {}); K.snd('coin'); return true;
+  }
+  const PLANE = { rows: ['....ww.........', '....www........', 'w...wwww.......', 'ww..wwwwww.....', 'wwwwwwwwwwwwww.', 'wwwwwwwwwwwwwwb', '.wwwwwwwwwwww..', '....wwwww......', '....www........', '....ww.........'], pal: { w: '#eef3fa', b: '#4dd0ff' } };
+  function plane() {                                  /* an aeroplane over the middle of the screen while the globe flies, nose the way it goes, with the trail it leaves */
+    const u = K.u, sc = u + 1, west = !!(A.to && A.to.west), x = K.W / 2 + Math.sin(A.t * 1.3) * K.W * 0.02, y = K.H * 0.5 + Math.round(Math.sin(A.t * 2.1) * u * 2), d = west ? 1 : -1;
+    for (let i = 1; i < 9; i++) K.rect(x + d * (sc * 8 + i * sc * 4) - sc, y + Math.round(Math.sin(A.t * 6 - i) * u * 0.6), sc * 2, sc, 'rgba(238,243,250,' + (0.6 - i * 0.065).toFixed(2) + ')');
+    K.spr(PLANE, x, y, sc, west);
   }
   function choice() {                                 /* a stage is cleared: stay for the next one, or fly on */
     const nx = A.next; if (!nx) { bar(null); layout(); return; } const away = store.trip === true;
@@ -534,11 +557,14 @@ function createArcade(globe, O) {
     if (A.phase === 'trip') {                          /* on the way to the next stop: the globe flies, and the map looks for the game there */
       if (A.tick % 20 === 0) look();
       if (A.phase === 'trip') {                        /* (look may just have found the game and begun the run) */
-        const to = A.to;
+        const to = A.to; plane();
         card([['NEXT STOP', '#7dff9b', small], [to.p.name, '#fff', u], [to.pl.game + '   ' + fmt(to.km) + ' KM', '#9fb6d4', small],
           [(globe.view.fly || A.t < 3 ? 'FLYING' : 'LOOKING FOR THE GAME') + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', small]], Math.max(K.top + 6, K.H * 0.09));
         if (!A.pending) { trip.miss++; if (trip.miss > 3 || !flyOn(to.pl, true)) { stop(); return; } }   /* no game could be made ready there: on to the place after it */
       }
+    } else if (A.phase === 'cruise') {                 /* a flight to a town without a game: it ends when the globe has arrived */
+      plane(); card([['FLYING TO', '#7dff9b', small], [A.to.p.name, '#fff', u], [fmt(A.to.km) + ' KM', '#9fb6d4', small]], Math.max(K.top + 6, K.H * 0.09));
+      if ((!globe.view.fly && A.t > 1.2) || A.t > 25) { stop(); return; }
     } else if (A.phase === 'fly') {
       const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
       K.dim(0.38);
@@ -703,7 +729,7 @@ function createArcade(globe, O) {
     const near = function (lon, lat) { return Math.hypot((((lon - v.lon) % 360 + 540) % 360 - 180) * Math.cos(v.lat * DEG), lat - v.lat) * 111195; };
     ARC.venues(globe, v, near, b).forEach(function (c) { list.push(c); });
     list.sort(function (p, q) { return p.d - q.d; });
-    const pick = [], per = {}; list.forEach(function (c) { const k = ARC.games[c.id].icon; per[k] = (per[k] || 0) + 1; if (per[k] <= (k === 'paddle' ? 2 : 1) && pick.length < 5) pick.push(c); });   /* the nearest of each kind; two landmarks at most */
+    const pick = [], per = {}; list.forEach(function (c) { const k = ARC.games[c.id].icon; per[k] = (per[k] || 0) + 1; if (per[k] <= (k === 'paddle' ? 2 : 1) && pick.length < 9) pick.push(c); });   /* the nearest of each kind; two landmarks at most; a campus can have many kinds */
     setCoins(pick);
     if (A.pending) {
       /* a flight from far away ends at the imagery: once the street map has started, go on down to where the game waits */
@@ -749,7 +775,7 @@ function createArcade(globe, O) {
       b.appendChild(el('span', null, pl.game + ' · ' + p.name)); b.appendChild(el('b', null, pr && pr.done && pr.k > pl.n ? 'ALL ' + pl.n : pr && pr.k > 1 ? 'ST ' + pr.k + '/' + pl.n : '▶'));
       b.addEventListener('click', function () { go(p); }); bd.setAttribute('aria-label', 'Board of ' + p.name); bd.addEventListener('click', function () { openBoard(pl); }); row.appendChild(b); row.appendChild(bd); box.appendChild(row);
     });
-    const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and the prize of the place with the last. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
+    const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and the prize of the place with the last. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. The magnifier finds a place by its name and flies you there.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
     if (store.name) {                                /* another name: the lines already on the boards of this browser go with it */
       const ch = el('button', 'arc-btn', 'Change name'); ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
     }
@@ -759,5 +785,5 @@ function createArcade(globe, O) {
 
   K.icons = ICON;                                    /* games2.js adds the coins of its games */
   const ARC = arcadeGames(K, A);
-  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, drawCard: drawCard, flyOn: flyOn, trip: trip, giftsOf: giftsOf };
+  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, lib: ARC, drawCard: drawCard, flyOn: flyOn, flyTo: flyTo, cruise: cruise, trip: trip, giftsOf: giftsOf };
 }

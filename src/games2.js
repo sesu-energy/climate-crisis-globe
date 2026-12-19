@@ -379,14 +379,21 @@ function arcadeGames2(K, A, games, places) {
   const FORM_SKIN = { chalk: ['#0f2a22', '#f4f1e6', '#ffd84d', '#17382e'], exam: ['#efe6cf', '#2a2118', '#b3261e', '#e0d4b4'] };   /* page, ink, mark, button */
   function formNext(st) {
     /* six kinds of sum, opened one after another along the ladder; in its upper half the harder kinds come more often, and the numbers grow all the way */
-    const r = st.rand, p = st.lv.p, kinds = 1 + Math.min(5, Math.floor(p * 6 + 0.5)), kind = Math.floor((p > 0.5 ? Math.max(r(), r()) : r()) * kinds); let a, b, c, text, ans;
-    if (kind === 0) { a = 2 + Math.floor(r() * (8 + 60 * p)); b = 2 + Math.floor(r() * (8 + 60 * p)); text = a + ' + ' + b; ans = a + b; }
+    const r = st.rand, p = st.lv.p, kinds = 1 + Math.min(5, Math.floor(p * 6 + 0.5)), kind = st.mode ? -1 : Math.floor((p > 0.5 ? Math.max(r(), r()) : r()) * kinds); let a, b, c, text, ans, near = null;
+    if (st.mode === 'add2') {                          /* two numbers of two digits: nothing to carry at first, then anything, and near the top sometimes a third number */
+      a = 10 + Math.floor(r() * 90); b = 10 + Math.floor(r() * 90); if (p < 0.25) { b = b - b % 10 + Math.floor(r() * (10 - a % 10)); if (a + b > 99) b = 10 + b % 10; }
+      if (p > 0.7 && r() < 0.5) { c = 10 + Math.floor(r() * 90); text = a + ' + ' + b + ' + ' + c; ans = a + b + c; } else { text = a + ' + ' + b; ans = a + b; }
+      near = [1, -1, 10, -10, 2, -2, 20, -20, 9, 11];
+    } else if (st.mode === 'mul2') {                   /* two numbers of two digits multiplied: from the teens up to 99 times 99; in the upper half the wrong answers end in the right digit */
+      const top = 19 + Math.round(80 * p); a = 11 + Math.floor(r() * (top - 10)); b = 11 + Math.floor(r() * (19 + Math.round(40 * p) - 10)); text = a + ' × ' + b; ans = a * b;
+      near = p > 0.5 ? [10, -10, 20, -20, 100, -100, 30, -30] : [a, -a, b, -b, 10, -10];
+    } else if (kind === 0) { a = 2 + Math.floor(r() * (8 + 60 * p)); b = 2 + Math.floor(r() * (8 + 60 * p)); text = a + ' + ' + b; ans = a + b; }
     else if (kind === 1) { a = 6 + Math.floor(r() * (12 + 70 * p)); b = 1 + Math.floor(r() * (a - 1)); text = a + ' - ' + b; ans = a - b; }
     else if (kind === 2) { a = 2 + Math.floor(r() * (8 + 5 * p)); b = 2 + Math.floor(r() * (8 + 5 * p)); text = a + ' × ' + b; ans = a * b; }
     else if (kind === 3) { b = 2 + Math.floor(r() * (8 + 4 * p)); ans = 2 + Math.floor(r() * (9 + 10 * p)); text = b * ans + ' / ' + b; }
     else if (kind === 4) { a = 2 + Math.floor(r() * 8); b = 2 + Math.floor(r() * (8 + 3 * p)); c = 1 + Math.floor(r() * (9 + 40 * p)); text = a + ' × ' + b + ' + ' + c; ans = a * b + c; }
     else { a = 11 + Math.floor(r() * (9 + 10 * p)); b = 2 + Math.floor(r() * 8); text = a + ' × ' + b; ans = a * b; }
-    const near = [1, -1, 2, -2, 10, -10, b || 3, -(b || 3)], opts = [ans]; let guard = 0;
+    if (!near) near = [1, -1, 2, -2, 10, -10, b || 3, -(b || 3)]; const opts = [ans]; let guard = 0;
     while (opts.length < 3 && guard++ < 60) { const v = ans + near[Math.floor(r() * near.length)]; if (v >= 0 && opts.indexOf(v) < 0) opts.push(v); }
     while (opts.length < 3) opts.push(ans + opts.length * 3);
     for (let i = 2; i > 0; i--) { const j = Math.floor(r() * (i + 1)), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
@@ -396,6 +403,7 @@ function arcadeGames2(K, A, games, places) {
     title: 'FORMULA RUSH', how: 'PICK THE ANSWER BEFORE THE SUM LANDS.', icon: 'form', pads: '',
     stage: function (st, lv) {                         /* more sums, harder kinds of them, and less time for each */
       Object.assign(st, { lv: lv, t: 0, rand: arcRand(lv.seed), need: 6 + Math.round(8 * lv.p) + (lv.boss ? 2 : 0), got: 0, lives: 3, score: 0, combo: 0, fall: 6.5 - 3.5 * lv.p, dead: false, cleared: false, wait: 0, shown: -1, btn: [], lootQ: {} });
+      if (st.mode === 'mul2') { st.need = 5 + Math.round(5 * lv.p) + (lv.boss ? 1 : 0); st.fall = 13 - 6.5 * lv.p; } else if (st.mode === 'add2') st.fall = 7.5 - 4 * lv.p;      /* a product of two-digit numbers takes longer than a sum */
       const lr = arcRand(lv.seed ^ LOOTSEED);          /* some sums carry something, for whoever answers them in the first half of their fall */
       for (let i = Math.min(st.need, arcLootN(lv, 1)), guard = 0; i > 0 && guard < 200; guard++) { const q = Math.floor(lr() * st.need); if (st.lootQ[q] == null) { st.lootQ[q] = arcLoot(lv, lr()); i--; } }
       formNext(st);
@@ -427,6 +435,11 @@ function arcadeGames2(K, A, games, places) {
     },
     focus: function (st) { const u = K.u, big = u + (K.W < 700 ? 2 : 4), y0 = st.fy + u * 8, y1 = st.fy + st.fh * 0.6; return [K.W / 2, y0 + (y1 - y0) * clamp(st.q.t / st.fall, 0, 1) + 7 * big + 2 * u + 2, 12]; }      /* under the sum as it comes down */
   });
+
+  /* the same game with one kind of sum only, for a campus that asked for it: two-digit numbers added (plus), and multiplied (times) */
+  const formKind = function (mode, o) { return Object.assign({}, games.form, o, { start: function (v, k, lv) { const st = { v: v, skin: FORM_SKIN[v.skin] || FORM_SKIN[o.skin], mode: mode }; field(st, K.W < 700 ? 0.74 : 1.25); games.form.stage(st, lv); return st; } }); };
+  games.plus = formKind('add2', { title: 'TWO-DIGIT PLUS', how: 'ADD THE TWO-DIGIT NUMBERS. PICK THE SUM BEFORE IT LANDS.', icon: 'plus', skin: 'chalk' });
+  games.times = formKind('mul2', { title: 'TWO-DIGIT TIMES', how: 'MULTIPLY THE TWO-DIGIT NUMBERS. PICK THE PRODUCT.', icon: 'times', skin: 'exam' });
 
   /* ================= RHYTHM ROW: three lanes of beats; strike each as it crosses the line ================= */
   const RHY_SKIN = { row: ['#07182b', '#4dd0ff', '#ffd84d', '#7dff9b'], cheer: ['#2a0d14', '#ff5d7a', '#ffd84d', '#f4f1e6'], drum: ['#160f24', '#b98cff', '#ff9f43', '#7dff9b'] };   /* ground, and the three lanes */

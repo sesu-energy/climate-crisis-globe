@@ -66,6 +66,7 @@ const SOURCES = [
   ['NASA Global Imagery Browse Services (GIBS): Blue Marble shaded relief and bathymetry (500 m), Black Marble 2016 and Landsat Global WELD annual mosaic', 'https://nasa-gibs.github.io/gibs-api-docs/'],
   ['OpenStreetMap contributors: the data of the street map below the imagery (Open Database Licence)', 'https://www.openstreetmap.org/copyright'],
   ['OpenFreeMap: vector tiles of OpenStreetMap data in the OpenMapTiles schema', 'https://openfreemap.org/'],
+  ['GeoNames: the names and positions of the towns the search box finds (CC BY 4.0)', 'https://www.geonames.org/'],
   ['NASA Scientific Visualization Studio, Deep Star Maps 2020: the Milky Way background (Gaia DR2 stars, without the Hipparcos and Tycho stars)', 'https://svs.gsfc.nasa.gov/4851/'],
   ['Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991): the stars brighter than magnitude 6, as JSON by B. Wade (MIT)', 'https://github.com/brettonw/YaleBrightStarCatalog'],
   ['NASA Image and Video Library: the photographs in the stories (credits in each story)', 'https://images.nasa.gov/'],
@@ -746,6 +747,39 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
   if (playQ) setTimeout(function () { try { arcade.play(decodeURIComponent(playQ[1])); } catch (e) { /* an address that names no place */ } }, 2600);
+  /* ---- the search box: type the name of a city, a landmark, a stadium or a campus, and fly there. The places of the arcade are found at once
+     (in English or in Korean); the list of the world's larger towns is read when the box is first opened. A place with a game is flown to
+     as a trip is, and its game starts there; a town without one is simply flown to ---- */
+  const findBox = $('find'), findBtn = $('btn-find'), findQ = $('find-q'), findList = $('find-list'); let towns = null, townsAsked = false, findRows = [], findSel = 0;
+  function findFill() {
+    const q = findQ.value.trim(), places = arcade ? arcade.places.filter(function (p) { return !/^lab-/.test(p.id); }) : [], title = function (g) { return arcade && arcade.games[g] ? arcade.games[g].title : ''; };
+    findRows = q ? findPlaces(q, places, towns, 8, title) : []; findSel = 0; findList.textContent = '';
+    if (!findRows.length) { findList.appendChild(el('li', 'none', !q ? 'Try KAIST, Tokyo, Camp Nou or 서울' : towns ? 'Nothing by that name' : 'Nothing by that name among the games (the towns are still loading)')); return; }
+    findRows.forEach(function (r, i) {
+      const li = el('li', r.kind); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === 0)); li.appendChild(el('b', null, r.name)); li.appendChild(el('small', null, r.sub));
+      li.addEventListener('click', function () { findGo(r); }); findList.appendChild(li);
+    });
+  }
+  function findShow(on) {
+    findBox.hidden = !on; findBtn.setAttribute('aria-expanded', String(on)); if (!on) return; showMenu(false); findQ.value = ''; findFill(); setTimeout(function () { findQ.focus(); }, 20);
+    if (!townsAsked) { townsAsked = true; fetch(AP + 'data/cities.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.towns)) { towns = j.towns; if (!findBox.hidden) findFill(); } }).catch(function () { /* the places of the arcade can still be found */ }); }
+  }
+  function findGo(r) {
+    findShow(false); if (tour.on) endTour(false); closeStory(true);
+    if (r.kind === 'game' && arcade) arcade.flyTo(r.id); else if (arcade) arcade.cruise({ name: r.name, lon: r.lon, lat: r.lat }); else globe.flyTo(r.lon, r.lat, 0.0045);
+  }
+  if (findBtn && findBox) {
+    findBtn.addEventListener('click', function () { findShow(findBox.hidden); });
+    findQ.addEventListener('input', findFill);
+    findQ.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) return;      /* a syllable is still being put together: the keys belong to the input method */
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!findRows.length) return; findSel = (findSel + (e.key === 'ArrowDown' ? 1 : findRows.length - 1)) % findRows.length; Array.prototype.forEach.call(findList.children, function (li, i) { li.setAttribute('aria-selected', String(i === findSel)); if (i === findSel && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); }); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (findRows[findSel]) findGo(findRows[findSel]); }
+      else if (e.key === 'Escape') { findShow(false); findBtn.focus(); }
+    });
+    document.addEventListener('pointerdown', function (e) { if (!findBox.hidden && !(e.target.closest && (e.target.closest('#find') || e.target.closest('#btn-find')))) findShow(false); }, true);
+    window.addEventListener('keydown', function (e) { if (e.key === '/' && findBox.hidden && !document.body.classList.contains('arcade') && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { e.preventDefault(); findShow(true); } });
+  }
   document.addEventListener('pointerdown', function (e) { if (!(e.target.closest && e.target.closest('.tp'))) { hov.hidden = true; hoverAt = null; } }, true);
   function regionInfo(cx, cy) {
     const p = globe.pick(cx, cy); hoverAt = p ? [cx, cy] : null; if (!p) { hov.hidden = true; return; }

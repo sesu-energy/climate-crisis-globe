@@ -1,6 +1,6 @@
-/* Checks for the arcade (src/arcade.js, src/games.js, src/games2.js): node tests/test_arcade.js
+/* Checks for the arcade (src/arcade.js and the four files of games): node tests/test_arcade.js
    The pure parts (font, names, ladders, boards, what can be picked up, the souvenirs, the Sudoku maker, the ballistics) are tested directly;
-   each of the eighteen games is then played by a small program at the first, a middle and the last stage of a ladder, against a stand-in for
+   each of the twenty-nine games is then played by a small program at the first, a middle and the last stage of a ladder, against a stand-in for
    the screen and the map, to show that it runs, scores, can be cleared and can be failed, and that a stage asks more the higher it stands.
    Every game is also asked where its player stands (for the two lines about the climate under it) and whether what lies about can be taken. */
 const fs = require('fs'), vm = require('vm');
@@ -10,7 +10,7 @@ let chance = +(process.env.SEED || 20261219);
 Math.random = function () { chance = (chance + 0x6D2B79F5) | 0; let t = Math.imul(chance ^ (chance >>> 15), 1 | chance); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const ctx = vm.createContext({ Math: Math, console: console, Promise: Promise, Uint8Array: Uint8Array, Int8Array: Int8Array, Int16Array: Int16Array, Uint32Array: Uint32Array, Set: Set, RegExp: RegExp, Float64Array: Float64Array, Map: Map, TextDecoder: TextDecoder, Array: Array, Object: Object, String: String, Date: Date, parseInt: parseInt, JSON: JSON });
-const G = vm.runInContext(['streets.js', 'arcade.js', 'games3.js', 'games2.js', 'games.js'].map(function (f) { return fs.readFileSync(__dirname + '/../src/' + f, 'utf8'); }).join('\n') + '\n;({ ARC_FONT, arcPlain, arcName, arcIg, arcLine, arcEnu, arcLL, arcWide, arcCrc, arcStages, arcRand, arcLevel, arcPlace, arcTag, arcBoard, arcCaption, arcKm, arcNext, arcOrder, arcStore, arcadeGames, ARC_CAP, ARC_LOOT, ARC_GIFTS, arcLoot, arcLootN, arcTake, arcGift, arcGifts });', ctx);
+const G = vm.runInContext(['streets.js', 'arcade.js', 'games4.js', 'games3.js', 'games2.js', 'games.js'].map(function (f) { return fs.readFileSync(__dirname + '/../src/' + f, 'utf8'); }).join('\n') + '\n;({ ARC_FONT, arcPlain, arcName, arcIg, arcLine, arcEnu, arcLL, arcWide, arcCrc, arcStages, arcRand, arcLevel, arcPlace, arcTag, arcBoard, arcCaption, arcKm, arcNext, arcOrder, arcStore, arcadeGames, ARC_CAP, ARC_LOOT, ARC_GIFTS, arcLoot, arcLootN, arcTake, arcGift, arcGifts });', ctx);
 
 /* ---- the pixel font: every sign is seven rows of five dots, and the letters differ from one another ---- */
 const signs = Object.keys(G.ARC_FONT), seen = {};
@@ -58,10 +58,12 @@ const K = { u: 3, W: 1280, H: 800, top: 64, narrow: false, t: 0, keys: {}, hits:
   float: function (t) { K.floats.push(t); }, hit: function (k) { return !!K.hits[k]; }, digit: function () { for (let d = 0; d <= 9; d++) if (K.hits['n' + d]) return d; return -1; }, enu: G.arcEnu, ll: G.arcLL };
 /* the map as a flat sheet seen from the south: east to the right, north and height up the screen */
 K.at = function (lon, lat, h) { const p = G.arcEnu(K.ref[0], K.ref[1], lon, lat); return [K.W / 2 + p[0] * K.scale, K.H * 0.82 - p[1] * K.scale * 0.5 - (h || 0) * K.scale]; };
-const A = { cam: null }, ARC = G.arcadeGames(K, A), games = ARC.games, ALL = 'breaker,invaders,sphere,duel,sudoku,pilot,stack,arch,hop,rally,metro,grid,form,rhythm,nest,fish,sushi,kick';
-ok(Object.keys(games).sort().join() === ALL.split(',').sort().join() && Object.keys(games).every(function (k) { const g = games[k]; return g.title && g.how && g.icon && g.frame && g.start && g.update && g.draw && g.over && g.won && g.score; }), 'eighteen games, each complete: ' + Object.keys(games).join());
-ok(ARC.places.length === 19 && ARC.places.every(function (p) { return games[p.g] && /^[a-z0-9-]{4,32}$/.test(p.id) && Math.abs(p.lat) < 85 && Math.abs(p.lon) <= 180 && G.arcPlain(p.name.toUpperCase()); }) && new Set(ARC.places.map(function (p) { return p.id; })).size === 19 && !ARC.places.some(function (p) { return /palace|cathedral|temple|shrine|mosque|memorial|mausoleum/i.test(p.name); }), 'the list: nineteen places, each with a game and a name of its own, no palace, place of worship or of remembrance among them');
-ok(ARC.places.every(function (p) { const n = G.arcStages(p.id); return n >= 10 && n <= 20; }) && ['nest', 'nest', 'fish', 'sushi', 'kick', 'kick', 'kick'].join() === ARC.places.slice(12).map(function (p) { return p.g; }).join() && ARC.places.slice(12).every(function (p) { return games[p.g].free; }), 'the seven places asked for by name have their games: two for the dolls, one each for the fish and the sushi, three for the penalties');
+const A = { cam: null }, ARC = G.arcadeGames(K, A), games = ARC.games, ALL = 'breaker,invaders,sphere,duel,sudoku,pilot,orbit,quad,stack,arch,hop,rally,metro,grid,form,plus,times,rhythm,nest,fish,sushi,ramen,kick,pond,duck,bike,pool,poker,maple';
+ok(Object.keys(games).sort().join() === ALL.split(',').sort().join() && Object.keys(games).every(function (k) { const g = games[k]; return g.title && g.how && g.icon && g.frame && g.start && g.update && g.draw && g.over && g.won && g.score; }), 'twenty-nine games, each complete: ' + Object.keys(games).join());
+ok(ARC.places.length === 30 && ARC.places.every(function (p) { return games[p.g] && /^[a-z0-9-]{4,32}$/.test(p.id) && Math.abs(p.lat) < 85 && Math.abs(p.lon) <= 180 && G.arcPlain(p.name.toUpperCase()); }) && new Set(ARC.places.map(function (p) { return p.id; })).size === 30 && !ARC.places.some(function (p) { return /palace|cathedral|temple|shrine|mosque|memorial|mausoleum/i.test(p.name); }), 'the list: thirty places, each with a game and a name of its own, no palace, place of worship or of remembrance among them');
+ok(ARC.places.every(function (p) { const n = G.arcStages(p.id); return n >= 10 && n <= 20; }) && ['nest', 'nest', 'fish', 'sushi', 'kick', 'kick', 'kick'].join() === ARC.places.slice(12, 19).map(function (p) { return p.g; }).join() && ARC.places.slice(12, 19).every(function (p) { return games[p.g].free; }), 'the seven places asked for by name have their games: two for the dolls, one each for the fish and the sushi, three for the penalties');
+ok(['pond', 'duck', 'bike', 'pool', 'quad', 'poker', 'orbit', 'plus', 'times', 'ramen', 'maple'].join() === ARC.places.slice(19).map(function (p) { return p.g; }).join() && ARC.places.slice(19).every(function (p) { return games[p.g].free && /[\uac00-\ud7a3]/.test(p.aka) && /[a-z]/.test(p.aka); })
+  && ARC.places.slice(19).map(function (p) { return /University of Seoul/.test(p.name) ? 'S' : /KAIST/.test(p.name) ? 'K' : /UBC/.test(p.name) ? 'U' : '?'; }).join('') === 'SKKKKKKKKUU', 'the eleven places of the three campuses have their games (a pond, eight spots of KAIST, two by UBC), and words in Korean and in English to find them by');
 const N = 15, MID = 8, TOP = 15, LV = { first: 1, mid: MID, last: TOP };
 /* where a game says its player stands: a point on the screen (or nothing, for a moment in which nothing is steered) */
 const stood = {}, lost = {}, took = {}; let most = 0;
@@ -341,14 +343,152 @@ r = play('kick', campus, 60 * 120, function (st) { if (st.mode === 'aim' && st.a
 ok(r.over && !r.won && r.st.goals === 0 && r.st.left === 1, 'kick, every shot far wide: failed after four of them, since one shot cannot make two goals');
 r = play('kick', campus, 60 * 120, idle, 1, 1); ok(r.over && !r.won && r.st.goals === 0, 'kick, a striker who never shoots loses the ball to the clock each time: failed after ' + r.s);
 
+/* ================= the games of the three campuses (games4.js, and the kinds of the other files made for them) ================= */
+/* ---- POND ANGLER: strike when the float goes under, then follow the fish; three slips and the angler is in the pond ---- */
+const pondBot = function (st) { if (st.mode === 'bite' && st.bt > 0.05) K.hits.a = true; else if (st.mode === 'fight' && st.gap <= 0 && st.pt > 0.14) K.hits[st.dir < 0 ? 'left' : 'right'] = true; };
+L = ladder('pond', campus, pondBot, 1, [120, 160, 240]);
+ok(L.firstR.st.need === 3 && L.lastR.st.need === 8 && L.firstR.st.win > 1.5 * L.lastR.st.win && L.firstR.st.pw > 1.5 * L.lastR.st.pw && L.lastR.st.slips === 0 && K.floats.some(function (t) { return /DRY SOCKS BONUS/.test(t); }), 'pond: three fish at the first stage, eight at the last, with far less time to strike and to follow; a stage without a slip pays the dry socks bonus');
+{ const adv = function (st, until, max) { K.hits = {}; K.ptr.tap = false; for (let i = 0; i < (max || 2000) && !until(st); i++) games.pond.update(st, 1 / 120, K); };
+  s1 = fresh('pond', campus, 1); games.pond.update(s1, 1 / 60, K); K.hits = { a: true }; games.pond.update(s1, 1 / 60, K); K.hits = {};
+  ok(s1.lives === 2 && s1.slips === 1 && s1.mode === 'rest' && s1.got === 0, 'pond: a strike before the float goes under frightens the fish and costs a foothold');
+  s2 = fresh('pond', campus, 1); adv(s2, function (st) { return st.mode === 'bite'; }); const bit = s2.mode === 'bite'; adv(s2, function (st) { return st.mode !== 'bite'; });
+  ok(bit && s2.lives === 2 && s2.mode === 'rest', 'pond: a bite that is not struck in time gets away, and that is a slip too');
+  s3 = fresh('pond', campus, 1); adv(s3, function (st) { return st.mode === 'bite'; }); K.hits = { a: true }; games.pond.update(s3, 1 / 120, K); const perfect = s3.perfect && s3.mode === 'fight', runs = s3.pn, base = ARC.pondFish[s3.f.c].pts;
+  for (let g = 0; g < 20 && s3.mode === 'fight'; g++) { adv(s3, function (st) { return st.gap <= 0; }, 60); K.hits = {}; K.hits[s3.dir < 0 ? 'left' : 'right'] = true; games.pond.update(s3, 1 / 120, K); }
+  ok(perfect && s3.got === 1 && s3.lives === 3 && s3.score >= Math.round(base * 1.5) + 5 * runs, 'pond: a strike early in the bite is a perfect one, and a fish followed through its ' + runs + ' run(s) is landed for half as much again');
+  const s4 = fresh('pond', campus, 1); adv(s4, function (st) { return st.mode === 'bite'; }); K.hits = { a: true }; games.pond.update(s4, 1 / 120, K); adv(s4, function (st) { return st.gap <= 0; }, 60); K.hits = {}; K.hits[s4.dir < 0 ? 'right' : 'left'] = true; games.pond.update(s4, 1 / 120, K); K.hits = {};
+  ok(s4.lives === 2 && s4.got === 0 && /SNAP/.test(s4.msg), 'pond: following a run the wrong way snaps the line'); }
+r = play('pond', campus, 60 * 120, idle, 1, 1); ok(r.over && !r.won && r.st.lives === 0 && r.st.got === 0 && /IN THE POND/.test(r.st.msg), 'pond, an angler who never strikes: three fish get away and he is in the pond after ' + r.s);
+
+/* ---- DUCK POND NET: the net is thrown to where a duck will be; a goose under it costs a heart ---- */
+const netter = function (st) {
+  if (st.net || st.nets <= 0 || !st.armed) return; const ta = st.t + ARC.NETFLY + 1 / 60, k = st.fh / st.fw; let best = null;
+  st.birds.forEach(function (b) { if (best || b.goose || !ARC.birdOn(b, ta)) return; const q = ARC.birdAt(b, ta); if (q[0] < 0.05 || q[0] > 0.95 || q[1] < 0.06 || q[1] > 0.72) return;
+    if (st.birds.some(function (w) { if (!w.goose || !ARC.birdOn(w, ta)) return false; const z = ARC.birdAt(w, ta); return Math.hypot(z[0] - q[0], (z[1] - q[1]) * k) < st.R + 0.04; })) return; best = q; });
+  if (best) { K.ptr.x = st.fx + best[0] * st.fw; K.ptr.y = st.fy + best[1] * st.fh; K.ptr.tap = true; K.ptr.moved = true; }
+};
+L = ladder('duck', campus, netter, 1, [120, 160, 240]);
+ok(L.firstR.st.need === 4 && L.lastR.st.need === 12 && L.firstR.st.R > 1.4 * L.lastR.st.R && L.firstR.st.gapT > 2 * L.lastR.st.gapT && L.lastR.st.lives === 3, 'duck: four ducks at the first stage, twelve at the last, with a smaller net and birds that come twice as often; the careful thrower never nets a goose');
+{ const bird = function (goose) { return { goose: goose, t0: 0, x0: 0.2, y0: 0.3, vx: 0.4, vy: 0, amp: 0, w: 1, ph: 0, gone: false }; };
+  s1 = fresh('duck', campus, 1); s1.birds = [bird(false)]; const now = ARC.birdAt(s1.birds[0], 1), then = ARC.birdAt(s1.birds[0], 1 + ARC.NETFLY);
+  ok(Math.abs(then[0] - now[0] - 0.4 * ARC.NETFLY) < 1e-9 && ARC.duckJudge(s1, then[0], then[1], 1).length === 1 && ARC.duckJudge(s1, now[0], now[1], 1).length === 0 && ARC.duckJudge(s1, then[0], then[1] + 0.3, 1).length === 0, 'duck: a net thrown to where the duck will be catches it; thrown at where the duck is, it comes too late');
+  s2 = fresh('duck', campus, 1); games.duck.update(s2, 1 / 60, K); s2.spawn = 99; s2.birds = [bird(true)]; s2.birds[0].t0 = s2.t; const g1 = ARC.birdAt(s2.birds[0], s2.t + 1 / 60 + ARC.NETFLY);
+  K.ptr.x = s2.fx + g1[0] * s2.fw; K.ptr.y = s2.fy + g1[1] * s2.fh; K.ptr.tap = true; K.ptr.moved = true; games.duck.update(s2, 1 / 60, K); K.ptr.tap = false; K.ptr.moved = false; const thrown = !!s2.net && s2.nets === 7; for (let i = 0; i < 40 && s2.net; i++) games.duck.update(s2, 1 / 60, K);
+  ok(thrown && s2.lives === 2 && s2.got === 0 && /GOOSE/.test(s2.msg) && !s2.birds[0].gone, 'duck: a net over a goose costs a heart, and the goose flies on'); }
+r = play('duck', campus, 60 * 120, idle, 1, 1); ok(r.over && !r.won && r.st.got === 0 && r.st.nets === 8 && r.n > 60 * 45, 'duck, nobody throws: dusk ends the stage after ' + r.s);
+
+/* ---- THIRTY OR LESS: in time to class, never long over 30 km/h, and never into the geese ---- */
+let fastest = 0;
+const rider = function (st) {
+  let target = 28.8; const v = st.v; fastest = Math.max(fastest, v);
+  for (let i = 0; i < st.geese.length; i++) { const q = st.geese[i]; if (q.done) continue; const d = q.x - 3 - st.x; if (d < -0.5) continue; const busy = q.t0 < 0 ? (d <= 27 ? st.cross : -1) : q.t0 + st.cross - st.t;
+    if (busy > 0) target = Math.min(target, d < 1.2 ? 0 : d / (busy + 0.3) * 3.6); else if (q.t0 < 0 && d < 45) target = Math.min(target, 27 / (st.cross + 0.3) * 3.6 + (d - 27) * 0.5); break; }
+  K.keys.left = v > target + 0.4; K.keys.right = !K.keys.left && v < target - 0.5;
+};
+L = ladder('bike', campus, rider, 1, [200, 260, 320]);
+ok(L.firstR.st.D === 300 && L.lastR.st.D === 600 && L.firstR.st.geese.length === 1 && L.lastR.st.geese.length === 4 && L.firstR.st.tol > 1.9 * L.lastR.st.tol && L.lastR.st.lives === 3 && fastest < 30.5 && fastest > 27, 'bike: 300 m with one flock of geese at the first stage, 600 m with four at the last and a radar with half the patience; the careful rider gets there without ever passing 30 (fastest ' + fastest.toFixed(1) + ' km/h)');
+ok(L.firstR.st.geese.every(function (q) { return q.done; }) && L.firstR.st.t < L.firstR.st.limit && L.lastR.st.t < L.lastR.st.limit, 'bike: every crossing was passed after its geese, and the bell had not rung');
+r = play('bike', campus, 60 * 200, function () { K.keys.right = true; }, 1, 1); ok(r.over && !r.won && r.st.lives === 0, 'bike, a rider who only pedals: flashed or honked at three times, failed after ' + r.s);
+r = play('bike', campus, 60 * 200, idle, 1, 1); ok(r.over && !r.won && r.st.x < 5 && /BELL/.test(r.st.msg), 'bike, a rider who never pedals: the bell rings, failed after ' + r.s);
+{ s1 = fresh('bike', campus, 1); const q = s1.geese[0]; s1.x = q.x - 12; s1.v = 26; q.t0 = 0; K.keys = {}; for (let i = 0; i < 240 && s1.lives === 3; i++) games.bike.update(s1, 1 / 60, K);
+  s2 = fresh('bike', campus, 1); const q2 = s2.geese[0]; s2.x = q2.x - 3.6; s2.v = 6; q2.t0 = 0; K.keys = {}; for (let i = 0; i < 60; i++) games.bike.update(s2, 1 / 60, K); const waits = s2.lives === 3 && s2.v === 0 && Math.abs(s2.x - (q2.x - 3)) < 1e-6;
+  K.keys = { right: true }; for (let i = 0; i < 60 * 12 && !q2.done; i++) games.bike.update(s2, 1 / 60, K); K.keys = {};
+  ok(s1.lives === 2 && q.done && s1.v < 5 && waits && q2.done && s2.lives === 3 && s2.x > q2.x, 'bike: riding into the geese costs a heart; a rider who comes slowly waits at the crossing and rides on when they are across'); }
+
+/* ---- CUE LAB: what a shot does is worked out when it is struck ---- */
+{ const sim = function (balls, a, pw) { return ARC.poolSim(balls, a, pw, 0.075, false, null); }, onLine = [{ x: 1.2, y: 0.2, on: true }, { x: 1.85, y: 0.85, on: true }];
+  const pot = sim(onLine, Math.PI / 4, 0.6), again = sim(onLine, Math.PI / 4, 0.6), miss = sim(onLine, Math.PI / 4 + 0.2, 0.6), scratch = sim([{ x: 1.5, y: 0.5, on: true }, { x: 0.4, y: 0.3, on: true }], Math.atan2(0.5, 0.5), 0.9);
+  ok(pot.pots.join() === '1' && !pot.scratch && pot.first === 1 && !pot.end[1].on && pot.end[0].on && Math.hypot(pot.end[0].x - 1.85, pot.end[0].y - 0.85) < 0.2, 'pool: a ball in line with a pocket goes down, and the cue ball stops near where it struck it');
+  ok(JSON.stringify(pot.end) === JSON.stringify(again.end) && miss.pots.length === 0 && miss.end[1].on && scratch.scratch && !scratch.end[0].on && scratch.pots.length === 0, 'pool: the same shot always does the same; a shot a little off leaves the ball on the table; the cue ball sent into a pocket is a scratch');
+  const rest = sim([{ x: 1, y: 0.5, on: true }, { x: 1.6, y: 0.5, on: true }], 0, 0.3); ok(rest.end[0].x < rest.end[1].x && rest.end[0].x < 1.6 && rest.end[1].x > 1.6 && Math.abs(rest.end[0].y - 0.5) < 1e-6 && rest.t < 14, 'pool: struck full on, a ball runs on along the line and the cue ball stays behind it; everything comes to rest'); }
+const cueist = function (st, n) {
+  if (st.mode !== 'aim' || !st.armed) return; if (cueist.wait > 0) { cueist.wait--; return; } if (K.coarse && cueist.aimed) { cueist.aimed = false; K.hits.a = true; cueist.wait = 3; return; }      /* with fingers: a tap to aim, then the button */
+  const cue = st.balls[0], cands = []; let best = null;
+  st.balls.forEach(function (b, i) { if (!i || !b.on) return; ARC.POCK.forEach(function (P) { const dx = P[0] - b.x, dy = P[1] - b.y, d = Math.hypot(dx, dy), a = Math.atan2(b.y - dy / d * 2 * ARC.RB - cue.y, b.x - dx / d * 2 * ARC.RB - cue.x), cut = Math.abs(Math.atan2(dy, dx) - a); if (Math.min(cut, 6.283 - cut) > 1.35) return; [-0.008, 0, 0.008].forEach(function (o) { [0.5, 0.85].forEach(function (pw) { cands.push([a + o, pw]); }); }); }); });
+  cands.forEach(function (c) { const q = ARC.poolSim(st.balls, c[0], c[1], st.PR, false, st.loots), val = (q.scratch ? -5 : 0) + q.pots.length * 10 + q.took.length; if (!best || val > best.val) best = { val: val, c: c }; });
+  if (!best || best.val <= 0) { const b = st.balls.filter(function (q, i) { return i && q.on; })[0]; best = { c: [Math.atan2(b.y - cue.y, b.x - cue.x), 0.3] }; }
+  const T = ARC.poolBox(st), d = best.c[1] * 0.9, at = ARC.poolPt(T, cue.x + Math.cos(best.c[0]) * d, cue.y + Math.sin(best.c[0]) * d); K.ptr.x = at[0]; K.ptr.y = at[1]; K.ptr.tap = true; K.ptr.moved = true; cueist.wait = 3; cueist.aimed = true;
+};
+L = ladder('pool', campus, cueist, 1, [120, 200, 300], [2, 2, 3], [2, 2, 2]);
+ok(L.firstR.st.need === 2 && L.lastR.st.need === 6 && L.firstR.st.balls.length === 5 && L.lastR.st.balls.length === 9 && L.firstR.st.PR > L.lastR.st.PR && fresh('pool', campus, 1).shots === 6 && fresh('pool', campus, TOP).shots === 9, 'pool: two of four balls in six shots at the first stage; six of eight in nine at the last, into narrower pockets');
+r = play('pool', campus, 60 * 200, function (st, n) { if (st.mode !== 'aim' || !st.armed || n % 20) return; const T = ARC.poolBox(st), c = st.balls[0], at = ARC.poolPt(T, c.x - 0.14, c.y); K.ptr.x = at[0]; K.ptr.y = at[1]; K.ptr.tap = true; K.ptr.moved = true; }, 1, 1);
+ok(r.over && !r.won && (r.st.shots === 0 || r.st.lives === 0), 'pool, a player who taps the cue ball gently at the cushion: the shots run out, failed after ' + r.s);
+{ /* on a narrow screen the table stands on its short side: the same table, turned a quarter, and it still fits the field with its pockets */
+  const wide = { W: K.W, H: K.H, u: K.u, top: K.top, coarse: K.coarse }; Object.assign(K, { W: 390, H: 844, u: 2, top: 100, coarse: true });
+  const st = fresh('pool', campus, 1), T = ARC.poolBox(st), pr = st.PR * T.s, a = ARC.poolPt(T, 0, 0), b = ARC.poolPt(T, 2, 1), mid = ARC.poolPt(T, 1.3, 0.2), back = ARC.poolAt(T, mid[0], mid[1]);
+  ok(st.rot && T.rot && T.h === 2 * T.w && T.x - pr >= st.fx && T.x + T.w + pr <= st.fx + st.fw && T.y - pr >= st.fy && T.y + T.h + pr <= st.fy + st.fh, 'pool on a narrow screen: the table stands, twice as tall as wide (' + T.w + ' by ' + T.h + '), and its pockets are inside the field');
+  ok(Math.abs(a[0] - (T.x + T.w)) < 1e-9 && Math.abs(a[1] - T.y) < 1e-9 && Math.abs(b[0] - T.x) < 1e-9 && Math.abs(b[1] - (T.y + T.h)) < 1e-9 && Math.abs(back[0] - 1.3) < 1e-9 && Math.abs(back[1] - 0.2) < 1e-9, 'pool on a narrow screen: a point of the table and its place on the screen go both ways');
+  const cue = st.balls[0], to = ARC.poolPt(T, cue.x + 0.3, cue.y + 0.3); K.ptr = { x: to[0], y: to[1], down: false, tap: true, moved: true }; games.pool.update(st, 1 / 60, K);
+  ok(Math.abs(st.ang - Math.PI / 4) < 1e-6 && st.mode === 'aim' && st.shots === 6, 'pool with fingers: a tap aims, at where the finger is on the turned table');
+  K.ptr = { x: to[0], y: to[1], down: false, tap: false, moved: false }; games.pool.update(st, 1 / 60, K); K.ptr.tap = true; games.pool.update(st, 1 / 60, K);
+  ok(st.mode === 'aim' && st.shots === 6 && Math.abs(st.ang - Math.PI / 4) < 1e-6, 'pool with fingers: a second tap on the same spot still only aims');
+  const off = ARC.poolPt(T, cue.x, 1.6); K.ptr = { x: off[0], y: off[1], down: false, tap: true, moved: true }; games.pool.update(st, 1 / 60, K);
+  ok(Math.abs(st.ang - Math.PI / 4) < 1e-6, 'pool with fingers: a tap beside the table (on the button, say) does not turn the cue');
+  K.ptr = { x: off[0], y: off[1], down: false, tap: false, moved: false }; K.hits = { a: true }; games.pool.update(st, 1 / 60, K); K.hits = {};
+  ok(st.mode === 'roll' && st.shots === 5, 'pool with fingers: the round button shoots');
+  cueist.wait = 0; cueist.aimed = false; const rn = play('pool', campus, 60 * 200, cueist, 1, 1); ok(rn.won, 'pool on a narrow screen: the program clears the first stage on the standing table, ' + rn.st.potted + ' down');
+  Object.assign(K, wide);
+}
+
+/* ---- PROBABILITY POKER: the hands, what a sensible player keeps, and a target that the cards of the stage can reach ---- */
+{ const C = function (t) { return t.split(' ').map(function (c) { return '23456789TJQKA'.indexOf(c[0]) * 4 + 'shdc'.indexOf(c[1]); }); }, R = function (t) { return ARC.pokerRank(C(t)); }, Hd = function (t) { return ARC.pokerHold(C(t)).map(function (h) { return h ? 1 : 0; }).join(''); };
+  ok(R('Ts Js Qs Ks As') === 0 && R('5h 6h 7h 8h 9h') === 1 && R('9s 9h 9d 9c 2s') === 2 && R('9s 9h 9d 2c 2s') === 3 && R('2h 9h Kh 5h 7h') === 4 && R('5s 6h 7d 8c 9s') === 5 && R('As 2h 3d 4c 5s') === 5 && R('Qs Kh As 2d 3c') === 9 && R('9s 9h 9d Kc 2s') === 6 && R('9s 9h Kd Kc 2s') === 7 && R('9s 9h Qd Kc 2s') === 8 && R('2s 7h 9d Jc Ks') === 9,
+    'poker: every hand is known for what it is, the wheel is a straight and a queen, king, ace, two, three is not');
+  ok(ARC.PAY.length === 10 && ARC.PAY.every(function (p, i) { return i === 9 ? p[1] === 0 : p[1] > ARC.PAY[i + 1][1]; }), 'poker: a better hand always wins more');
+  ok(Hd('9s 9h Qd Kc 2s') === '11000' && Hd('9s 9h 9d Kc 2s') === '11100' && Hd('9s 9h Kd Kc 2s') === '11110' && Hd('2h 9h Kh 5h 7s') === '11110' && Hd('5s 6h 7d 8c Ks') === '11110' && Hd('2s 7h 9d Jc Ks') === '00011' && Hd('2s 4h 6d 8c 9s') === '00001' && Hd('5s 6h 7d 8c 9s') === '11111',
+    'poker: a sensible player keeps what is paired, four to a flush or to a straight open at both ends, a made hand as it is, and otherwise the high cards');
+  const deck = [0, 5, 10, 15, 20, 25, 30, 35]; ok(ARC.pokerPlay(deck, [1, 0, 1, 0, 0]).join() === '0,25,10,30,35', 'poker: the cards not kept are replaced from the top of the pack, left to right'); }
+const sharp = function (st) { if (st.phase !== 'pick' || !st.armed) return; const want = ARC.pokerHold(st.cards); for (let i = 0; i < 5; i++) if (!!st.hold[i] !== !!want[i]) { K.hits['n' + (i + 1)] = true; return; } K.hits.a = true; };
+L = ladder('poker', campus, sharp, 1, [120, 120, 120]);
+ok([L.firstR, L.midR, L.lastR].every(function (q) { return q.st.need >= 20 && q.st.need <= q.st.bot && q.st.bot <= q.st.best && q.st.total === q.st.bot && q.st.hand === q.st.H; }) && L.firstR.st.H === 5 && L.lastR.st.H === 6 && L.lastR.st.need === L.lastR.st.bot && L.firstR.st.need < 0.6 * L.firstR.st.bot && L.firstR.st.clock0 > 2 * L.lastR.st.clock0,
+  'poker: what a stage asks for is a share of what the sensible player wins with its cards (' + L.firstR.st.need + ' of ' + L.firstR.st.bot + ' at the first stage), and all of it at the last (' + L.lastR.st.need + '), with less than half the time for a hand');
+r = play('poker', campus, 60 * 120, function (st) { if (st.phase !== 'pick' || !st.armed) return; let worst = 0, low = 1e9; for (let m = 0; m < 32; m++) { const pay = ARC.PAY[ARC.pokerRank(ARC.pokerPlay(st.deck, [m & 1, m & 2, m & 4, m & 8, m & 16]))][1]; if (pay < low) { low = pay; worst = m; } }
+  for (let i = 0; i < 5; i++) if (!!st.hold[i] !== !!(worst & (1 << i))) { K.hits['n' + (i + 1)] = true; return; } K.hits.a = true; }, 1, 1);
+ok(r.over && !r.won && r.st.total < r.st.need, 'poker, a player who throws the good cards away: ' + r.st.total + ' won where ' + r.st.need + ' were asked, failed');
+{ s1 = fresh('poker', campus, TOP); const t0 = s1.clock0; K.hits = {}; K.ptr.tap = false; for (let i = 0; i < Math.ceil(t0 * 60) + 5 && s1.phase === 'pick'; i++) games.poker.update(s1, 1 / 60, K); ok(s1.phase === 'show' && s1.hand === 0, 'poker: a hand that is not played in time (' + t0.toFixed(0) + ' s at the last stage) is drawn as it stands'); }
+
+/* ---- MAPLE HEIST: a board game; the sap goes home past the rangers, and every board can be finished ---- */
+const MW8 = ARC.MAPLE[0], MH6 = ARC.MAPLE[1];
+const hiker = function (st, n) { if (st.phase !== 'move' || !st.armed || n % 3) return; const b = ARC.maplePlan(st, false); if (!b || !b.path.length) { K.hits.a = true; return; } const nx = b.path[0], dx = nx % MW8 - st.pos[0], dy = ((nx / MW8) | 0) - st.pos[1]; K.hits[dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'] = true; };
+L = ladder('maple', campus, hiker, 1, [240, 360, 480]);
+ok(L.firstR.st.need === 4 && L.lastR.st.need === 8 && L.firstR.st.rangers.length === 1 && L.lastR.st.rangers.length === 2 && L.firstR.st.rs === 2 && L.lastR.st.rs === 3 && [L.firstR, L.midR, L.lastR].every(function (q) { return q.st.par < 99 && q.st.par <= q.st.T && q.st.turn <= q.st.T && q.st.lives === 3 && q.st.made === q.st.items; }) && L.firstR.st.T / L.firstR.st.par > L.lastR.st.T / L.lastR.st.par,
+  'maple: four buckets past one ranger at the first stage, eight past two quicker ones at the last; every board was tried by a careful player before it was laid (' + L.firstR.st.par + ' turns of ' + L.firstR.st.T + ' allowed, then ' + L.lastR.st.par + ' of ' + L.lastR.st.T + ')');
+{ const bare = function (carry, pos, ranger) { const st = fresh('maple', campus, 1); games.maple.update(st, 1 / 60, K); Object.assign(st, { phase: 'move', steps: 3, pos: pos, carry: carry, tree: {}, bush: {}, loots: [], rangers: [{ loop: [ranger], i: 0 }] }); return st; }, go = function (st, key) { K.hits = {}; K.hits[key] = true; games.maple.update(st, 1 / 60, K); K.hits = {}; };
+  s1 = bare(0, [3, 3], [7, 0]); s1.tree[3 * MW8 + 4] = { wait: 0 }; s1.tree[3 * MW8 + 5] = { wait: 0 }; s1.tree[3 * MW8 + 6] = { wait: 0 }; go(s1, 'right'); const one = s1.carry === 1 && s1.tree[3 * MW8 + 4].wait === s1.regrow && s1.steps === 2; go(s1, 'right'); go(s1, 'right');
+  ok(one && s1.carry === 2 && s1.tree[3 * MW8 + 6].wait === 0 && s1.pos.join() === '6,3' && s1.phase === 'rangers', 'maple: stepping on a maple that runs takes a bucket of sap, two can be carried, and the turn is over when the moves are used up');
+  s2 = bare(1, [2, 2], [4, 2]); go(s2, 'right'); s3 = bare(0, [2, 2], [4, 2]); go(s3, 'right'); const s4 = bare(1, [2, 2], [4, 2]); s4.bush[2 * MW8 + 3] = 1; go(s4, 'right');
+  ok(s2.lives === 2 && s2.carry === 0 && s2.pos.join() === '0,' + (MH6 - 1) && s2.phase === 'rangers' && s3.lives === 3 && s3.pos.join() === '3,2' && s4.lives === 3 && s4.carry === 1 && s4.pos.join() === '3,2' && ARC.mapleSeen(s4, 3, 1, false) === false && ARC.mapleSeen(s4, 4, 1, false) === true,
+    'maple: next to a ranger a player with sap is caught, loses it and a heart, and is sent back to the shack; with empty hands he is only a hiker, and in a bush nobody sees him');
+  const s5 = bare(2, [1, MH6 - 1], [7, 0]); s5.got = 0; s5.made = 0; go(s5, 'left'); ok(s5.got === 2 && s5.carry === 0 && s5.made === 1 && s5.score >= 50 + 140 && !s5.cleared, 'maple: at the shack the sap is boiled, and two buckets become the first thing on the list');
+  const s6 = bare(2, [1, MH6 - 1], [7, 0]); s6.got = 2; s6.made = 1; go(s6, 'left'); ok(s6.cleared && s6.got === 4 && s6.made === 2, 'maple: when all the sap asked for is home, the stage is cleared'); }
+r = play('maple', campus, 60 * 400, function (st) { if (st.phase === 'move' && st.armed) K.hits.a = true; }, 1, 1); ok(r.over && !r.won && r.st.got === 0 && r.st.turn === r.st.T + 1, 'maple, a player who never leaves the shack: the night runs out after ' + r.st.T + ' turns, failed');
+
+/* ---- the kinds made for the campuses from games that were there: two-digit sums and products, ramen, and the two map games at a place of their own ---- */
+L = ladder('plus', campus, reckoner, 1, [80, 110, 150]); const LT = ladder('times', campus, reckoner, 1, [120, 170, 230]);
+{ let n = 0, fine2 = 0, carry0 = 0, three = 0, n2 = 0, fineT = 0, big = 0;
+  [1, 3, MID, 12, TOP].forEach(function (k) {
+    let st = fresh('plus', campus, k); for (let i = 0; i < 40 && !st.cleared; i++) { const q = st.q, m = /^(\d\d) \+ (\d\d)(?: \+ (\d\d))? =$/.exec(q.text); n++; if (m && +m[1] + +m[2] + (m[3] ? +m[3] : 0) === q.ans && new Set(q.opts).size === 3 && q.opts.indexOf(q.ans) >= 0) fine2++; if (m && k <= 3 && (+m[1] % 10) + (+m[2] % 10) > 9) carry0++; if (m && m[3]) three++; K.hits = {}; K.hits['n' + (q.opts.indexOf(q.ans) + 1)] = true; games.plus.update(st, 0.001, K); K.hits = {}; }
+    st = fresh('times', campus, k); for (let i = 0; i < 40 && !st.cleared; i++) { const q = st.q, m = /^(\d\d) × (\d\d) =$/.exec(q.text); n2++; if (m && +m[1] * +m[2] === q.ans && +m[1] >= 11 && +m[2] >= 11 && new Set(q.opts).size === 3 && q.opts.indexOf(q.ans) >= 0) fineT++; if (m && +m[1] > 19) big++; K.hits = {}; K.hits['n' + (q.opts.indexOf(q.ans) + 1)] = true; games.times.update(st, 0.001, K); K.hits = {}; }
+  });
+  ok(n > 30 && fine2 === n && carry0 === 0 && three > 0, 'plus: ' + fine2 + ' of ' + n + ' sums are of two-digit numbers and right; nothing is carried on the lowest stages, and near the top a third number joins (' + three + ')');
+  ok(n2 > 25 && fineT === n2 && big > 0 && LT.firstR.st.need === 5 && LT.lastR.st.need === 11 && LT.firstR.st.fall > 1.9 * LT.lastR.st.fall && LT.firstR.st.fall > L.firstR.st.fall, 'times: ' + fineT + ' of ' + n2 + ' products are of two-digit numbers and right, from the teens upwards; a product gets more time than a sum'); }
+ok(games.plus.title !== games.times.title && games.plus.icon !== games.times.icon && games.plus.update === games.form.update && fresh('form', campus, 1).mode == null, 'plus and times are the game of sums with one kind of sum each; the game of sums itself is as it was');
+L = ladder('ramen', campus, chef, 1, [60, 90, 120]);
+ok(ARC.RAMEN.slice(0, 4).map(function (i) { return i.n; }).join() === 'NOODLES,CHASHU,SPROUTS,EGG' && ARC.RAMEN.length === 8 && L.firstR.st.M.bowl === true && L.firstR.st.M.ing === ARC.RAMEN && fresh('sushi', campus, 1).M.ing === ARC.ING && games.ramen.update === games.sushi.update && L.lastR.st.orders === 7, 'ramen: the sushi game in a ramen shop: noodles, chashu, sprouts and egg from the first stage, eight toppings at the last, into a bowl');
+L = ladder('orbit', campus, inv, 1, [150, 240, 300], [3, 3, 3], [3, 1, 0]); const LQ = ladder('quad', campus, solver, 1, [60, 60, 60]);
+ok(games.orbit.free && games.quad.free && !games.invaders.free && !games.sudoku.free && games.orbit.icon !== games.invaders.icon && games.quad.icon !== games.sudoku.icon && games.orbit.update === games.invaders.update && games.quad.update === games.sudoku.update && L.firstR.st.body === null && games.orbit.frame({ lon: 127.36, lat: 36.37, h: 30 }, K).heading === 0 && LQ.lastR.st.left === 0,
+  'orbit and quad: the invaders and the sudoku at a place of the list that has no wide landmark or street grid: a building of pixels as the paddle, the board square to the north');
+
 /* ================= in every game: things to pick up, more of them the higher the stage; and a place for the two lines about the climate ================= */
 const VEN = { breaker: [hall, 1], invaders: [hall, 1], sphere: [sphereV, 2.2], duel: [naro, 0.3], sudoku: [grid, 0.6], pilot: [port, 0.05] };
 const lying = { breaker: function (st) { return st.bricks.filter(function (k) { return k.loot != null; }).length; }, invaders: function (st) { return st.inv.filter(function (e) { return e.loot != null; }).length; }, sphere: function (st) { return st.loots.length; }, duel: function (st) { return st.crates.length; },
   sudoku: function (st) { return Object.keys(st.gold).length; }, pilot: function (st) { return st.loots.length; }, stack: function (st) { return Object.keys(st.lootAt).length; }, arch: function (st) { return st.loots.length; }, hop: function (st) { return st.loots.length; }, rally: function (st) { return st.loots.length; },
   metro: function (st) { return st.lootLeft; }, grid: function (st) { return st.loots.length; }, form: function (st) { return Object.keys(st.lootQ).length; }, rhythm: function (st) { return st.notes.filter(function (q) { return q.loot != null; }).length; }, nest: function (st) { return st.lootLeft; },
-  fish: function (st) { return st.fish.filter(function (f) { return f.loot != null; }).length; }, sushi: function (st) { return Object.keys(st.gold).length; }, kick: function (st) { return st.loots.length; } };
+  fish: function (st) { return st.fish.filter(function (f) { return f.loot != null; }).length; }, sushi: function (st) { return Object.keys(st.gold).length; }, kick: function (st) { return st.loots.length; },
+  orbit: function (st) { return st.inv.filter(function (e) { return e.loot != null; }).length; }, quad: function (st) { return Object.keys(st.gold).length; }, plus: function (st) { return Object.keys(st.lootQ).length; }, times: function (st) { return Object.keys(st.lootQ).length; }, ramen: function (st) { return Object.keys(st.gold).length; },
+  pond: function (st) { return Object.keys(st.lootQ).length; }, duck: function (st) { return st.loots.length; }, bike: function (st) { return st.loots.length; }, pool: function (st) { return st.loots.length; }, poker: function (st) { return Object.keys(st.gold).length; }, maple: function (st) { return st.loots.length; } };
 const counts = {}; Object.keys(games).forEach(function (id) { const v = VEN[id] || [campus, 1], a = fresh(id, v[0], 1, v[1]), b = fresh(id, v[0], TOP, v[1]); counts[id] = [lying[id](a), lying[id](b)]; if (games[id].end) { games[id].end(a, K); games[id].end(b, K); } });
-ok(Object.keys(lying).length === 18 && Object.keys(counts).every(function (id) { return counts[id][0] >= 1 && counts[id][1] > counts[id][0]; }), 'in each of the eighteen games something lies about to be picked up, and more of it at the last stage than at the first: ' + Object.keys(counts).map(function (id) { return id + ' ' + counts[id].join('>'); }).join(', '));
+ok(Object.keys(lying).length === 29 && Object.keys(counts).every(function (id) { return counts[id][0] >= 1 && counts[id][1] > counts[id][0]; }), 'in each of the twenty-nine games something lies about to be picked up, and more of it at the last stage than at the first: ' + Object.keys(counts).map(function (id) { return id + ' ' + counts[id].join('>'); }).join(', '));
 /* the games whose programs do not go out of their way: here the thing is put where the player is, and has to be taken */
 { let st = fresh('breaker', hall, 1); st.drops.push({ x: st.bx + st.px, y: st.by, kind: 'L', loot: 2 }); games.breaker.update(st, 1 / 60, K); const a = st.loot === 1 && st.score >= 400; games.breaker.end(st, K);
   st = fresh('invaders', hall, 1); st.loots.push({ x: st.bx + st.px, y: st.by, kind: 1 }); games.invaders.update(st, 1 / 60, K); const b = st.loot === 1 && st.score >= 150; games.invaders.end(st, K);

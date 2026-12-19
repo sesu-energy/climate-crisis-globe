@@ -203,6 +203,25 @@ function arcadeGames3(K, A, games, places, kit) {
     else if (i === 6) K.rect(x + w * 0.1, y + h * 0.45, w * 0.8, d, I.d);
     else for (let k = 0; k < 6; k++) K.rect(x + w * (0.12 + 0.14 * k), y + h * (k % 2 ? 0.12 : 0.34), d * 2, d * 2, I.d);
   }
+  /* the same game in a ramen shop: the toppings go into the bowl in the order of the ticket */
+  const RAMEN = [
+    { n: 'NOODLES', c: '#f6e3a1', d: '#d9b85a' }, { n: 'CHASHU', c: '#c98a6b', d: '#f3d2c1' }, { n: 'SPROUTS', c: '#f4f1e6', d: '#b7d67a' }, { n: 'EGG', c: '#fff6e0', d: '#ffb300' },
+    { n: 'NORI', c: '#1f3b2c', d: '#4d7d62' }, { n: 'ONION', c: '#3fbf5f', d: '#c4f58a' }, { n: 'CORN', c: '#ffd84d', d: '#fff6c9' }, { n: 'NARUTO', c: '#ffffff', d: '#ff6fa3' }
+  ];
+  function ramenDraw(i, x, y, w, h) {                /* one topping in a box */
+    const I = RAMEN[i], d = Math.max(1, Math.round(h / 7));
+    if (i === 0) { for (let k = 0; k < 4; k++) { K.rect(x + w * 0.04, y + h * (0.08 + 0.24 * k), w * 0.92, Math.max(d, h * 0.14), I.c); K.rect(x + w * (0.1 + 0.2 * k), y + h * (0.08 + 0.24 * k), w * 0.12, Math.max(d, h * 0.14), I.d); } return; }   /* noodles: wavy strands */
+    if (i === 2) { for (let k = 0; k < 5; k++) { K.rect(x + w * (0.06 + 0.18 * k), y + h * (k % 2 ? 0.1 : 0.3), Math.max(d, w * 0.06), h * 0.6, I.c); K.rect(x + w * (0.04 + 0.18 * k), y + h * (k % 2 ? 0.02 : 0.22), Math.max(d * 2, w * 0.1), h * 0.16, I.d); } return; }   /* bean sprouts: thin stalks with a head */
+    if (i === 5) { for (let k = 0; k < 6; k++) K.rect(x + w * (0.05 + 0.16 * k), y + h * (k % 2 ? 0.15 : 0.5), w * 0.11, h * 0.34, k % 3 ? I.c : I.d); return; }      /* scallion rings */
+    if (i === 6) { for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) K.rect(x + w * (0.05 + 0.16 * k), y + h * (0.06 + 0.32 * r), w * 0.12, h * 0.24, (r + k) % 4 ? I.c : I.d); return; }   /* corn */
+    K.rect(x, y + h * 0.14, w, h * 0.72, I.c); K.rect(x + w * 0.05, y, w * 0.9, h, I.c);
+    if (i === 1) { K.rect(x + w * 0.12, y + h * 0.25, w * 0.76, d, I.d); K.rect(x + w * 0.2, y + h * 0.6, w * 0.6, d, I.d); K.rect(x, y + h * 0.14, w, d, '#8a5a3a'); }      /* chashu: a slice of pork with its fat */
+    else if (i === 3) { K.rect(x + w * 0.3, y + h * 0.2, w * 0.4, h * 0.6, I.d); K.rect(x + w * 0.38, y + h * 0.32, w * 0.24, h * 0.36, '#ff8a00'); }      /* half an egg */
+    else if (i === 4) { K.rect(x + w * 0.1, y + h * 0.3, w * 0.8, d, I.d); K.rect(x + w * 0.1, y + h * 0.62, w * 0.8, d, I.d); }
+    else { K.rect(x + w * 0.3, y + h * 0.25, w * 0.4, d, I.d); K.rect(x + w * 0.3, y + h * 0.25, d, h * 0.5, I.d); K.rect(x + w * 0.3, y + h * 0.7, w * 0.3, d, I.d); K.rect(x + w * 0.58, y + h * 0.45, d, h * 0.3, I.d); K.rect(x + w * 0.44, y + h * 0.45, w * 0.16, d, I.d); }   /* naruto: a swirl */
+  }
+  const BOWL_Y = 0.555; function bowlH(st) { return Math.max(8 * K.u, Math.round(st.fh * 0.075)); }      /* where the rim of the bowl is on the field, and how deep the bowl is */
+  const KITCHEN = { sushi: { ing: ING, draw: ingDraw, bg: ['#1c1410', '#e9c46a', '#2a1d16'], bowl: false }, ramen: { ing: RAMEN, draw: ramenDraw, bg: ['#1a1210', '#ff9f43', '#2b1a14'], bowl: true } };
   function sushiOrder(st) {                           /* the next order: the one before with one more piece (never two of a kind running) */
     let i = Math.floor(st.rand() * st.nb); if (st.seq.length && i === st.seq[st.seq.length - 1]) i = (i + 1 + Math.floor(st.rand() * (st.nb - 1))) % st.nb;
     st.seq.push(i); st.pos = 0; st.shown = 0; st.mist = false; st.time0 = st.time = st.seq.length * st.per + 1.6; st.peek = st.memo ? 1.1 + 0.32 * st.seq.length : 1e9;
@@ -220,7 +239,7 @@ function arcadeGames3(K, A, games, places, kit) {
       for (let i = 1; i < first; i++) { let k = Math.floor(st.rand() * st.nb); if (st.seq.length && k === st.seq[st.seq.length - 1]) k = (k + 1) % st.nb; st.seq.push(k); }
       sushiOrder(st);
     },
-    start: function (v, k, lv) { const st = { v: v }; field(st, K.W < 700 ? 0.74 : 1.25); games.sushi.stage(st, lv); return st; },
+    start: function (v, k, lv) { const st = { v: v, M: KITCHEN.sushi }; field(st, K.W < 700 ? 0.74 : 1.25); games.sushi.stage(st, lv); return st; },
     resize: function (st) { field(st, K.W < 700 ? 0.74 : 1.25); },
     update: function (st, dt) {
       st.t += dt; st.msgT -= dt;
@@ -236,8 +255,8 @@ function arcadeGames3(K, A, games, places, kit) {
       if (st.served >= st.orders) { st.cleared = true; st.score += 200 + st.lives * 100; return; } st.wait = 0.7; st.msg = 'SERVED'; st.msgT = 0.7;
     },
     draw: function (st) {
-      const u = K.u, small = Math.max(2, u - 1), n = st.seq.length, hide = st.shown > st.peek, gold = st.gold[st.served] != null && !st.mist;
-      ground(st, '#1c1410', '#e9c46a'); K.rect(st.fx, st.fy + st.fh * 0.7, st.fw, st.fh * 0.3, '#2a1d16');
+      const u = K.u, small = Math.max(2, u - 1), n = st.seq.length, hide = st.shown > st.peek, gold = st.gold[st.served] != null && !st.mist, M = st.M || KITCHEN.sushi, ingDraw = M.draw, ING = M.ing;
+      ground(st, M.bg[0], M.bg[1]); K.rect(st.fx, st.fy + st.fh * 0.7, st.fw, st.fh * 0.3, M.bg[2]);
       /* the ticket: the order from left to right; what is pressed is ticked, and the piece that is due is framed */
       const tw = Math.min(st.fw - 4 * u, Math.max(n, 5) * Math.min(st.fh * 0.13, (st.fw - 8 * u) / Math.max(n, 5))), cw = tw / Math.max(n, 5), ih = cw * 0.52, tx = K.W / 2 - cw * n / 2, ty = st.fy + 3 * u;
       K.rect(tx - 2 * u, ty, cw * n + 4 * u, ih + 6 * u, '#fff6e0'); K.rect(tx - 2 * u, ty + ih + 6 * u, cw * n + 4 * u, u, '#c9b27a');
@@ -248,8 +267,14 @@ function arcadeGames3(K, A, games, places, kit) {
       }
       const left = clamp(st.time / st.time0, 0, 1), by0 = ty + ih + 9 * u; K.rect(st.fx + 2 * u, by0, st.fw - 4 * u, u * 2, '#0a0806'); K.rect(st.fx + 2 * u, by0, (st.fw - 4 * u) * left, u * 2, left < 0.25 ? '#ff6b6b' : '#7dff9b');
       /* the plate, and on it what has been pressed, one piece on the other */
-      const py = st.fy + st.fh * 0.62, pw = st.fw * 0.4, room = py - by0 - 6 * u, ph = Math.max(4, Math.min(st.fh * 0.05, room / Math.max(n, 4))), sw = st.fw * 0.2;
-      K.rect(K.W / 2 - pw / 2, py, pw, u * 2, gold ? '#ffd84d' : '#eef3fa'); K.rect(K.W / 2 - pw * 0.36, py + u * 2, pw * 0.72, u * 2, gold ? '#c9a227' : '#b9c4d6');
+      const py = Math.round(st.fy + st.fh * (M.bowl ? BOWL_Y : 0.62)), pw = st.fw * 0.4, room = py - by0 - 6 * u, ph = Math.max(4, Math.min(st.fh * 0.05, room / Math.max(n, 4))), sw = st.fw * 0.2;
+      if (M.bowl) {                                    /* a bowl of broth, seen from the side: a lip, a body that narrows with a band of marks around it, and a foot */
+        const bc = gold ? '#ffd84d' : '#d2263c', bd = gold ? '#c9a227' : '#8f1a2a', bh0 = bowlH(st), hb = Math.max(2, Math.floor((bh0 - 4 * u) / 5)), cx = K.W / 2;
+        K.rect(cx - pw * 0.47, py - u, pw * 0.94, u, '#e8b96a'); K.rect(cx - pw / 2, py, pw, u * 2, bc);
+        for (let k = 0; k < 5; k++) { const w = pw * (0.95 - 0.1 * k); K.rect(cx - w / 2, py + u * 2 + k * hb, w, hb + 1, k === 1 ? '#fff6e0' : bc); if (k === 1) for (let x = cx - w / 2 + hb; x < cx + w / 2 - hb; x += hb * 2) K.rect(x, py + u * 2 + hb, hb, hb + 1, bd); }
+        K.rect(cx - pw * 0.19, py + u * 2 + 5 * hb, pw * 0.38, u * 2, bd);
+      }
+      else { K.rect(K.W / 2 - pw / 2, py, pw, u * 2, gold ? '#ffd84d' : '#eef3fa'); K.rect(K.W / 2 - pw * 0.36, py + u * 2, pw * 0.72, u * 2, gold ? '#c9a227' : '#b9c4d6'); }
       if (gold) loot(st.gold[st.served], K.W / 2 + pw / 2 + 5 * u, py - u, u);
       for (let i = 0; i < (st.wait > 0 ? n : st.pos); i++) ingDraw(st.seq[i], K.W / 2 - sw / 2, py - (i + 1) * ph, sw, ph - 1);
       /* the ingredients to press: one row, or two on a narrow screen */
@@ -257,15 +282,18 @@ function arcadeGames3(K, A, games, places, kit) {
       for (let i = 0; i < st.nb; i++) {
         const x = st.fx + 2 * u + (i % per) * (bw + 2 * u), y = y0 + 2 * u + Math.floor(i / per) * (bh + 2 * u); st.btn.push([x, y, bw, bh]);
         K.rect(x, y, bw, bh, '#3a2a20'); K.frame(x, y, bw, bh, '#e9c46a', Math.max(1, u - 1)); const iw = Math.min(bw * 0.7, bh * 1.1), ihh = iw * 0.5; ingDraw(i, x + bw / 2 - iw / 2, y + bh * 0.42 - ihh / 2, iw, ihh);
-        if (bh > 11 * small + ihh) K.text(ING[i].n, x + bw / 2, y + bh - 8 * small, { a: 'c', s: bw < 6 * 6 * small ? Math.max(1, small - 1) : small, c: '#fff6e0', sh: null });
+        if (bh > 13 * small + ihh) { const ls = K.width(ING[i].n, small) > bw - 2 * u ? Math.max(1, small - 1) : small; K.text(ING[i].n, x + bw / 2, y + bh - 7 * ls - 2 * u, { a: 'c', s: ls, c: '#fff6e0', sh: null }); }      /* its name, small enough to fit */
         if (!K.coarse) K.text(String(i + 1), x + 2 * u, y + 2 * u, { s: small, c: '#e9c46a', sh: null });
       }
       if (st.msgT > 0) K.text(st.msg, K.W / 2, st.fy + st.fh * 0.34, { a: 'c', s: u + 1, c: st.msg === 'SERVED' ? '#7dff9b' : '#ff6b6b' });
       else if (hide && st.pos === 0 && Math.floor(st.t * 2.5) % 2) K.text('FROM MEMORY', K.W / 2, st.fy + st.fh * 0.34, { a: 'c', s: u, c: '#7fe0ff' });
       K.hud(st.score, st.lives, 'ORDERS ' + st.served + '/' + st.orders);
     },
-    focus: function (st) { return [K.W / 2, st.fy + st.fh * 0.62 + K.u * 5 + 2]; }      /* under the plate */
+    focus: function (st) { const M = st.M || KITCHEN.sushi; return [K.W / 2, M.bowl ? Math.round(st.fy + st.fh * BOWL_Y) + bowlH(st) + 2 : st.fy + st.fh * 0.62 + K.u * 5 + 2]; }      /* under the plate, or under the bowl */
   });
+
+  games.ramen = Object.assign({}, games.sushi, { title: 'RAMEN RUSH', how: 'ADD THE TOPPINGS IN THE ORDER SHOWN.', icon: 'ramen',
+    start: function (v, k, lv) { const st = { v: v, M: KITCHEN.ramen }; field(st, K.W < 700 ? 0.74 : 1.25); games.sushi.stage(st, lv); return st; } });
 
   /* ================= PENALTY PANIC: five penalties against whatever stands in goal today =================
      Pick a spot and shoot: with the mouse or a finger where the ball should go, or with the arrows and SPACE. What is in goal moves in its own
@@ -394,16 +422,16 @@ function arcadeGames3(K, A, games, places, kit) {
      like the rest of the list none of them a place of worship, of remembrance or a palace. The three grounds are the largest in the
      countries that won the last three men's World Cups (Spain 2026, Argentina 2022, France 2018); no team, player or emblem appears ---- */
   places.push(
-    { id: 'x-ru-arbat-street', g: 'nest', name: 'Arbat Street, Moscow', lon: 37.592, lat: 55.7497, skin: 'red' },
-    { id: 'x-ru-nevsky-prospekt', g: 'nest', name: 'Nevsky Prospekt, Saint Petersburg', lon: 30.3347, lat: 59.9343, skin: 'blue' },
-    { id: 'x-tv-funafuti-lagoon', g: 'fish', name: 'Funafuti Lagoon, Tuvalu', lon: 179.185, lat: -8.52 },
-    { id: 'x-jp-tsukiji-outer-market', g: 'sushi', name: 'Tsukiji Outer Market, Tokyo', lon: 139.7707, lat: 35.6654 },
-    { id: 'x-es-camp-nou', g: 'kick', name: 'Camp Nou, Barcelona', lon: 2.1228, lat: 41.3809 },
-    { id: 'x-ar-estadio-monumental', g: 'kick', name: 'Estadio Monumental, Buenos Aires', lon: -58.4498, lat: -34.5453 },
-    { id: 'x-fr-stade-de-france', g: 'kick', name: 'Stade de France, Saint-Denis', lon: 2.3602, lat: 48.9245 }
+    { id: 'x-ru-arbat-street', g: 'nest', name: 'Arbat Street, Moscow', lon: 37.592, lat: 55.7497, skin: 'red', aka: '아르바트 거리 모스크바 russia 러시아 마트료시카' },
+    { id: 'x-ru-nevsky-prospekt', g: 'nest', name: 'Nevsky Prospekt, Saint Petersburg', lon: 30.3347, lat: 59.9343, skin: 'blue', aka: '넵스키 대로 상트페테르부르크 russia 러시아 마트료시카' },
+    { id: 'x-tv-funafuti-lagoon', g: 'fish', name: 'Funafuti Lagoon, Tuvalu', lon: 179.185, lat: -8.52, aka: '푸나푸티 투발루 낚시 fishing' },
+    { id: 'x-jp-tsukiji-outer-market', g: 'sushi', name: 'Tsukiji Outer Market, Tokyo', lon: 139.7707, lat: 35.6654, aka: '쓰키지 츠키지 시장 도쿄 japan 일본 스시 초밥 sushi' },
+    { id: 'x-es-camp-nou', g: 'kick', name: 'Camp Nou, Barcelona', lon: 2.1228, lat: 41.3809, aka: '캄 노우 캄프 누 바르셀로나 spain 스페인 축구 football soccer stadium' },
+    { id: 'x-ar-estadio-monumental', g: 'kick', name: 'Estadio Monumental, Buenos Aires', lon: -58.4498, lat: -34.5453, aka: '모누멘탈 부에노스아이레스 river plate argentina 아르헨티나 축구 football soccer stadium' },
+    { id: 'x-fr-stade-de-france', g: 'kick', name: 'Stade de France, Saint-Denis', lon: 2.3602, lat: 48.9245, aka: '스타드 드 프랑스 생드니 파리 paris france 프랑스 축구 football soccer stadium' }
   );
   if (typeof location !== 'undefined' && /[?&]lab=1/.test(location.search)) ['nest', 'fish', 'sushi', 'kick'].forEach(function (g, i) {      /* the lab: a test bench for each by Seoul City Hall (?lab=1) */
     places.push({ id: 'lab-' + g, g: g, name: 'Test bench ' + (9 + i) + ' (' + g + ')', lon: 126.9779 + (i - 1.5) * 0.0022, lat: 37.5663 - 0.0056, skin: i % 2 ? 'blue' : 'red' });
   });
-  return { nestTop: nestTop, fishAt: fishAt, fishTouch: fishTouch, SEA: [SEA_TOP, SEA_BOT], kickJudge: kickJudge, kickGoalX: kickGoalX, GOAL: [GT, GB], ING: ING, KEEP: KEEP, FISH: FISH };
+  return { nestTop: nestTop, fishAt: fishAt, fishTouch: fishTouch, SEA: [SEA_TOP, SEA_BOT], kickJudge: kickJudge, kickGoalX: kickGoalX, GOAL: [GT, GB], ING: ING, RAMEN: RAMEN, KEEP: KEEP, FISH: FISH };
 }

@@ -647,18 +647,18 @@ function arcadeGames(K, A) {
   /* The list: places with a name, a ladder and a board of their own. A place the map finds near one of them (a landmark, a grid, a runway)
      takes the list's name for it; without a number of stages (n) a place has the number its name gives (arcStages). */
   const places = [
-    { id: 'x-kr-seoul-city-hall', g: 'breaker', name: 'Seoul City Hall', lon: 126.9779, lat: 37.5663, range: 0.0005 },
-    { id: 'x-kr-national-museum-of-korea', g: 'invaders', name: 'National Museum of Korea, Seoul', lon: 126.9811, lat: 37.5239, range: 0.0005 },
-    { id: 'x-au-sydney-opera-house', g: 'invaders', name: 'Sydney Opera House', lon: 151.2150, lat: -33.8570, range: 0.0005 },
-    { id: 'x-us-sphere', g: 'sphere', name: 'Sphere, Las Vegas', lon: SPHERE.lon, lat: SPHERE.lat, range: 0.0005 },
-    { id: 'x-kr-naro-space-center', g: 'duel', name: 'Naro Space Center', lon: PADS[0][1], lat: PADS[0][2], range: 0.0008 },
-    { id: 'x-us-kennedy-lc-39a', g: 'duel', name: 'Kennedy LC-39A', lon: PADS[1][1], lat: PADS[1][2], range: 0.0008 },
-    { id: 'x-kz-baikonur-cosmodrome', g: 'duel', name: 'Baikonur', lon: PADS[4][1], lat: PADS[4][2], range: 0.0008 },
-    { id: 'x-us-midtown-manhattan-grid', g: 'sudoku', name: 'Manhattan, New York', lon: -73.9857, lat: 40.7549, range: 0.0006 },
-    { id: 'x-es-eixample-barcelona', g: 'sudoku', name: 'Eixample, Barcelona', lon: 2.1620, lat: 41.3917, range: 0.0006 },
-    { id: 'x-kr-incheon-international-airp', g: 'pilot', name: 'Incheon Airport', lon: 126.4407, lat: 37.4602, range: 0.002 },
-    { id: 'x-kr-gimpo-international-airpor', g: 'pilot', name: 'Gimpo Airport', lon: 126.7906, lat: 37.5583, range: 0.002 },
-    { id: 'x-jp-haneda-airport', g: 'pilot', name: 'Haneda, Tokyo', lon: 139.7798, lat: 35.5494, range: 0.002 }
+    { id: 'x-kr-seoul-city-hall', g: 'breaker', name: 'Seoul City Hall', lon: 126.9779, lat: 37.5663, range: 0.0005, aka: '서울시청 서울 시청 seoul korea' },
+    { id: 'x-kr-national-museum-of-korea', g: 'invaders', name: 'National Museum of Korea, Seoul', lon: 126.9811, lat: 37.5239, range: 0.0005, aka: '국립중앙박물관 박물관 용산 서울 seoul korea' },
+    { id: 'x-au-sydney-opera-house', g: 'invaders', name: 'Sydney Opera House', lon: 151.2150, lat: -33.8570, range: 0.0005, aka: '시드니 오페라하우스 sydney australia 호주' },
+    { id: 'x-us-sphere', g: 'sphere', name: 'Sphere, Las Vegas', lon: SPHERE.lon, lat: SPHERE.lat, range: 0.0005, aka: '스피어 라스베이거스 라스베가스 las vegas usa 미국' },
+    { id: 'x-kr-naro-space-center', g: 'duel', name: 'Naro Space Center', lon: PADS[0][1], lat: PADS[0][2], range: 0.0008, aka: '나로우주센터 나로호 고흥 goheung korea' },
+    { id: 'x-us-kennedy-lc-39a', g: 'duel', name: 'Kennedy LC-39A', lon: PADS[1][1], lat: PADS[1][2], range: 0.0008, aka: '케네디 우주센터 케이프커내버럴 cape canaveral florida nasa usa 미국' },
+    { id: 'x-kz-baikonur-cosmodrome', g: 'duel', name: 'Baikonur', lon: PADS[4][1], lat: PADS[4][2], range: 0.0008, aka: '바이코누르 우주기지 cosmodrome kazakhstan 카자흐스탄' },
+    { id: 'x-us-midtown-manhattan-grid', g: 'sudoku', name: 'Manhattan, New York', lon: -73.9857, lat: 40.7549, range: 0.0006, aka: '맨해튼 뉴욕 new york usa 미국' },
+    { id: 'x-es-eixample-barcelona', g: 'sudoku', name: 'Eixample, Barcelona', lon: 2.1620, lat: 41.3917, range: 0.0006, aka: '에이샴플라 바르셀로나 spain 스페인' },
+    { id: 'x-kr-incheon-international-airp', g: 'pilot', name: 'Incheon Airport', lon: 126.4407, lat: 37.4602, range: 0.002, aka: '인천공항 인천국제공항 incheon korea' },
+    { id: 'x-kr-gimpo-international-airpor', g: 'pilot', name: 'Gimpo Airport', lon: 126.7906, lat: 37.5583, range: 0.002, aka: '김포공항 김포국제공항 gimpo seoul korea' },
+    { id: 'x-jp-haneda-airport', g: 'pilot', name: 'Haneda, Tokyo', lon: 139.7798, lat: 35.5494, range: 0.002, aka: '하네다 공항 도쿄 japan 일본' }
   ];
   const REACH = { paddle: 450, sphere: 600, duel: 2500, sudoku: 900, pilot: 4500 };
   function claim(c) {
@@ -666,7 +666,15 @@ function arcadeGames(K, A) {
     for (let i = 0; i < places.length; i++) { const p = places[i]; if (!games[p.g] || games[p.g].icon !== ic) continue; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); if (Math.hypot(d[0], d[1]) > (REACH[ic] || 500)) continue; c.venue.pid = p.id; c.venue.n = p.n; c.venue.label = p.name; c.id = p.g; return; }
   }
   function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim); return out; }
+  /* Two of the games above also stand at a place of the list where the map has no wide landmark and no street grid to offer: the place itself
+     is then the venue. A building of pixels stands in for the landmark, and the board lies square to the north. They are games of their
+     own in the list (orbit, quad), so that what the map finds nearby is not taken for them. */
+  function paddleSpot(v) { if (v.clon == null) { v.clon = v.lon; v.clat = v.lat; v.axis = 0; v.len = 90; v.wid = 40; if (v.h == null) v.h = 24; } return v; }
+  games.orbit = Object.assign({}, games.invaders, { free: true, icon: 'orbit', frame: function (v) { return paddleFrame(paddleSpot(v)); }, ready: function () { return true; },
+    start: function (v, k, lv) { const st = paddleBase(paddleSpot(v), 'invaders'); games.invaders.stage(st, lv); return st; } });
+  games.quad = Object.assign({}, games.sudoku, { free: true, icon: 'quad' });
   const more = typeof arcadeGames2 === 'function' ? arcadeGames2(K, A, games, places) : {};   /* the games that need nothing from the map (games2.js) */
-  if (more.kit && typeof arcadeGames3 === 'function') Object.assign(more, arcadeGames3(K, A, games, places, more.kit));   /* and the four that were asked for by name (games3.js) */
+  if (more.kit && typeof arcadeGames3 === 'function') Object.assign(more, arcadeGames3(K, A, games, places, more.kit));   /* the four that were asked for by name (games3.js) */
+  if (more.kit && typeof arcadeGames4 === 'function') Object.assign(more, arcadeGames4(K, A, games, places, more.kit));   /* and the six for three campuses (games4.js) */
   return Object.assign(more, { games: games, venues: venues, places: places, claim: claim, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings });
 }
