@@ -1,0 +1,79 @@
+# The board service of the arcade
+
+Without this service every place of the arcade has a board that lives in one browser. With it, the fifty best lines of a place
+are shared by everyone who plays: a name, a total, the stage reached and one line of words.
+
+It is one Cloudflare Worker (`worker.js`) over one D1 database (`schema.sql`). Since 19 December 2026 it runs at
+`https://ccg-arcade.jazzson.workers.dev` (Worker `ccg-arcade` and database `ccg-arcade` in the owner's Cloudflare account). The
+preview page (`/next/`) used it first; the live page has used it since the late evening of the same day. The two pages share
+their boards.
+
+## What it does
+
+| | |
+|---|---|
+| `GET /b/<place>` | the fifty best lines of a place, kept at Cloudflare's edge for a minute |
+| `POST /b/<place>` | a player's line `{ n, s, g, m, key }`; written only when it is better than the line kept under that name (or carries new words), and only when it would stand among the fifty best |
+| `DELETE /b/<place>/<name>` | with the header `x-admin: <ADMIN_KEY>`: takes a line off a board |
+
+To keep the load light the page reads a board at most once a minute, and sends a line only when a run has ended, when it is
+better than the last one sent, and when it could stand among the fifty best. On Cloudflare's free plan (December 2026: 100,000
+Worker requests a day; D1 with 5 million rows read and 100,000 rows written a day) a write costs two rows, so the free plan
+carries some tens of thousands of new lines a day.
+
+## What it cannot do
+
+- The page reckons a score itself, so a board cannot be made proof against a player who alters the page. The service refuses
+  what is plainly impossible (more than a ladder can bring by that stage), what is rude (a short list of words, and any the
+  keeper adds in `BLOCK`), and what comes too fast (200 writes a day from one address).
+- A name on a board belongs to the browser that wrote it first: the browser keeps a random key and the service a hash of it.
+  Nobody checks that an Instagram name is the player's own, and a player who clears the browser's data cannot write under the
+  old name on the boards where it stands.
+- No address of a visitor is kept. The daily count of writes is held under a hash, salted once the keeper has set `SALT`, and
+  deleted after two days.
+
+## Deploying it
+
+The Worker was first put up through the Cloudflare dashboard: a Worker named `ccg-arcade`, the code of `worker.js` pasted into
+its editor, the database bound as `DB`, stored logs turned off. The code that runs was then read back from Cloudflare and
+compared with `worker.js`: the same, sign for sign. It was put up again the same way on the evening of 19 December 2026, when
+the ladders became ten to twenty stages long (commit 367a5c1: at most twenty stages, and at most 8000 points a stage before
+its worth is reckoned in), and read back and compared again. `wrangler.toml` states the same settings, so a later change can
+go up either way:
+
+```sh
+npm install -g wrangler
+wrangler login                                   # the owner's own Cloudflare account
+cd server
+wrangler deploy                                  # https://ccg-arcade.jazzson.workers.dev
+wrangler secret put SALT                         # a long random text; set it before the site sends visitors here
+wrangler secret put ADMIN_KEY                    # optional: a long random text, needed to take a line off a board
+```
+
+The service runs without either secret. The owner set `SALT` on 19 December 2026 (in the dashboard; the repository cannot see
+whether a secret is there); `ADMIN_KEY` is not set. `SALT` only salts the daily counts and can be set or changed at any time;
+names on the boards do not depend on it. Without `ADMIN_KEY` nothing can be taken off through the service (the keeper
+can still delete a row in the database).
+
+No logs are stored. Cloudflare's invocation logs keep the headers of every request, and with them visitors' addresses, so they
+are off; to look into a fault, the live log view of the dashboard shows requests as they come.
+
+The page takes the address at build time: a public build carries the one written in `build.py` (`BOARDS`), `--api https://...` gives another and `--api none` builds a page without shared boards. A route such as `arcade.sesu.ai` can be set
+in the Cloudflare dashboard instead of the workers.dev address. Since names and lines written by visitors are then shown to
+everyone, the site should say so where the board asks for them (it does) and in its notes on data.
+
+Taking a line off a board:
+
+```sh
+curl -X DELETE -H "x-admin: <ADMIN_KEY>" https://<address>/b/<place>/<name>
+```
+
+## Trying it on this machine
+
+```sh
+node tests/test_server.js                        # the Worker's own code against SQLite, behind a stand-in for D1
+node server/dev.js                               # the same, served at http://127.0.0.1:8787
+```
+
+The private build of the page takes the address from `?api=http://127.0.0.1:8787`; the public build does not read it from the
+address bar.

@@ -1,8 +1,17 @@
 /* The arcade: small retro games played on the map itself. A game takes a real place (a wide landmark, a street grid, an airport, a launch pad,
-   the Sphere in Las Vegas), holds the camera there and draws its own pixels over the map; where it can, it moves the real thing. Scores stay
-   in the visitor's browser under the name they give, shown as @name.
+   the Sphere in Las Vegas), holds the camera there and draws its own pixels over the map; where it can, it moves the real thing.
 
-   createArcade(globe, { canvas, ui, coins }) returns { start, stop, openMenu, state, games, kit }. The games themselves are in games.js. */
+   Every place has a ladder of its own: ten to twenty stages, each harder than the one before and worth a quarter more. In every game
+   things lie about to be picked up for points, more of them and better ones the higher the stage; every cleared stage brings a souvenir,
+   and the last one the prize of the place. The stage reached and the total are kept in the visitor's browser under the name they give,
+   shown as @name; a place has a board of its own, and a card of the result can be handed to the phone's share sheet.
+
+   A cleared stage also shows a card that says one thing about the climate of the place, and from there the player can stay for the next
+   stage or fly on to the nearest place of the list (a trip). While a stage is played, two lines under what the player steers say where
+   this is and what the climate does here.
+
+   createArcade(globe, { canvas, ui, coins, api, facts, tag }) returns { start, stop, openMenu, play, flyTo, cruise, state, games, kit }. The games are in
+   games.js, games2.js, games3.js and games4.js. */
 
 /* ---- pure parts, also used by the tests ---- */
 const ARC_FONT = (function () {                      /* 5 by 7 dots per sign, rows from the top */
@@ -35,41 +44,145 @@ const ARC_FONT = (function () {                      /* 5 by 7 dots per sign, ro
 })();
 function arcPlain(s) { return !/[^\x20-\x7e°×♥▶◀▲▼●]/.test(s); }   /* can the pixel font write it? (names in other scripts use the page's font) */
 
-/* the visitor's name: letters and digits of any script, at most 12, shown with an @ */
-function arcName(s) { const m = String(s || '').normalize('NFC').replace(/^@+/, '').match(/[\p{L}\p{N}_.\-]/gu); return (m ? m.join('') : '').slice(0, 12) || 'PLAYER'; }
-/* a score table: the eight best of a game, best first; the same name keeps only its best at a place */
-function arcAdd(table, entry) {
-  const t = (table || []).filter(function (e) { return !(e.n === entry.n && e.v === entry.v && e.s <= entry.s); });
-  if (!t.some(function (e) { return e.n === entry.n && e.v === entry.v; })) t.push(entry);
-  t.sort(function (a, b) { return b.s - a.s || a.t - b.t; }); t.length = Math.min(t.length, 8); return t;
-}
+/* the visitor's name: letters and digits of any script, at most 30 (as long as an Instagram name may be), shown with an @ */
+function arcName(s) { const m = String(s || '').normalize('NFC').replace(/^@+/, '').match(/[\p{L}\p{N}_.\-]/gu); return (m ? m.join('') : '').slice(0, 30) || 'PLAYER'; }
+/* the Instagram page of a name, when the name could be one there (letters, digits, dots and underscores); nobody checks that it is the player's own */
+function arcIg(n) { return n !== 'PLAYER' && /^[A-Za-z0-9._]{1,30}$/.test(n) && !/^\.|\.$|\.\./.test(n) ? 'https://www.instagram.com/' + n.toLowerCase() + '/' : null; }
+/* one line a player writes on a board: no control signs, single spaces, sixty signs at most */
+function arcLine(s) { return Array.from(String(s || '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 60).join(''); }
 /* east and north of a point in metres, and back */
 function arcEnu(lon0, lat0, lon, lat) { const R = 6371008.8, D = Math.PI / 180; return [(((lon - lon0) % 360 + 540) % 360 - 180) * D * R * Math.cos(lat0 * D), (lat - lat0) * D * R]; }
 function arcLL(lon0, lat0, e, n) { const R = 6371008.8, D = Math.PI / 180; return [lon0 + e / (R * Math.cos(lat0 * D)) / D, lat0 + n / R / D]; }
-/* which landmark can be a paddle: wider than tall, wide enough to catch a ball, and all of it in one piece */
-function arcWide(m) { return !!m && m.grp > 0 && m.whole === 1 && m.len >= 55 && m.len >= 1.2 * m.h && m.len <= 700; }
+/* which landmark can be a paddle: wider than tall, wide enough to catch a ball, all of it in one piece, and not a place of worship, of remembrance or a royal house */
+function arcWide(m) { return !!m && m.grp > 0 && m.whole === 1 && !m.calm && m.len >= 55 && m.len >= 1.2 * m.h && m.len <= 700; }
+
+/* ---- the ladder of a place ---- */
+function arcCrc(s) { let c = ~0; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) & 255; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; }
+function arcStages(pid) { return 10 + arcCrc('s' + pid) % 11; }                    /* how many stages a place has, when its list does not say: 10 to 20 */
+const ARC_CAP = 8000;                                /* the most one stage can bring before its worth is reckoned in; the board service counts on it (server/worker.js) */
+function arcRand(seed) { let s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/* stage k of n at a place: p runs from 0 at the first to 1 at the last, every fifth and the last are marked, a stage is worth a quarter more
+   than the one before it, and rand is a sequence of chances of its own, so that a stage is laid out the same way each time it is tried */
+function arcLevel(k, n, pid) {
+  k = Math.max(1, Math.min(n, Math.round(k) || 1)); const seed = arcCrc(pid + '#' + k);
+  return { k: k, n: n, p: n > 1 ? (k - 1) / (n - 1) : 1, boss: k % 5 === 0 || k === n, last: k === n, seed: seed, mul: 1 + (k - 1) * 0.25, rand: arcRand(seed) };
+}
+/* ---- what lies about in a game to be picked up: three kinds. The higher the stage, the more of them there are and the more often the better kinds ---- */
+const ARC_LOOT = [
+  { name: 'SUN', pts: 50, c: '#ffd84d', spr: { rows: ['...y...', '.y.y.y.', '..yyy..', 'yyywyyy', '..yyy..', '.y.y.y.', '...y...'], pal: { y: '#ffd84d', w: '#fff6c9' } } },
+  { name: 'LEAF', pts: 150, c: '#7dff9b', spr: { rows: ['....ggg', '..ggggg', '.gggdgg', '.ggdggg', '.gdggg.', 'gdggg..', 'd......'], pal: { g: '#6be675', d: '#1f7a3a' } } },
+  { name: 'BATTERY', pts: 400, c: '#7fe0ff', spr: { rows: ['..www..', '.wwwww.', '.wgggw.', '.wgggw.', '.wgggw.', '.wgggw.', '.wwwww.'], pal: { w: '#eef3fa', g: '#7dff9b' } } }
+];
+function arcLoot(lv, r) { return r < 0.03 + 0.12 * lv.p ? 2 : r < 0.18 + 0.37 * lv.p ? 1 : 0; }      /* which kind a chance r brings at a stage */
+function arcLootN(lv, base) { return Math.round(base * (1 + 1.5 * lv.p)) + (lv.boss ? 1 : 0); }      /* how many of them a stage has, from how many the first stage has */
+function arcTake(K, st, kind, x, y) {                /* one is picked up: its points go to the stage, and the screen says so */
+  const L = ARC_LOOT[kind]; st.score += L.pts; st.loot = (st.loot || 0) + 1; K.float('+' + L.pts + ' ' + L.name, x, y, L.c); K.snd('coin', 1 + kind * 0.25); K.burst(x, y, [L.c, '#fff'], 6 + kind * 4, 150); return L.pts;
+}
+
+/* ---- the souvenirs: every cleared stage but the last brings one (the last brings the prize of the place). Each is eleven dots square.
+   A place hands them out in an order of its own, and none twice on one ladder ---- */
+const ARC_GIFTS = [
+  { name: 'SUNSCREEN SPF 5000', rows: ['....www....', '....www....', '...ooooo...', '..ooooooo..', '..ooyyyoo..', '..oyyyyyo..', '..ooyyyoo..', '..ooooooo..', '..owwwwwo..', '..ooooooo..', '...ooooo...'], pal: { w: '#f4f1e6', o: '#ff9f43', y: '#ffe36e' } },
+  { name: 'SNOW GLOBE (MELTED)', rows: ['...bbbbb...', '..b.....b..', '.b.......b.', '.b...w...b.', '.b..www..b.', '.b.wwwww.b.', '.bcccccccb.', '..bcccccb..', '.nnnnnnnnn.', '.nnnnnnnnn.', 'ccc.....ccc'], pal: { b: '#bfe9ff', w: '#ffffff', c: '#4dd0ff', n: '#8a5a2b' } },
+  { name: 'LEFT RAIN BOOT', rows: ['....yyyy...', '....ywyy...', '....ywyy...', '....yyyy...', '....yyyy...', '....yyyy...', '...yyyyy...', '.yyyyyyy...', 'yyyyyyyy...', 'yyyyyyyy...', 'kkkkkkkk...'], pal: { y: '#ffd84d', w: '#fff6c9', k: '#3a3020' } },
+  { name: 'POCKET SOLAR PANEL', rows: ['...........', '.wwwwwwwww.', '.wbbwbwbbw.', '.wbbwbwbbw.', '.wwwwwwwww.', '.wbbwbwbbw.', '.wbbwbwbbw.', '.wwwwwwwww.', '....g.g....', '...g...g...', '..ggg.ggg..'], pal: { w: '#cfd6e4', b: '#2b5fd9', g: '#7f8ba3' } },
+  { name: 'CARBON OFFSET (HANDWRITTEN)', rows: ['.wwwwwwww..', '.wwwwwwwww.', '.wkkkwkkww.', '.wwwwwwwww.', '.wkkwkkkww.', '.wwwwwwwww.', '.wkkkkwwgw.', '.wwwwwwgww.', '.wwgwwgwww.', '.wwwggwwww.', '.wwwwwwwww.'], pal: { w: '#f4f1e6', k: '#6b7890', g: '#1f9d55' } },
+  { name: 'UMBRELLA FOR HAIL', rows: ['....rrr....', '..rrrrrrr..', '.rr.rrr.rr.', 'rrrrr.rrrrr', 'r.rrrrrrr.r', '.....k.....', '.....k.....', '.....k.....', '.....k.....', '...k.k.....', '...kkk.....'], pal: { r: '#ff5d5d', k: '#cfd6e4' } },
+  { name: 'ICE CUBE (LUKEWARM)', rows: ['...........', '..ccccccc..', '..cwwcccc..', '..cwccccc..', '..ccccccc..', '..ccccccc..', '..ccccccc..', '..ccccccc..', '...c...c...', '...........', '.bbbbbbbbb.'], pal: { c: '#bfe9ff', w: '#ffffff', b: '#4dd0ff' } },
+  { name: 'ONE-WAY WIND TURBINE', rows: ['.....w.....', '.....w.....', '.....w.....', '.....w.....', '....wkw....', '...w.g.w...', '..w..g..w..', '.w...g...w.', '.....g.....', '.....g.....', '...ggggg...'], pal: { w: '#f4f1e6', k: '#ff5d5d', g: '#9fb0c8' } },
+  { name: 'SUNGLASSES FOR A PENGUIN', rows: ['...........', '...........', 'k.........k', 'kkkkkkkkkkk', '.kkkk.kkkk.', '.kwkk.kwkk.', '.kkkk.kkkk.', '..kk...kk..', '...........', '.....o.....', '....ooo....'], pal: { k: '#1c2233', w: '#7fe0ff', o: '#ff9f43' } },
+  { name: 'REUSABLE STRAW (BENT)', rows: ['.....ggwwgg', '....gg.....', '....ww.....', '....ww.....', '....gg.....', '....gg.....', '....ww.....', '....ww.....', '....gg.....', '....gg.....', '....ww.....'], pal: { g: '#6be675', w: '#f4f1e6' } },
+  { name: 'THERMOMETER (GAVE UP)', rows: ['..r..r..r..', '...r.r.r...', '....www....', '....wrw....', '....wrw....', '....wrw....', '....wrw....', '....wrw....', '...wrrrw...', '...wrrrw...', '....www....'], pal: { w: '#f4f1e6', r: '#ff5d5d' } },
+  { name: 'CACTUS IN A LIFE VEST', rows: ['.....g.....', '....ggg....', '.g..ggg....', '.g..ggg..g.', '.gggooo..g.', '....oooggg.', '....ooo....', '....ggg....', '....ggg....', '...nnnnn...', '....nnn....'], pal: { g: '#3fbf5f', o: '#ff9f43', n: '#b06a3b' } },
+  { name: 'FAN FOR A POLAR BEAR', rows: ['...........', '...ppppp...', '..ppwpwpp..', '.ppwpwpwpp.', '.pwpwpwpwp.', '..pwpwpwp..', '...pwpwp...', '....ppp....', '.....k.....', '.....k.....', '.....k.....'], pal: { p: '#ff8fa3', w: '#fff0f3', k: '#8a5a2b' } },
+  { name: 'BICYCLE BELL, NO BICYCLE', rows: ['...........', '....www....', '..wwwwwww..', '.wwwsswwww.', '.wwswwwwww.', '.wwwwwwwww.', '.wwwwwwwww.', '.kkkkkkkkk.', '....kk...kk', '...kkkk..k.', '...........'], pal: { w: '#cfd6e4', s: '#ffffff', k: '#5d6b85' } },
+  { name: 'RAIN GAUGE (OVERFLOWING)', rows: ['..b.....b..', '.bwbbbbbwb.', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wwwwwww..', '.b.......b.'], pal: { w: '#eef3fa', b: '#4d9bff' } },
+  { name: 'TREE IN A TEACUP', rows: ['....ggg....', '...ggggg...', '..ggggggg..', '...ggggg...', '.....n.....', '.....n.....', '.wwwwwwww..', '.wwwwwwwwww', '.wwwwwwww.w', '..wwwwwwww.', '...wwwwww..'], pal: { g: '#3fbf5f', n: '#8a5a2b', w: '#f4f1e6' } },
+  { name: 'COMPOST MEDAL', rows: ['..bb...bb..', '..bb...bb..', '...bb.bb...', '....bbb....', '...nnnnn...', '..nnngnnn..', '..nngggnn..', '..nnngnnn..', '..nnnnnnn..', '...nnnnn...', '...........'], pal: { b: '#4d9bff', n: '#9a6a3a', g: '#7dff9b' } },
+  { name: 'LED CANDLE', rows: ['.....c.....', '....ccc....', '....cwc....', '.....c.....', '...wwwww...', '...wwwww...', '...wwwww...', '...wwwww...', '...wwwkw...', '...wwwww...', '..nnnnnnn..'], pal: { c: '#7fe0ff', w: '#f4f1e6', k: '#ff5d5d', n: '#7f8ba3' } },
+  { name: 'HEAT PUMP KEYRING', rows: ['...kkk.....', '..k...k....', '..k...k....', '...kkk.....', '....k......', '.wwwwwwwww.', '.wkkkwwwww.', '.wkwkwsssw.', '.wkkkwwwww.', '.wwwwwsssw.', '.wwwwwwwww.'], pal: { k: '#7f8ba3', w: '#eef3fa', s: '#4d9bff' } },
+  { name: 'SECOND-HAND RAINBOW', rows: ['...rrrrr...', '..rooooor..', '.royyyyyor.', '.roygggyor.', 'royg...gyor', 'roy.....yor', 'ro.......or', 'r.........r', '........w..', '.......www.', '........w..'], pal: { r: '#ff5d5d', o: '#ff9f43', y: '#ffd84d', g: '#6be675', w: '#f4f1e6' } }
+];
+function arcGifts(pid) {                             /* the order in which a place hands its souvenirs out */
+  const rnd = arcRand(arcCrc('g' + pid)), o = ARC_GIFTS.map(function (g, i) { return i; }); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = o[i]; o[i] = o[j]; o[j] = t; } return o;
+}
+function arcGift(pid, k) { const o = arcGifts(pid); return o[(Math.max(1, k) - 1) % o.length]; }      /* which souvenir stage k of a place brings */
+/* what a place is called in the records: the list's own name for it, or one made from what the map says */
+function arcPlace(id, v, key) {
+  let pid = v.pid;
+  if (!pid) {
+    const slug = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28); };
+    pid = id === 'duel' ? 'pad-' + slug(v.name) : id === 'sudoku' && key ? 'grid-' + String(key).replace(/[^0-9]+/g, '-').replace(/^-+/, '') : (id === 'pilot' ? 'air-' : 'lm-') + arcCrc((v.name || '') + '|' + v.lon.toFixed(2) + ',' + v.lat.toFixed(2)).toString(36);
+  }
+  return { id: pid, n: v.n || arcStages(pid), tag: arcTag(pid) };
+}
+function arcTag(pid) { return 'sesuarcade_' + String(pid).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }   /* the hashtag of a place */
+/* a place's board: one line a name, the best total first; g is the stage reached, m the line the player wrote */
+function arcBoard(table, e, keep) {
+  const old = (table || []).filter(function (x) { return x.n === e.n; })[0], t = (table || []).filter(function (x) { return x.n !== e.n; });
+  const better = !old || e.s > old.s || (e.s === old.s && e.g > old.g), w = better ? e : old;
+  t.push({ n: w.n, s: w.s, g: w.g, m: e.m != null ? e.m : (old ? old.m || '' : ''), t: w.t });
+  t.sort(function (a, b) { return b.s - a.s || b.g - a.g || a.t - b.t; }); t.length = Math.min(t.length, keep || 50); return t;
+}
+/* the words that go with a shared card */
+function arcCaption(o) {
+  return (o.done ? 'ALL ' + o.n + ' STAGES CLEAR' : 'STAGE ' + o.k + '/' + o.n) + ' - ' + o.game + ' at ' + o.place + '\nSCORE ' + Math.round(o.s).toLocaleString('en-US') + (o.name ? ' - @' + o.name : '') + '\n#sesuarcade #' + o.tag + ' @jazzson.park\n' + o.url;
+}
+
+/* ---- the trip: from one place of the list to the next, with a card about the climate of each ---- */
+function arcKm(lon1, lat1, lon2, lat2) {             /* kilometres along the great circle */
+  const D = Math.PI / 180, a = Math.pow(Math.sin((lat2 - lat1) * D / 2), 2) + Math.cos(lat1 * D) * Math.cos(lat2 * D) * Math.pow(Math.sin((lon2 - lon1) * D / 2), 2);
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+/* the next stop: the nearest place of the list that this trip has not been to; when it has been to all, the nearest of the others, and a new round begins (lap) */
+function arcNext(places, from, seen) {
+  let best = null, any = null; seen = seen || {};
+  places.forEach(function (p) {
+    if (p.id === from.id) return; const c = { p: p, km: arcKm(from.lon, from.lat, p.lon, p.lat) };
+    if (!any || c.km < any.km) any = c; if (!seen[p.id] && (!best || c.km < best.km)) best = c;
+  });
+  if (best) return best; if (any) any.lap = true; return any;
+}
+/* the order in which the cards of a place are shown: group 0 (about the place) before group 1 before group 2, each group mixed in a way that belongs to the place */
+function arcOrder(pid, facts) {
+  const rnd = arcRand(arcCrc('f' + pid)), mix = function (a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+  const groups = [[], [], []]; facts.forEach(function (f, i) { groups[Math.max(0, Math.min(2, f.g | 0))].push(i); });
+  return mix(groups[0]).concat(mix(groups[1]), mix(groups[2]));
+}
+/* what the browser kept, read back: only what has the right shape is taken. The key is what makes a name on a shared board this browser's own,
+   so it has to come back with the rest */
+function arcStore(j, old) {
+  const s = { name: '', places: {}, boards: {}, facts: {} }, obj = function (v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+  if (j && typeof j === 'object') {
+    s.name = typeof j.name === 'string' ? j.name : ''; s.places = obj(j.places); s.boards = obj(j.boards); s.facts = obj(j.facts);
+    if (typeof j.key === 'string' && /^[0-9a-f]{32}$/.test(j.key)) s.key = j.key;
+    if (typeof j.trip === 'boolean') s.trip = j.trip;
+  } else if (old && typeof old.name === 'string') s.name = old.name;                     /* the name given before places had ladders */
+  return s;
+}
 
 function createArcade(globe, O) {
   const cv = O.canvas, ctx = cv.getContext('2d'), ui = O.ui, coinBox = O.coins, RE = 6371008.8, DEG = Math.PI / 180;
   const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const A = { on: false, id: null, game: null, st: null, phase: 'idle', t: 0, venue: null, cam: null, mute: false, pending: null, tick: 0, shake: 0, dpr: 1, W: 1, H: 1, readyT: 0, best: 0, rank: -1, asked: false };
+  const A = { on: false, id: null, game: null, st: null, phase: 'idle', t: 0, venue: null, cam: null, mute: false, pending: null, tick: 0, shake: 0, dpr: 1, W: 1, H: 1, readyT: 0, best: 0, rank: -1, asked: false, to: null, next: null, fact: null, factOn: false, viaTrip: false, gift: -1, tag: null, cap: null, factTop: null };
   const K = { u: 3, W: 1, H: 1, t: 0, keys: {}, hits: {}, ptr: { x: 0, y: 0, down: false, tap: false, id: -1 }, globe: globe, coarse: coarse };
 
   /* ---- drawing ---- */
-  K.rect = function (x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  let pen = ctx;                                     /* what the kit draws on: the screen of the game, or for a moment the card that is shared */
+  K.rect = function (x, y, w, h, c) { pen.fillStyle = c; pen.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   K.frame = function (x, y, w, h, c, t) { t = t || K.u; K.rect(x, y, w, t, c); K.rect(x, y + h - t, w, t, c); K.rect(x, y, t, h, c); K.rect(x + w - t, y, t, h, c); };
-  K.width = function (s, sc) { sc = sc || K.u; if (arcPlain(s)) return s.length * 6 * sc - sc; ctx.font = '700 ' + Math.round(8.5 * sc) + 'px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif'; return ctx.measureText(s).width; };
+  K.width = function (s, sc) { sc = sc || K.u; if (arcPlain(s)) return s.length * 6 * sc - sc; pen.font = '700 ' + Math.round(8.5 * sc) + 'px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif'; return pen.measureText(s).width; };
   /* text: pixel signs for plain text, the page's font for anything else. o: s size of a dot, c colour, a 'l' | 'c' | 'r', sh shadow colour */
   K.text = function (str, x, y, o) {
     o = o || {}; const sc = o.s || K.u, s = String(str), w = K.width(arcPlain(s.toUpperCase()) ? s.toUpperCase() : s, sc); let px = o.a === 'c' ? x - w / 2 : o.a === 'r' ? x - w : x; px = Math.round(px); y = Math.round(y);
     if (!arcPlain(s.toUpperCase())) {
-      ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-      if (o.sh !== null) { ctx.fillStyle = o.sh || '#05080f'; ctx.fillText(s, px + sc, y + sc - sc); } ctx.fillStyle = o.c || '#fff'; ctx.fillText(s, px, y - sc); return w;
+      pen.textBaseline = 'top'; pen.textAlign = 'left';
+      if (o.sh !== null) { pen.fillStyle = o.sh || '#05080f'; pen.fillText(s, px + sc, y + sc - sc); } pen.fillStyle = o.c || '#fff'; pen.fillText(s, px, y - sc); return w;
     }
     const up = s.toUpperCase();
     for (let pass = o.sh === null ? 1 : 0; pass < 2; pass++) {
-      ctx.fillStyle = pass ? (o.c || '#fff') : (o.sh || '#05080f'); const off = pass ? 0 : sc;
-      for (let i = 0; i < up.length; i++) { const g = ARC_FONT[up[i]] || ARC_FONT['?']; for (let r = 0; r < 7; r++) { const row = g[r]; if (!row) continue; for (let b = 0; b < 5; b++) if (row & (16 >> b)) ctx.fillRect(px + (i * 6 + b) * sc + off, y + r * sc + off, sc, sc); } }
+      pen.fillStyle = pass ? (o.c || '#fff') : (o.sh || '#05080f'); const off = pass ? 0 : sc;
+      for (let i = 0; i < up.length; i++) { const g = ARC_FONT[up[i]] || ARC_FONT['?']; for (let r = 0; r < 7; r++) { const row = g[r]; if (!row) continue; for (let b = 0; b < 5; b++) if (row & (16 >> b)) pen.fillRect(px + (i * 6 + b) * sc + off, y + r * sc + off, sc, sc); } }
     }
     return w;
   };
@@ -82,7 +195,7 @@ function createArcade(globe, O) {
       for (let r = 0; r < h; r++) for (let i = 0; i < w; i++) { const ch = rows[r][flip ? w - 1 - i : i]; if (ch === '.' || ch === ' ') continue; x2.fillStyle = def.pal[ch] || def.pal['#'] || '#fff'; x2.fillRect(i * sc, r * sc, sc, sc); }
       m[key] = c;
     }
-    ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2)); return c;
+    pen.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2)); return c;
   };
   K.line = function (x0, y0, x1, y1, c, w) { ctx.strokeStyle = c; ctx.lineWidth = w || K.u; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
   K.ctx = ctx;
@@ -137,7 +250,8 @@ function createArcade(globe, O) {
   function padAt(x, y) { for (let i = 0; i < pads.length; i++) if (Math.hypot(x - pads[i][1], y - pads[i][2]) < pads[i][3] * 1.25) return pads[i][0]; return null; }
   function press(k) { if (!K.keys[k]) K.hits[k] = true; K.keys[k] = true; }
   function onKey(e, down) {
-    if (!A.on) return; if (e.target && e.target.tagName === 'INPUT') return;
+    if (!A.on) return; if (A.panel) { if (down && e.key === 'Escape') { e.preventDefault(); closeBoard(); } return; }   /* a board is open over the game: the keys are its own */
+    if (e.target && e.target.tagName === 'INPUT') return;
     const raw = e.key.length === 1 ? e.key.toLowerCase() : e.key, k = KEYMAP[raw];
     if (down && /^[0-9]$/.test(raw)) { K.hits['n' + raw] = true; e.preventDefault(); } else if (down && (raw === 'Backspace' || raw === 'Delete')) { K.hits.n0 = true; e.preventDefault(); }
     if (!k) return; e.preventDefault(); if (down) press(k); else K.keys[k] = false;
@@ -156,22 +270,50 @@ function createArcade(globe, O) {
   K.hit = function (k) { return !!K.hits[k]; };
   K.digit = function () { for (let d = 0; d <= 9; d++) if (K.hits['n' + d]) return d; return -1; };
 
-  /* ---- scores: kept in this browser ---- */
-  const store = { name: '', tables: {} };
-  try { const j = JSON.parse(localStorage.getItem('ccg.arcade.v1') || 'null'); if (j && typeof j === 'object') { store.name = typeof j.name === 'string' ? j.name : ''; store.tables = j.tables && typeof j.tables === 'object' ? j.tables : {}; } } catch (e) { /* no storage: scores last for this visit */ }
-  function saveStore() { try { localStorage.setItem('ccg.arcade.v1', JSON.stringify(store)); } catch (e) { /* fine */ } }
-  K.best = function (id) { const t = store.tables[id]; return t && t.length ? t[0].s : 0; };
+  /* ---- the records: kept in this browser. places: the stage that is due (k), the total of the ladder being climbed (s), the best total and
+     the stage it reached (hs, hg), how often the ladder was finished (done). boards: the lines of each place. ---- */
+  const store = (function () {
+    try { const j = JSON.parse(localStorage.getItem('ccg.arcade.v2') || 'null'); return arcStore(j, j ? null : JSON.parse(localStorage.getItem('ccg.arcade.v1') || 'null')); }
+    catch (e) { return arcStore(null, null); }      /* no storage: the records last for this visit */
+  })();
+  function saveStore() { try { localStorage.setItem('ccg.arcade.v2', JSON.stringify(store)); } catch (e) { /* fine */ } }
+  K.best = function (pid) { const p = store.places[pid]; return p ? p.hs || 0 : 0; };
+  const fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
+  const far = function (km) { return km >= 1 ? fmt(km) + ' KM' : Math.max(10, Math.round(km * 100) * 10) + ' M'; };      /* how far: a short hop across a campus is said in metres */
+
+  /* ---- the shared boards: O.api is the address of the board service (server/worker.js). Without it a board is this browser's own.
+     To keep the service light a board is read at most once a minute, and a line is sent only when a run has ended, when it is better than
+     the last one sent, and when it could stand among the fifty best. ---- */
+  const API = String(O.api || '').replace(/\/+$/, ''), net = {};
+  if (API && !/^[0-9a-f]{32}$/.test(store.key || '')) { const b = new Uint8Array(16); let k = ''; window.crypto.getRandomValues(b); b.forEach(function (v) { k += v.toString(16).padStart(2, '0'); }); store.key = k; }   /* what makes a name on a board this browser's own */
+  function boardOf(pid) {                             /* a board as it is shown: everyone's fifty best where they are known, with this browser's own line among them */
+    const own = store.boards[pid] || [], c = net[pid]; if (!c) return own; let t = c.rows.slice(); own.forEach(function (e) { t = arcBoard(t, e, 50); }); return t;
+  }
+  function pull(pid, then) {
+    const c = net[pid]; if (!API || (c && Date.now() - c.t < 60000)) return;
+    fetch(API + '/b/' + encodeURIComponent(pid)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !Array.isArray(j.top)) return; net[pid] = { t: Date.now(), rows: j.top.slice(0, 50).map(function (e) { return { n: arcName(e.n), s: Math.round(+e.s) || 0, g: Math.round(+e.g) || 0, m: arcLine(e.m), t: +e.t || 0 }; }) }; if (then) then();
+    }).catch(function () { /* the board of this browser will do */ });
+  }
+  function push(pid, msg) {
+    const p = store.places[pid], c = net[pid]; if (!API || !p || !(p.hs > 0) || !store.name) return;
+    if (msg == null && (p.hs <= (p.sent || 0) || (c && c.rows.length >= 50 && p.hs <= c.rows[c.rows.length - 1].s))) return;
+    const body = { n: store.name, s: p.hs, g: p.hg, key: store.key }; if (msg != null) body.m = msg;
+    fetch(API + '/b/' + encodeURIComponent(pid), { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); }).then(function (o) {
+      if (o[0] === 200) { p.sent = p.hs; A.taken = ''; saveStore(); if (net[pid]) net[pid].t = 0; } else if (o[0] === 409) A.taken = store.name;   /* that name stands on this board from another browser */
+    }).catch(function () { /* it stays on the board of this browser */ });
+  }
 
   /* ---- the screen ---- */
   function resize() {
     const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); A.dpr = dpr; K.W = A.W = Math.max(1, r.width); K.H = A.H = Math.max(1, r.height);
     cv.width = Math.round(A.W * dpr); cv.height = Math.round(A.H * dpr); K.u = A.W < 620 ? 2 : A.H < 620 ? 2 : A.W >= 1500 && A.H >= 850 ? 4 : 3; ctx.imageSmoothingEnabled = false; sprCache.clear(); setPads();
-    K.narrow = A.W < 700; K.top = 10 + (K.narrow ? 36 : 18) * K.u;   /* the head lines end here */
+    K.narrow = A.W < 700; K.top = 10 + (K.narrow ? 45 : 18) * K.u;   /* the head lines end here */
     const lg = document.getElementById('sesu'), lr = lg ? lg.getBoundingClientRect() : null; K.rx = lr && lr.left > r.left + r.width / 2 ? lr.left - r.left - 12 : K.W - 12;   /* the right edge of the head line stays clear of the logo */
     const xb = ui.querySelector('.arc-x'); if (xb && lr) xb.style.top = Math.round(lr.bottom - r.top + 8) + 'px';
     if (A.on && A.game && A.game.resize && A.st) A.game.resize(A.st, K);
   }
-  window.addEventListener('resize', function () { if (A.on) resize(); });
+  window.addEventListener('resize', function () { if (A.on) { resize(); layout(); } });
   let lines = null;
   function scan() {                                  /* the lines of an old screen */
     if (!lines || lines.h !== cv.height) { lines = document.createElement('canvas'); lines.width = 4; lines.h = lines.height = cv.height; const x = lines.getContext('2d'); x.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < cv.height; y += 3 * A.dpr) x.fillRect(0, y, 4, A.dpr); }
@@ -179,17 +321,20 @@ function createArcade(globe, O) {
   }
   K.dim = function (a) { ctx.fillStyle = 'rgba(4,8,18,' + a + ')'; ctx.fillRect(0, 0, K.W, K.H); };
   K.hud = function (score, lives, mid) {
-    const u = K.u, pad = 12, small = Math.max(2, u - 1), sc = 'SCORE ' + String(Math.max(0, Math.round(score))).padStart(6, '0'), hi = 'HI ' + String(Math.max(A.best, Math.round(score))).padStart(6, '0');
+    const u = K.u, pad = 12, small = Math.max(2, u - 1), lv = A.lv || { k: 1, n: 1, mul: 1 }, gain = A.phase === 'play' ? Math.round(Math.min(ARC_CAP, Math.max(0, score)) * lv.mul) : 0;   /* what this stage would add shows while it is played; once it is cleared it is in the total */
+    const sc = 'SCORE ' + String(Math.round(A.prog ? A.prog.s : 0)).padStart(6, '0') + (gain ? ' +' + gain : ''), hi = (K.narrow ? 'ST ' : 'STAGE ') + lv.k + '/' + lv.n;
     let hearts = ''; if (lives != null) for (let i = 0; i < Math.min(lives, 6); i++) hearts += '♥';
     K.text(A.game.title, pad, 10, { c: '#ffe7b5', s: u });
-    if (K.narrow) {                                  /* a phone held upright: the title, the place, the score, and what the game counts, one under the other */
+    const fit = function (t, w, sz) { t = String(t); if (K.width(arcPlain(t.toUpperCase()) ? t.toUpperCase() : t, sz) <= w) return t; while (t.length > 3 && K.width((arcPlain(t.toUpperCase()) ? t.toUpperCase() : t) + '..', sz) > w) t = t.slice(0, -1); return t.trim() + '..'; };
+    const place = A.place && A.place.name ? A.place.name : A.venue.name || '';
+    if (K.narrow) {                                  /* a phone held upright: the title, the place, the score, the stage, and what the game counts, one under the other */
       if (hearts) K.text(hearts, K.rx, 10, { a: 'r', c: '#ff6b6b', s: u });
-      K.text(A.venue.name || '', pad, 10 + 9 * u, { c: '#9fb6d4', s: small });
-      K.text(sc, pad, 10 + 18 * u, { s: u }); K.text(hi, K.rx, 10 + 18 * u, { a: 'r', c: '#7fe0ff', s: small });
-      if (mid) K.text(mid, pad, 10 + 27 * u, { c: '#dfe9f7', s: small });
+      K.text(fit(place, K.rx - pad, small), pad, 10 + 9 * u, { c: '#9fb6d4', s: small });
+      K.text(sc, pad, 10 + 18 * u, { s: u }); K.text(hi, pad, 10 + 27 * u, { c: '#7fe0ff', s: small });
+      if (mid) K.text(fit(mid, K.rx - pad, small), pad, 10 + 36 * u, { c: '#dfe9f7', s: small });
       return;
     }
-    K.text(A.venue.name || '', pad, 10 + 9 * u, { c: '#9fb6d4', s: small });
+    K.text(fit(place, K.W / 2 - pad - 16 * u * 6, small), pad, 10 + 9 * u, { c: '#9fb6d4', s: small });
     K.text(sc, K.W / 2, 10, { a: 'c', s: u }); K.text(hi, K.W / 2, 10 + 9 * u, { a: 'c', c: '#7fe0ff', s: small });
     if (hearts) K.text(hearts, K.rx, 10 + 9 * u, { a: 'r', c: '#ff6b6b', s: u });
     if (mid) K.text(mid, K.rx, 10, { a: 'r', c: '#dfe9f7', s: small });
@@ -205,79 +350,354 @@ function createArcade(globe, O) {
   }
   function freeCamera() { const v = globe.view; if (globe.releaseTilt) globe.releaseTilt(); else v.tiltFix = null; v.heading = ((v.heading % 360) + 540) % 360 - 180; }
 
-  /* ---- the run of a game: fly there, wait for the start, play, the end and the table ---- */
-  function start(id, venue) {
-    const G = ARC.games[id]; if (!G || A.on) return false;
-    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.best = K.best(id); A.rank = -1; A.asked = false; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null;
+  /* ---- the run at a place: fly there, wait for the start, then stage after stage. A cleared stage is banked; a failed one waits to be tried again ---- */
+  function start(id, venue, key) { if (!ARC.games[id] || A.on) return false; return begin(id, venue, key); }
+  function begin(id, venue, key) {                    /* the start of a run; a trip arrives here with the arcade already on */
+    const G = ARC.games[id]; A.viaTrip = A.phase === 'trip';
+    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.asked = false; A.panel = false; A.gain = 0; A.card = null; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null; A.to = null; A.next = null;
+    A.place = Object.assign(arcPlace(id, venue, key), { gid: id, game: G.title, name: venue.label || venue.name || '', lon: venue.lon, lat: venue.lat, listed: !!venue.pid });
+    A.prog = store.places[A.place.id] || { k: 1, s: 0, hs: 0, hg: 0, done: 0 };
+    if ((A.prog.hg || 0) > A.place.n) { A.prog.hs = 0; A.prog.hg = 0; A.prog.done = 0; A.prog.sent = 0; }   /* a record from the time of the long ladders does not stand on a short one */
+    if (A.prog.k > A.place.n) { A.prog.k = 1; A.prog.s = 0; }              /* the ladder was finished: it starts again, and the best total stays on the board */
+    A.tag = null; A.cap = null; if (O.tag) { try { A.tag = O.tag(A.place); } catch (e) { A.tag = null; } }      /* the two lines under the player */
+    A.lv = arcLevel(A.prog.k, A.place.n, A.place.id);
     document.body.classList.add('arcade'); ui.hidden = false; ui.textContent = '';
     const x = document.createElement('button'); x.className = 'arc-x'; x.textContent = '× ESC'; x.setAttribute('aria-label', 'Leave the game'); x.addEventListener('click', stop); ui.appendChild(x);
     resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ }
     A.cam = G.frame(venue, K); const v = globe.view;
     const far = Math.hypot((v.lon - A.cam.lon) * Math.cos(A.cam.lat * DEG), v.lat - A.cam.lat) * 111195;
     if (far > 4000 || v.range > A.cam.range * 6) globe.flyTo(A.cam.lon, A.cam.lat, A.cam.range, { dur: far > 2e5 ? 4.5 : 2.2 });
-    K.snd('coin'); return true;
+    if (A.place.listed) trip.seen[A.place.id] = true; if (A.viaTrip) { trip.miss = 0; if (A.fact) A.fact.id = A.place.id; }   /* the card shown on the way stays for the start */
+    showFact(A.place); pull(A.place.id); K.snd('coin'); return true;
+  }
+  function leave() {                                  /* the game in hand is put away and the map given back */
+    if (A.game && A.game.end && A.st) { try { A.game.end(A.st, K); } catch (e) { /* the map is restored below anyway */ } }
+    if (A.place) push(A.place.id);
+    A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; A.asked = false; A.pending = null; A.next = null; A.cap = null; A.factTop = null; pads.length = 0; if (globe.flatten) globe.flatten(1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); freeCamera();
   }
   function stop() {
-    if (!A.on) return; if (A.game && A.game.end && A.st) { try { A.game.end(A.st, K); } catch (e) { /* the map is restored below anyway */ } }
-    A.on = false; A.phase = 'idle'; A.st = null; A.game = null; A.cam = null; A.paused = false; if (globe.flatten) globe.flatten(1); document.body.classList.remove('arcade'); ui.hidden = true; ui.textContent = '';
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); freeCamera(); const g = document.getElementById('gl'); if (g) { try { g.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+    if (!A.on) return; leave();
+    A.on = false; A.phase = 'idle'; A.to = null; A.fact = null; A.factOn = false; document.body.classList.remove('arcade'); ui.hidden = true; ui.textContent = '';
+    const g = document.getElementById('gl'); if (g) { try { g.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
   }
-  function begin() { A.st = A.game.start(A.venue, K); A.phase = 'play'; A.t = 0; setPads(); K.snd('up'); }
+
+  /* ---- the trip: after a cleared stage the player can stay for the next one or fly on to the nearest place that this trip has not been to.
+     At every cleared stage, on the way, and until the game at the next place begins, a card says one thing about the climate of the place
+     (O.facts gives the cards): a different one each time, until all have been shown. What was chosen last, staying or flying, is what
+     SPACE does the next time; at first that is staying, since a ladder is short and its last stages are worth the most ---- */
+  const trip = { n: 0, km: 0, seen: {}, miss: 0, asked: false, said: {} };
+  function factOf(pl) {
+    if (!O.facts) return null; if (A.fact && A.fact.id === pl.id) return A.fact.f;
+    let list = null; try { list = O.facts(pl); } catch (e) { list = null; } if (!list || !list.length) return null;
+    if (Object.keys(store.facts).length > 600) store.facts = {};                      /* a list that only grows is cut back */
+    const seen = store.facts[pl.id] || 0, order = arcOrder(pl.id, list), said = function (c) { return c.id + '|' + c.t.map(function (x) { return typeof x === 'string' ? x : x[0]; }).join(''); };
+    let step = 0; while (step < order.length && trip.said[said(list[order[(seen + step) % order.length]])]) step++;      /* places near one another have the same cards: one that was shown on this visit to the site is passed over */
+    if (step === order.length) { step = 0; trip.said = {}; }
+    const f = list[order[(seen + step) % order.length]]; trip.said[said(f)] = true;
+    store.facts[pl.id] = seen + step + 1; saveStore(); A.fact = { id: pl.id, f: f }; return f;
+  }
+  function showFact(pl) {
+    const old = ui.querySelector('.arc-fact'); if (old) old.remove(); const f = factOf(pl); A.factOn = !!f; if (!f) return;
+    const d = el('div', 'arc-fact'), p = el('p'); d.setAttribute('role', 'note'); d.appendChild(el('div', 'k', f.k));
+    f.t.forEach(function (x) { p.appendChild(typeof x === 'string' ? document.createTextNode(x) : el('b', null, x[0])); }); d.appendChild(p);
+    if (f.s) d.appendChild(el('small', null, f.s)); ui.appendChild(d);
+  }
+  function nextStop(from) { return arcNext(ARC.places, from, trip.seen); }
+  function depart(p, km) {                            /* the game in hand is put away, the globe flies to a place of the list, and the map looks for the game there */
+    if (A.on) leave(); else { A.on = true; document.body.classList.add('arcade'); resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+    const v0 = globe.view; A.phase = 'trip'; A.t = 0; A.to = { p: p, km: km, pl: info(p), west: (((p.lon - v0.lon) % 360) + 540) % 360 - 180 < 0 }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
+    ui.hidden = false; ui.textContent = '';
+    const x = el('button', 'arc-x', '× ESC'); x.setAttribute('aria-label', 'Leave the trip'); x.addEventListener('click', stop); ui.appendChild(x); resize();
+    showFact(A.to.pl); go(p, 45000); K.snd('coin'); return true;
+  }
+  function flyOn(from, skip) {                        /* on to the next stop: the nearest place this trip has not been to */
+    const nx = nextStop(from); if (!nx) return false;
+    if (nx.lap) trip.seen = {};
+    if (from.id) trip.seen[from.id] = true; trip.seen[nx.p.id] = true; if (!skip) trip.n++; trip.km += nx.km;   /* the stop counts as visited from the moment the trip sets out for it, whatever the map then finds there */
+    return depart(nx.p, nx.km);
+  }
+  /* ---- a flight the visitor asked for by name (the search box of the page): to a place of the list, where its game then starts, or to a town
+     without a game, where the flight simply ends over the town ---- */
+  function flyTo(id) {
+    const p = ARC.places.filter(function (x) { return x.id === id; })[0]; if (!p) return false; const v0 = globe.view, km = arcKm(v0.lon, v0.lat, p.lon, p.lat);
+    trip.seen[p.id] = true; trip.n++; trip.km += km; trip.miss = 0; return depart(p, km);
+  }
+  function cruise(c) {
+    if (!c || !isFinite(c.lon) || !isFinite(c.lat)) return false;
+    if (A.on) leave(); else { A.on = true; document.body.classList.add('arcade'); resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+    const v0 = globe.view, km = arcKm(v0.lon, v0.lat, c.lon, c.lat); A.phase = 'cruise'; A.t = 0; A.pending = null; A.to = { p: { name: c.name || '' }, km: km, west: (((c.lon - v0.lon) % 360) + 540) % 360 - 180 < 0 }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
+    ui.hidden = false; ui.textContent = '';
+    const x = el('button', 'arc-x', '× ESC'); x.setAttribute('aria-label', 'Leave the flight'); x.addEventListener('click', stop); ui.appendChild(x); resize();
+    v0.auto = false; globe.flyTo(c.lon, c.lat, c.range || 0.0045, {}); K.snd('coin'); return true;
+  }
+  const PLANE = { rows: ['....ww.........', '....www........', 'w...wwww.......', 'ww..wwwwww.....', 'wwwwwwwwwwwwww.', 'wwwwwwwwwwwwwwb', '.wwwwwwwwwwww..', '....wwwww......', '....www........', '....ww.........'], pal: { w: '#eef3fa', b: '#4dd0ff' } };
+  function plane() {                                  /* an aeroplane over the middle of the screen while the globe flies, nose the way it goes, with the trail it leaves */
+    const u = K.u, sc = u + 1, west = !!(A.to && A.to.west), x = K.W / 2 + Math.sin(A.t * 1.3) * K.W * 0.02, y = K.H * 0.5 + Math.round(Math.sin(A.t * 2.1) * u * 2), d = west ? 1 : -1;
+    for (let i = 1; i < 9; i++) K.rect(x + d * (sc * 8 + i * sc * 4) - sc, y + Math.round(Math.sin(A.t * 6 - i) * u * 0.6), sc * 2, sc, 'rgba(238,243,250,' + (0.6 - i * 0.065).toFixed(2) + ')');
+    K.spr(PLANE, x, y, sc, west);
+  }
+  function choice() {                                 /* a stage is cleared: stay for the next one, or fly on */
+    const nx = A.next; if (!nx) { bar(null); layout(); return; } const away = store.trip === true;
+    bar([['STAGE ' + (A.lv.k + 1) + ' HERE', function () { store.trip = false; saveStore(); stage(); }, !away],
+      ['FLY ON ✈ ' + nx.p.name + ' · ' + far(nx.km), function () { store.trip = true; saveStore(); flyOn(A.place); }, away]]);
+    layout();
+  }
+  function layout() {                                 /* the card about the climate stands above the row of buttons; where its top is decides how much room the souvenir has */
+    const f = ui.querySelector('.arc-fact'), b = ui.querySelector('.arc-bar'); A.factTop = null; if (!f) return;
+    f.style.bottom = b ? Math.round(b.getBoundingClientRect().height + 28) + 'px' : '';
+    A.factTop = f.getBoundingClientRect().top - cv.getBoundingClientRect().top;
+  }
+  function stage() {                                  /* the stage that is due: laid on the state there is when the game can do that, or on a new one */
+    A.lv = arcLevel(A.prog.k, A.place.n, A.place.id);
+    if (A.st && A.game.stage) A.game.stage(A.st, A.lv, K);
+    else { if (A.st && A.game.end) A.game.end(A.st, K); if (A.game.chase) A.cam = A.game.frame(A.venue, K); A.st = A.game.start(A.venue, K, A.lv); }
+    const fc = ui.querySelector('.arc-fact'); if (fc) fc.remove(); A.factOn = false; A.fact = null; A.next = null; A.cap = null; A.factTop = null; A.gift = -1;
+    A.phase = 'play'; A.t = 0; A.intro = 1.5; A.gain = 0; bar(null); setPads(); K.snd('up');
+  }
+  function post(pid, msg) {                           /* the player's line on the board of a place: the best total and the stage it reached */
+    const p = store.places[pid]; if (!p || !(p.hs > 0)) return;
+    store.boards[pid] = arcBoard(store.boards[pid], { n: store.name || 'PLAYER', s: p.hs, g: p.hg, m: msg, t: Date.now() }); saveStore();
+  }
   function finish() {
-    A.phase = 'over'; A.t = 0; const s = Math.max(0, Math.round(A.game.score(A.st)));
-    A.final = s; K.snd(A.game.won && A.game.won(A.st) ? 'up' : 'lose');
-    if (s > 0 && !store.name) askName(); else record();
+    const won = !!(A.game.won && A.game.won(A.st)); A.t = 0; A.gain = 0; pads.length = 0;
+    if (won) {
+      A.gain = Math.round(Math.min(ARC_CAP, Math.max(0, A.game.score(A.st))) * A.lv.mul); A.prog.s += A.gain; A.prog.k = A.lv.k + 1; A.prog.t = Date.now();
+      if (A.prog.s >= (A.prog.hs || 0)) { A.prog.hs = A.prog.s; A.prog.hg = A.lv.k; }
+      if (A.lv.last) A.prog.done = (A.prog.done || 0) + 1;
+      store.places[A.place.id] = A.prog; saveStore(); post(A.place.id);
+    }
+    if (won && !A.lv.last) {
+      A.phase = 'clear'; K.tune([988, 1175, 1319, 1568]); A.next = nextStop(A.place); A.gift = arcGift(A.place.id, A.lv.k);
+      showFact(A.place);                               /* one more thing about the climate of this place */
+      if (!store.name && !trip.asked) { trip.asked = true; askName(function () { A.t = 0.6; choice(); }); } else choice();   /* a name for the boards: asked once at a cleared stage, and whenever a stage fails */
+      return;
+    }
+    A.phase = won ? 'final' : 'over'; if (won) K.tune([784, 988, 1175, 1568, 1976, 2349], 130); else K.snd('lose');
+    if (!store.name && (A.prog.hs || 0) > 0) askName(actions); else actions();
   }
-  function record() {
-    const s = A.final; if (s > 0) { const e = { n: store.name || 'PLAYER', s: s, v: A.venue.name || '', t: Date.now() }; store.tables[A.id] = arcAdd(store.tables[A.id], e); A.rank = store.tables[A.id].indexOf(e); saveStore(); }
+  function actions() {                                /* what can be done when a run has ended */
+    const again = function () { if (A.phase === 'final') { A.prog.k = 1; A.prog.s = 0; saveStore(); } stage(); };
+    const items = [[A.phase === 'final' ? 'PLAY AGAIN' : 'RETRY', again]]; A.next = nextStop(A.place);
+    if (A.next) items.push(['FLY ON ✈ ' + A.next.p.name, function () { flyOn(A.place); }, A.phase === 'final']);
+    items.push(['BOARD', function () { openBoard(A.place); }], ['SHARE', function () { share(A.place); }]); bar(items);
+    if ((A.prog.hs || 0) > 0) makeCard(A.place);
+    push(A.place.id);
+  }
+  function bar(items) {                               /* a row of buttons at the foot of the screen */
+    const o = ui.querySelector('.arc-bar'); if (o) o.remove(); if (!items) return; const d = el('div', 'arc-bar');
+    items.forEach(function (it) { const b = el('button', it[2] ? 'on' : null, it[0]); b.addEventListener('click', function () { K.hits = {}; K.ptr.tap = false; it[1](); }); d.appendChild(b); }); ui.appendChild(d);
+  }
+  function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function setName(n) {                               /* a new name: the lines this browser wrote under the old one go with it */
+    const old = store.name || 'PLAYER'; n = arcName(n); store.name = n === 'PLAYER' ? '' : n; if (n === old) { saveStore(); return; }
+    Object.keys(store.boards).forEach(function (pid) { const t = store.boards[pid], mine = t.filter(function (e) { return e.n === old; })[0]; if (mine && !t.some(function (e) { return e.n === n; })) mine.n = n; });
+    saveStore();
   }
   function nameForm(done) {                           /* '@' and a field for the name; the name is cleaned before it is kept */
-    const f = document.createElement('form'); f.className = 'arc-name'; f.append('@'); const i = document.createElement('input'); i.maxLength = 12; i.value = store.name || ''; i.setAttribute('aria-label', 'Your name for the score table'); i.autocomplete = 'off'; i.spellcheck = false; f.appendChild(i);
-    const b = document.createElement('button'); b.className = 'arc-x arc-btn'; b.style.position = 'static'; b.style.marginTop = '0'; b.textContent = 'OK'; f.appendChild(b); setTimeout(function () { i.focus(); i.select(); }, 30);
-    f.addEventListener('submit', function (e) { e.preventDefault(); store.name = arcName(i.value); saveStore(); f.remove(); done(); });
+    const f = el('form', 'arc-name'); f.append('@'); const i = el('input'); i.maxLength = 30; i.value = store.name || ''; i.setAttribute('aria-label', 'Your name for the boards, as on Instagram'); i.autocomplete = 'off'; i.spellcheck = false; f.appendChild(i);
+    const b = el('button', 'arc-x arc-btn', 'OK'); b.style.position = 'static'; b.style.marginTop = '0'; f.appendChild(b); setTimeout(function () { i.focus(); i.select(); }, 30);
+    f.addEventListener('submit', function (e) { e.preventDefault(); setName(i.value); f.remove(); done(); });
     return f;
   }
-  function askName() {
-    A.asked = true; ui.appendChild(nameForm(function () { A.asked = false; record(); try { cv.focus({ preventScroll: true }); } catch (x) { /* fine */ } }));
+  function askName(then) {
+    A.asked = true; ui.appendChild(nameForm(function () { A.asked = false; K.hits = {}; post(A.place.id); then(); try { cv.focus({ preventScroll: true }); } catch (x) { /* fine */ } }));
   }
-  function card(lines, y) {                           /* a box of lines in the middle of the screen */
-    const u = K.u; let w = 0; lines.forEach(function (l) { w = Math.max(w, K.width(arcPlain(l[0].toUpperCase()) ? l[0].toUpperCase() : l[0], l[2] || u)); });
-    let h = 0; lines.forEach(function (l) { h += 7 * (l[2] || u) + 4 * u; }); const x0 = K.W / 2 - w / 2 - 6 * u, y0 = (y == null ? K.H * 0.3 : y);
+  function card(rows, y) {                            /* a box of lines in the middle of the screen; a line too wide for it is drawn smaller, and broken in two when that is not enough */
+    const u = K.u, room = K.W - 20 * u, wide = function (t, sz) { return K.width(arcPlain(t.toUpperCase()) ? t.toUpperCase() : t, sz); }, lines = [];
+    rows.forEach(function (l) {
+      let sz = l[2] || u; const t = l[0]; while (sz > 2 && wide(t, sz) > room) sz--;
+      if (wide(t, sz) <= room || t.indexOf(' ') < 0) { lines.push([t, l[1], sz]); return; }
+      let cut = -1; for (let i = 0; i < t.length; i++) if (t[i] === ' ' && (cut < 0 || Math.abs(i - t.length / 2) < Math.abs(cut - t.length / 2))) cut = i;
+      lines.push([t.slice(0, cut).trim(), l[1], sz]); lines.push([t.slice(cut + 1).trim(), l[1], sz]);
+    });
+    let w = 0; lines.forEach(function (l) { w = Math.max(w, wide(l[0], l[2])); });
+    let h = 0; lines.forEach(function (l) { h += 7 * l[2] + 4 * u; }); const x0 = K.W / 2 - w / 2 - 6 * u, y0 = (y == null ? K.H * 0.3 : y);
     K.rect(x0 + 2 * u, y0 + 2 * u, w + 12 * u, h + 8 * u, 'rgba(0,0,0,0.55)'); K.rect(x0, y0, w + 12 * u, h + 8 * u, 'rgba(6,10,18,0.9)'); K.frame(x0, y0, w + 12 * u, h + 8 * u, '#ffe7b5', u);
-    let yy = y0 + 5 * u; lines.forEach(function (l) { K.text(l[0], K.W / 2, yy, { a: 'c', c: l[1] || '#fff', s: l[2] || u }); yy += 7 * (l[2] || u) + 4 * u; });
+    let yy = y0 + 5 * u; lines.forEach(function (l) { K.text(l[0], K.W / 2, yy, { a: 'c', c: l[1] || '#fff', s: l[2] }); yy += 7 * l[2] + 4 * u; });
+    return y0 + h + 8 * u;
   }
+
+  /* ---- the prize of a place: it shows from the ground up as the ladder is climbed, a step with every stage, and is whole at the last ---- */
+  const PRIZE = { name: 'MYSTERY PRIZE', rows: ['....yyyyyyy....', '.yy.ywyyyyy.yy.', 'y.y.ywyyyyy.y.y', 'y.y.ywyyyyy.y.y', 'y.y.yyyyyyy.y.y', '.yy.yyyyyyy.yy.', '....yyyyyyy....', '.....yyyyy.....', '......yyy......', '.......y.......', '.......y.......', '......yyy......', '.....yyyyy.....', '....bbbbbbb....', '...bbbbbbbbb...', '...bbbbbbbbb...'], pal: { y: '#ffd84d', w: '#fff6c9', b: '#8a5a2b' } };
+  function prizeOf(pl) { return (ARC.prizes && ARC.prizes[pl.id]) || PRIZE; }
+  function prizeShare(pl) { const p = store.places[pl.id]; if (!p) return 0; if (p.done) return 1; return Math.min(1, Math.max(0, p.k - 1) / pl.n); }
+  function giftsOf(pl) { const p = store.places[pl.id]; return !p ? 0 : p.done ? pl.n - 1 : Math.max(0, Math.min(pl.n - 1, Math.max(p.k - 1, p.hg || 0))); }   /* how many souvenirs of a place the player has */
+  function shelf(pl, cx, y, sc, per) {               /* the souvenirs of a place in a row or two: those the player has in colour, the others as shadows */
+    const o = arcGifts(pl.id), n = pl.n - 1, have = giftsOf(pl), step = 12 * sc + Math.max(2, sc); per = Math.min(per || n, n);
+    for (let i = 0; i < n; i++) { const row = Math.floor(i / per), inRow = Math.min(per, n - row * per); drawPrize(ARC_GIFTS[o[i % o.length]], cx + (i % per - (inRow - 1) / 2) * step, y + row * step + 5.5 * sc, sc, i < have ? 1 : 0); }
+    return y + Math.ceil(n / per) * step;
+  }
+  function drawPrize(def, cx, cy, sc, share) {
+    const rows = def.rows, h = rows.length, w = rows[0].length, cut = Math.round(h * (1 - share));
+    for (let r = 0; r < h; r++) for (let i = 0; i < w; i++) { const ch = rows[r][i]; if (ch !== '.' && ch !== ' ') K.rect(cx + (i - w / 2) * sc, cy + (r - h / 2) * sc, sc, sc, r >= cut ? (def.pal[ch] || '#fff') : '#1c2740'); }
+  }
+
+  /* ---- the two lines under the player: where this is, and the one thing that says most about the climate here (O.tag gives them). They stand
+     under what the game says the player steers (focus: a point on the screen, and how fast to follow it), come after it a little late so
+     that they can be read, and never leave the screen. They are set in the page's own type, which is smaller and plainer than the pixels ---- */
+  function caption(dt) {
+    const T = A.tag, g = A.game; if (!T || !g || !g.focus || !A.st) return; let f = null; try { f = g.focus(A.st, K); } catch (e) { f = null; }
+    if (!f || !isFinite(f[0]) || !isFinite(f[1])) { A.cap = null; return; }
+    const k = A.cap ? Math.min(1, dt * (f[2] || 7)) : 1; if (!A.cap) A.cap = [f[0], f[1]]; A.cap[0] += (f[0] - A.cap[0]) * k; A.cap[1] += (f[1] - A.cap[1]) * k;
+    const fs = K.narrow ? 10 : 11, lh = fs + 3; ctx.font = '600 ' + fs + 'px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    if (T.fs !== fs) { T.fs = fs; T.wa = ctx.measureText(T.a).width; T.wb = T.b ? ctx.measureText(T.b).width : 0; }
+    const w = Math.ceil(Math.max(T.wa, T.wb)) + 14, h = (T.b ? 2 : 1) * lh + 6, x = Math.round(Math.max(4, Math.min(K.W - w - 4, A.cap[0] - w / 2))), y = Math.round(Math.max(K.top, Math.min(K.H - h - 4, A.cap[1])));
+    ctx.fillStyle = 'rgba(4,8,18,0.68)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#7dff9b'; ctx.fillRect(x, y, 2, h);
+    ctx.fillText(T.a, x + 8, y + 4); if (T.b) { ctx.fillStyle = '#eaf2fb'; ctx.fillText(T.b, x + 8, y + 4 + lh); }
+    A.capBox = [x, y, w, h];                           /* where the lines stand, for whoever checks the screen */
+  }
+
   function frame(dt) {
     A.t += dt; K.t += dt; A.tick++;
     if (K.hits.mute) A.mute = !A.mute;
     if (K.hits.esc) { K.hits = {}; stop(); return; }
     ctx.setTransform(A.dpr, 0, 0, A.dpr, 0, 0); ctx.clearRect(0, 0, K.W, K.H);
     if (A.shake > 0.3) { ctx.translate(Math.round((Math.random() - 0.5) * A.shake), Math.round((Math.random() - 0.5) * A.shake)); A.shake *= Math.pow(0.02, dt); } else A.shake = 0;
-    const u = K.u;
-    if (A.phase === 'fly') {
+    const u = K.u, small = Math.max(2, u - 1), blink = Math.floor(A.t * 2.5) % 2, go = !A.panel && !A.asked && (K.hits.a || K.ptr.tap);
+    if (A.phase === 'trip') {                          /* on the way to the next stop: the globe flies, and the map looks for the game there */
+      if (A.tick % 20 === 0) look();
+      if (A.phase === 'trip') {                        /* (look may just have found the game and begun the run) */
+        const to = A.to; plane();
+        card([['NEXT STOP', '#7dff9b', small], [to.p.name, '#fff', u], [to.pl.game + '   ' + far(to.km), '#9fb6d4', small],
+          [(globe.view.fly || A.t < 3 ? 'FLYING' : 'LOOKING FOR THE GAME') + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', small]], Math.max(K.top + 6, K.H * 0.09));
+        if (!A.pending) { trip.miss++; if (trip.miss > 3 || !flyOn(to.pl, true)) { stop(); return; } }   /* no game could be made ready there: on to the place after it */
+      }
+    } else if (A.phase === 'cruise') {                 /* a flight to a town without a game: it ends when the globe has arrived */
+      plane(); card([['FLYING TO', '#7dff9b', small], [A.to.p.name, '#fff', u], [far(A.to.km), '#9fb6d4', small]], Math.max(K.top + 6, K.H * 0.09));
+      if ((!globe.view.fly && A.t > 1.2) || A.t > 25) { stop(); return; }
+    } else if (A.phase === 'fly') {
       const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
       K.dim(0.38);
-      card([[A.game.title, '#ffe7b5', u + 2], [A.venue.name || '', '#9fb6d4', u], [A.game.how, '#dfe9f7', Math.max(2, u - 1)], [A.readyT > 0.25 ? (Math.floor(A.t * 2.5) % 2 ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]]);
-      if (A.readyT > 0.25 && (K.hits.a || K.ptr.tap)) begin(); else if (A.t > 25 && !ok) { K.float('NOT READY HERE', K.W / 2, K.H * 0.62, '#ff6b6b'); if (A.t > 27) { stop(); return; } }
+      const rows = [[A.game.title, '#ffe7b5', u + 2], [A.place.name, '#9fb6d4', u], [A.game.how, '#dfe9f7', small], ['STAGE ' + A.lv.k + ' OF ' + A.lv.n + (A.prog.s ? '   TOTAL ' + fmt(A.prog.s) : ''), '#ffd76a', small]];
+      if (trip.n > 0) rows.push(['TRIP: ' + trip.n + (trip.n > 1 ? ' FLIGHTS' : ' FLIGHT') + '   ' + far(trip.km), '#7dff9b', small]);
+      rows.push([A.readyT > 0.25 ? (blink ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]);
+      card(rows, A.factOn ? Math.max(K.top + 6, K.H * 0.09) : null);                 /* raised when a card about the climate stands below it */
+      if (A.readyT > 0.25 && (K.hits.a || K.ptr.tap)) stage();
+      else if (A.t > 25 && !ok) { K.float('NOT READY HERE', K.W / 2, K.H * 0.62, '#ff6b6b'); if (A.t > 27) { if (!(A.viaTrip && ++trip.miss <= 3 && flyOn(A.place, true))) stop(); return; } }
     } else if (A.phase === 'play') {
       steer(dt, !!A.game.chase);
       if (K.hits.pause) A.paused = !A.paused;
       if (!A.paused) for (let n = 0; n < (A.fast || 1) && !A.game.over(A.st); n++) A.game.update(A.st, Math.min(dt, 0.05), K);
-      A.game.draw(A.st, K);
+      A.game.draw(A.st, K); caption(dt);
+      if (A.intro > 0 && !A.paused) {                  /* which stage this is, for a moment */
+        A.intro -= dt; const y = K.H * 0.24; K.text('STAGE ' + A.lv.k, K.W / 2, y, { a: 'c', s: u + 3, c: A.lv.boss ? '#ffd76a' : '#fff' });
+        if (A.lv.boss) K.text(A.lv.last ? 'THE LAST ONE' : 'A HARD ONE', K.W / 2, y + 9 * (u + 3), { a: 'c', s: u, c: '#ffd76a' });
+      }
       if (A.paused) card([['PAUSED', '#ffe7b5', u + 1], ['P TO GO ON', '#7fe0ff', u]]);
       if (A.game.over(A.st)) finish();
-    } else if (A.phase === 'over') {
-      steer(dt); if (A.game.draw) A.game.draw(A.st, K); K.dim(0.5);
-      const won = A.game.won && A.game.won(A.st), t = store.tables[A.id] || [], rows = [[won ? 'WELL DONE' : 'GAME OVER', won ? '#7dff9b' : '#ff6b6b', u + 2], ['SCORE ' + A.final, '#fff', u + 1]];
-      if (!A.asked) {
-        t.slice(0, 6).forEach(function (e, i) { rows.push([(i + 1) + '. @' + e.n + '  ' + e.s, i === A.rank ? '#ffd76a' : '#cfe0f5', Math.max(2, u - 1)]); });
-        rows.push([Math.floor(A.t * 2.5) % 2 ? (coarse ? 'TAP: AGAIN' : 'SPACE: AGAIN   ESC: LEAVE') : ' ', '#7fe0ff', Math.max(2, u - 1)]);
-        if (A.t > 0.8 && (K.hits.a || K.ptr.tap)) { if (A.game.end) A.game.end(A.st, K); A.best = K.best(A.id); A.rank = -1; begin(); }
-      } else rows.push(['YOUR NAME?', '#7fe0ff', u]);
-      card(rows, K.H * 0.16);
+    } else if (A.phase === 'clear') {                  /* a stage is cleared: what it brought, the souvenir, a card about the climate here, and on to the next */
+      steer(dt); A.game.draw(A.st, K); K.dim(0.5);
+      const nx = A.lv.k + 1, gift = ARC_GIFTS[A.gift], rows = [['STAGE ' + A.lv.k + ' CLEAR', '#7dff9b', u + 2], ['+' + fmt(A.gain) + (A.lv.mul > 1 ? '  (×' + A.lv.mul.toFixed(2) + ')' : ''), '#fff', u + 1], ['TOTAL ' + fmt(A.prog.s), '#ffd76a', u]];
+      if (gift) rows.push(['SOUVENIR ' + A.lv.k + '/' + (A.lv.n - 1) + ': ' + gift.name, '#b98cff', small]);
+      const away = !!A.next && store.trip === true;                       /* what SPACE does: stay for the next stage, or fly on */
+      rows.push(A.asked ? ['YOUR NAME FOR THE BOARDS?', '#7fe0ff', small] : [blink ? (coarse ? 'TAP: ' : 'SPACE: ') + (away ? 'FLY ON' : 'STAGE ' + nx) : ' ', '#7fe0ff', small]);
+      const yb = card(rows, Math.max(K.top - 6 * u, K.H * 0.09));
+      if (gift && !A.asked) {                          /* the souvenir itself, as large as the room above the card about the climate allows */
+        const room = (A.factTop == null ? K.H - 80 : A.factTop) - yb - 24, ps = Math.min(u * 4, Math.floor(Math.min(room, K.W * 0.45) / 13));
+        if (ps >= 2) { const gy = yb + 12 + 6.5 * ps; K.rect(K.W / 2 - 6.5 * ps, gy - 6.5 * ps, 13 * ps, 13 * ps, 'rgba(6,10,18,0.86)'); K.frame(K.W / 2 - 6.5 * ps, gy - 6.5 * ps, 13 * ps, 13 * ps, '#b98cff', Math.max(1, u - 1)); drawPrize(gift, K.W / 2, gy, ps, 1); if (A.tick % 11 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * 13 * ps, gy + (Math.random() - 0.5) * 11 * ps, ['#b98cff', '#fff', '#ffd84d'], 2, 70); }
+      }
+      if (!A.asked && ((A.t > 0.5 && go) || A.t > 9)) { if (away) flyOn(A.place); else stage(); }
+    } else {                                           /* over: the stage failed and can be tried again. final: the last stage is cleared */
+      steer(dt); A.game.draw(A.st, K); K.dim(0.55);
+      const fin = A.phase === 'final', t = boardOf(A.place.id), me = store.name || 'PLAYER';
+      const rows = fin ? [['ALL ' + A.lv.n + ' STAGES CLEAR', '#ffd76a', u + 2], ['TOTAL ' + fmt(A.prog.s), '#fff', u + 1], ['YOU WON: ' + prizeOf(A.place).name, '#b98cff', u]] : [['STAGE ' + A.lv.k + ' FAILED', '#ff6b6b', u + 2], ['TOTAL ' + fmt(A.prog.s) + '   STAGE ' + A.lv.k + '/' + A.lv.n, '#fff', u]];
+      let onward = false;
+      if (A.asked) rows.push(['YOUR NAME?', '#7fe0ff', u]);
+      else {
+        t.slice(0, fin ? 3 : 5).forEach(function (e, i) { rows.push([(i + 1) + '. @' + (K.narrow && e.n.length > 12 ? e.n.slice(0, 11) + '..' : e.n) + '  ' + fmt(e.s) + (K.narrow ? '' : '  ST ' + e.g), e.n === me ? '#ffd76a' : '#cfe0f5', small]); });
+        rows.push([blink ? (fin ? (A.next ? (coarse ? 'TAP: FLY ON' : 'SPACE: FLY ON   ESC: LEAVE') : 'ESC: LEAVE') : coarse ? 'TAP: TRY AGAIN' : 'SPACE: TRY AGAIN   ESC: LEAVE') : ' ', '#7fe0ff', small]);
+        if (!fin && A.t > 0.8 && go) { stage(); K.hits = {}; K.ptr.tap = false; }
+        else if (fin && A.next && A.t > 1.5 && go) onward = true;        /* the ladder is done: on to the next place */
+      }
+      const yb = A.phase === 'play' ? 0 : card(rows, K.H * (fin ? 0.08 : 0.14));
+      if (fin && A.phase === 'final') {                /* the prize of the place, and under it every souvenir of the ladder */
+        const def = prizeOf(A.place), ss = Math.max(1, Math.min(u, Math.floor((K.W - 40) / ((A.lv.n - 1) * 13)))), ps = Math.max(u, Math.floor(Math.min(K.H - yb - 100 - 16 * ss, K.W * 0.5) / def.rows.length)), py = yb + 14 + def.rows.length * ps / 2;
+        drawPrize(def, K.W / 2, py, ps, 1); if (K.H - yb > 150 + def.rows.length * ps) shelf(A.place, K.W / 2, yb + 24 + def.rows.length * ps, ss);
+        if (A.tick % 9 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * def.rows[0].length * ps, yb + 14 + Math.random() * def.rows.length * ps, ['#ffd84d', '#fff', '#b98cff'], 3, 90);
+      }
+      if (onward) { flyOn(A.place); return; }
     }
     drawParts(dt);
     if (pads.length) { pads.forEach(function (p) { ctx.globalAlpha = K.keys[p[0]] ? 0.75 : 0.4; ctx.fillStyle = '#0b1322'; ctx.beginPath(); ctx.arc(p[1], p[2], p[3], 0, 6.283); ctx.fill(); ctx.globalAlpha = 0.9; K.text(p[4], p[1], p[2] - 3.5 * (u + 1), { a: 'c', c: '#ffe7b5', s: u + 1, sh: null }); }); ctx.globalAlpha = 1; }
     scan(); K.hits = {}; K.ptr.tap = false; K.ptr.moved = false;
+  }
+
+  /* ---- the board of a place: who got how far, each with a line of their own; and the card that can be shared ---- */
+  const SITE = O.site || 'https://climate.sesu.ai/';
+  function closeBoard() {
+    const b = ui.querySelector('.arc-board'); if (b) b.remove(); A.panel = false; K.keys = {}; K.hits = {};
+    if (A.on) { try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } } else if (A.back) openMenu(); else closeMenu();
+  }
+  function openBoard(pl) {
+    const old = ui.querySelector('.arc-board'); if (old) old.remove(); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = !!menu; if (menu) menu.remove(); } ui.hidden = false; A.panel = true;
+    const box = el('div', 'arc-list arc-board'), h = el('h2', null, 'BOARD'), x = el('button', 'arc-btn', '×'), list = el('ol', 'arc-rows'), me = function () { return store.name || 'PLAYER'; }, p = store.places[pl.id], mine = p && p.hs > 0;
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Board of ' + pl.name); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeBoard); h.appendChild(x); box.appendChild(h);
+    box.appendChild(el('p', 'arc-sub', pl.game + ' · ' + pl.name + ' · ' + pl.n + ' stages'));
+    const fill = function () {
+      list.textContent = ''; const t = boardOf(pl.id);
+      if (!t.length) { list.appendChild(el('li', 'none', 'Nobody is on this board yet. Clear a stage to be the first.')); return; }
+      t.forEach(function (e, i) {
+        const li = el('li', e.n === me() ? 'me' : null), ig = arcIg(e.n), nm = el(ig ? 'a' : 'span', 'nm', '@' + e.n);
+        if (ig) { nm.href = ig; nm.target = '_blank'; nm.rel = 'noopener noreferrer'; nm.title = 'Open @' + e.n + ' on Instagram'; }
+        li.appendChild(el('span', 'rk', String(i + 1))); li.appendChild(nm); li.appendChild(el('span', 'sc', fmt(e.s))); li.appendChild(el('span', 'sg', e.g >= pl.n ? 'ALL ' + pl.n : 'ST ' + e.g)); if (e.m) li.appendChild(el('span', 'ms', e.m)); list.appendChild(li);
+      });
+    };
+    fill(); box.appendChild(list); pull(pl.id, fill);
+    const about = (API ? 'The fifty best of this place, from everyone who plays; your name, total, stage and line are shown to all.' : 'Scores are kept in this browser.') + ' A name that could be an Instagram name opens that page; nobody checks that it is the player\'s own.';
+    const note = el('p', 'arc-note', A.taken && A.taken === me() ? 'The name @' + A.taken + ' already stands on this board from another browser: take another name to be listed here.' : about);
+    if (mine) {                                      /* the player's own line: the name, and a few words for the board */
+      const f = el('form', 'arc-say'), n = el('input', 'n'), m = el('input', 'm'), ok = el('button', 'arc-btn', 'SAVE'), row = (store.boards[pl.id] || []).filter(function (e) { return e.n === me(); })[0];
+      n.maxLength = 30; n.value = store.name || ''; n.placeholder = 'name'; n.setAttribute('aria-label', 'Your name, as on Instagram'); n.autocomplete = 'off'; n.spellcheck = false;
+      m.maxLength = 60; m.value = row && row.m ? row.m : ''; m.placeholder = 'One line for the board'; m.setAttribute('aria-label', 'One line for the board'); m.autocomplete = 'off';
+      f.append('@'); f.appendChild(n); f.appendChild(m); f.appendChild(ok);
+      f.addEventListener('submit', function (e) { e.preventDefault(); if (n.value.trim()) setName(n.value); n.value = store.name || ''; post(pl.id, arcLine(m.value)); push(pl.id, arcLine(m.value)); fill(); makeCard(pl); ok.textContent = 'SAVED'; setTimeout(function () { ok.textContent = 'SAVE'; }, 1200); });
+      box.appendChild(f);
+    }
+    const acts = el('div', 'arc-acts'), sh = el('button', 'arc-btn', 'SHARE CARD'), tg = el('a', 'arc-btn', '#' + pl.tag + ' ↗');
+    sh.addEventListener('click', function () { share(pl, note); }); if (!mine) sh.disabled = true;
+    tg.href = 'https://www.instagram.com/explore/tags/' + pl.tag + '/'; tg.target = '_blank'; tg.rel = 'noopener noreferrer'; tg.title = 'Posts about this place on Instagram';
+    acts.appendChild(sh); acts.appendChild(tg); box.appendChild(acts); box.appendChild(note);
+    ui.appendChild(box); if (mine) makeCard(pl); setTimeout(function () { x.focus(); }, 30);
+  }
+  function drawCard(pl) {                             /* a picture of the result, four by five as Instagram shows a post */
+    const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), p = store.places[pl.id] || {}, done = !!p.done, rnd = arcRand(arcCrc(pl.id)), def = prizeOf(pl), sh = done ? 1 : prizeShare(pl);
+    x.imageSmoothingEnabled = false; pen = x;
+    try {
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#050914'); g.addColorStop(0.6, '#0b1730'); g.addColorStop(1, '#13233f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      for (let i = 0; i < 150; i++) { const s = rnd() < 0.2 ? 6 : 3; K.rect(60 + Math.floor(rnd() * (W - 120) / 6) * 6, 60 + Math.floor(rnd() * (H - 120) / 6) * 6, s, s, rnd() < 0.3 ? '#7fe0ff' : rnd() < 0.5 ? '#ffe7b5' : '#5d7396'); }
+      K.frame(24, 24, W - 48, H - 48, '#ffe7b5', 12); K.frame(48, 48, W - 96, H - 96, '#3a4c66', 6);
+      K.text('CLIMATE CRISIS GLOBE', W / 2, 96, { a: 'c', s: 5, c: '#9fb6d4' }); K.text('ARCADE', W / 2, 150, { a: 'c', s: 9, c: '#ffe7b5' });
+      const nm = pl.name || 'SOMEWHERE ON EARTH', plain = arcPlain(nm.toUpperCase()); let sc = 12; while (sc > 4 && K.width(plain ? nm.toUpperCase() : nm, sc) > W - 180) sc--;
+      K.text(nm, W / 2, 268, { a: 'c', s: sc, c: '#fff' }); K.text(pl.game, W / 2, 268 + sc * 9 + 26, { a: 'c', s: 6, c: '#7fe0ff' });
+      const ps = Math.floor(272 / Math.max(def.rows.length, def.rows[0].length)); drawPrize(def, W / 2, 586, ps, sh);
+      K.text(done ? def.name : 'PRIZE ' + Math.round(sh * 100) + '%', W / 2, 738, { a: 'c', s: 4, c: '#b98cff' });
+      const yy = shelf(pl, W / 2, pl.n - 1 > 10 ? 786 : 822, 6, 10);                 /* the souvenirs of the ladder: those won in colour */
+      K.text('SOUVENIRS ' + giftsOf(pl) + '/' + (pl.n - 1), W / 2, pl.n - 1 > 10 ? 944 : 906, { a: 'c', s: 3, c: '#b98cff' });
+      K.text(done ? 'ALL ' + pl.n + ' STAGES CLEAR' : 'STAGE ' + (p.hg || 0) + ' OF ' + pl.n, W / 2, 984, { a: 'c', s: 7, c: done ? '#ffd76a' : '#7dff9b' });
+      K.text('SCORE ' + fmt(p.hs || 0), W / 2, 1052, { a: 'c', s: 10, c: '#fff' });
+      if (store.name) { let ns = 7; while (ns > 3 && K.width(arcPlain(('@' + store.name).toUpperCase()) ? ('@' + store.name).toUpperCase() : '@' + store.name, ns) > W - 180) ns--; K.text('@' + store.name, W / 2, 1146, { a: 'c', s: ns, c: '#ffd76a' }); }
+      K.text('CLIMATE.SESU.AI', W / 2, 1218, { a: 'c', s: 5, c: '#9fb6d4' }); K.text('#' + pl.tag.toUpperCase(), W / 2, 1262, { a: 'c', s: 3, c: '#7f93b3' });
+    } finally { pen = ctx; }
+    return c;
+  }
+  function cardKey(pl) { const p = store.places[pl.id] || {}; return pl.id + '|' + (p.hs || 0) + '|' + (p.hg || 0) + '|' + (p.k || 0) + '|' + (p.done || 0) + '|' + store.name; }
+  function makeCard(pl, then) {                       /* the card is made ahead of the press on SHARE, so that the share sheet can open at once */
+    const key = cardKey(pl); if (A.card && A.card.key === key) { if (then) then(A.card); return; }
+    const p = store.places[pl.id] || {}, cap = arcCaption({ done: !!p.done, k: p.hg || 0, n: pl.n, game: pl.game, place: pl.name, s: p.hs || 0, name: store.name, tag: pl.tag, url: SITE + '?play=' + encodeURIComponent(pl.listed === false ? pl.gid + '@' + pl.lon.toFixed(4) + ',' + pl.lat.toFixed(4) : pl.id) });
+    try { drawCard(pl).toBlob(function (blob) { if (!blob) { if (then) then(null); return; } A.card = { key: key, blob: blob, cap: cap, name: 'sesuarcade-' + pl.id + '.png' }; if (then) then(A.card); }, 'image/png'); } catch (e) { if (then) then(null); }
+  }
+  function share(pl, noteEl) {                        /* hand the card to the share sheet of the phone; where there is none, save the picture. The words go to the clipboard either way */
+    const say = function (t) { if (noteEl) noteEl.textContent = t; else K.float(t.toUpperCase(), K.W / 2, K.H * 0.8, '#7dff9b'); };
+    const give = function (cd) {
+      if (!cd) { say('The card could not be made here.'); return; }
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cd.cap).catch(function () { /* fine */ }); } catch (e) { /* fine */ }
+      const save = function () { const a = document.createElement('a'), url = URL.createObjectURL(cd.blob); a.href = url; a.download = cd.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); say(noteEl ? 'The card is saved as a picture, and the words for the post are on the clipboard: post both on Instagram.' : 'Card saved. Words copied.'); };
+      let file = null; try { file = new File([cd.blob], cd.name, { type: 'image/png' }); } catch (e) { /* no File here */ }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: pl.game + ' - ' + pl.name, text: cd.cap }).then(function () { say(noteEl ? 'Shared. The words for the post are also on the clipboard.' : 'Shared.'); }, function (e) { if (!e || e.name !== 'AbortError') save(); });
+      else save();
+    };
+    if (A.card && A.card.key === cardKey(pl)) give(A.card); else makeCard(pl, give);
   }
 
   /* ---- coins: where a game waits near the point in view ---- */
@@ -298,11 +718,11 @@ function createArcade(globe, O) {
   const coins = [];                                  /* { key, id, venue, el } */
   function setCoins(list) {
     const keep = {}; list.forEach(function (c) { keep[c.key] = c; });
-    for (let i = coins.length - 1; i >= 0; i--) if (!keep[coins[i].key]) { coins[i].el.remove(); coins.splice(i, 1); } else { coins[i].venue = keep[coins[i].key].venue; delete keep[coins[i].key]; }
+    for (let i = coins.length - 1; i >= 0; i--) if (!keep[coins[i].key] || keep[coins[i].key].id !== coins[i].id) { coins[i].el.remove(); coins.splice(i, 1); } else { coins[i].venue = keep[coins[i].key].venue; delete keep[coins[i].key]; }
     Object.keys(keep).forEach(function (k) {
       const c = keep[k], b = document.createElement('button'); b.className = 'coin'; b.style.backgroundImage = 'url(' + icon(ARC.games[c.id].icon) + ')';
       b.setAttribute('aria-label', 'Play ' + ARC.games[c.id].title + (c.venue.name ? ' at ' + c.venue.name : '')); b.title = ARC.games[c.id].title;
-      b.addEventListener('click', function () { start(c.id, c.venue); }); coinBox.appendChild(b); c.el = b; coins.push(c);
+      b.addEventListener('click', function () { start(c.id, c.venue, c.key); }); coinBox.appendChild(b); c.el = b; coins.push(c);
     });
   }
   function look() {                                  /* which games wait around the point in view */
@@ -310,13 +730,13 @@ function createArcade(globe, O) {
     const near = function (lon, lat) { return Math.hypot((((lon - v.lon) % 360 + 540) % 360 - 180) * Math.cos(v.lat * DEG), lat - v.lat) * 111195; };
     ARC.venues(globe, v, near, b).forEach(function (c) { list.push(c); });
     list.sort(function (p, q) { return p.d - q.d; });
-    const pick = [], per = {}; list.forEach(function (c) { const k = ARC.games[c.id].icon; per[k] = (per[k] || 0) + 1; if (per[k] <= (k === 'paddle' ? 2 : 1) && pick.length < 5) pick.push(c); });   /* the nearest of each kind; two landmarks at most */
-    setCoins(pick); list.length = 0; pick.forEach(function (c) { list.push(c); });
+    const pick = [], per = {}; list.forEach(function (c) { const k = ARC.games[c.id].icon; per[k] = (per[k] || 0) + 1; if (per[k] <= (k === 'paddle' ? 2 : 1) && pick.length < 9) pick.push(c); });   /* the nearest of each kind; two landmarks at most; a campus can have many kinds */
+    setCoins(pick);
     if (A.pending) {
       /* a flight from far away ends at the imagery: once the street map has started, go on down to where the game waits */
       if (!v.fly && near(A.pending.lon, A.pending.lat) < 6000 && v.goal.range > A.pending.range * 1.05) v.goal.range = A.pending.range;
-      const want = A.pending, hit = list.filter(function (c) { return c.id === want.id || (want.kind && ARC.games[c.id].icon === want.kind); })[0];
-      if (hit && near(want.lon, want.lat) < 3000 && !v.fly) start(want.id && ARC.games[want.id] && hit.id !== want.id && ARC.games[want.id].icon === ARC.games[hit.id].icon ? want.id : hit.id, hit.venue);
+      const want = A.pending, kind = function (c) { return c.id === want.id || ARC.games[c.id].icon === want.kind; }, hit = (want.pid ? list.filter(function (c) { return c.venue.pid === want.pid; })[0] : null) || list.filter(kind)[0];
+      if (hit && near(want.lon, want.lat) < 3000 && !v.fly) (A.on ? begin : start)(ARC.games[want.id] && hit.id !== want.id && ARC.games[want.id].icon === ARC.games[hit.id].icon ? want.id : hit.id, hit.venue, hit.key);
       else if (performance.now() > want.until) A.pending = null;
     }
   }
@@ -330,29 +750,41 @@ function createArcade(globe, O) {
   };
 
   /* ---- the list of places: fly to one and the game starts when it has loaded ---- */
-  function go(f) {
-    closeMenu(); A.pending = { id: f[0], kind: ARC.games[f[0]].icon, lon: f[2], lat: f[3], range: f[4] || 0.0006, until: performance.now() + 60000 };
-    globe.view.auto = false; globe.flyTo(f[2], f[3], f[4] || 0.0006, {});
+  function go(p, wait) {
+    closeMenu(); const r = p.range || (ARC.games[p.g].icon === 'pilot' ? 0.002 : 0.0006);
+    A.pending = { id: p.g, kind: ARC.games[p.g].icon, pid: p.id, lon: p.lon, lat: p.lat, range: r, until: performance.now() + (wait || 60000) };
+    globe.view.auto = false; globe.flyTo(p.lon, p.lat, r, {});
   }
-  function closeMenu() { if (!A.on) { ui.hidden = true; ui.textContent = ''; } }
+  function play(q) {                                  /* a link to a place: its name in the list, or a game and a point (pilot@126.44,37.46) */
+    const p = ARC.places.filter(function (x) { return x.id === q; })[0]; if (p) { go(p); return true; }
+    const m = /^([a-z0-9]+)@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(q || ''); if (!m || !ARC.games[m[1]] || Math.abs(+m[3]) > 85 || Math.abs(+m[2]) > 180) return false;
+    go({ g: m[1], lon: +m[2], lat: +m[3] }); return true;
+  }
+  function info(p) { return { id: p.id, n: p.n || arcStages(p.id), tag: arcTag(p.id), gid: p.g, game: ARC.games[p.g].title, name: p.name, lon: p.lon, lat: p.lat, listed: true }; }
+  function closeMenu() { if (!A.on) { ui.hidden = true; ui.textContent = ''; A.panel = false; } }
   function openMenu() {
-    if (A.on) return; ui.hidden = false; ui.textContent = '';
-    const box = document.createElement('div'); box.className = 'arc-list'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Arcade');
-    const h = document.createElement('h2'); h.append('ARCADE'); const x = document.createElement('button'); x.className = 'arc-btn'; x.style.marginTop = '0'; x.textContent = '×'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
-    const shown = {};                                /* the best score of a game stands on its first line */
-    ARC.featured.forEach(function (f) {
-      const b = document.createElement('button'), g = ARC.games[f[0]], t = store.tables[f[0]], n = document.createElement('span'), s = document.createElement('b');
-      n.textContent = g.title + ' · ' + f[1]; s.textContent = t && t.length && !shown[f[0]] ? '@' + t[0].n + ' ' + t[0].s : '▶'; shown[f[0]] = true; b.appendChild(n); b.appendChild(s); b.addEventListener('click', function () { go(f); }); box.appendChild(b);
-    });
-    const note = document.createElement('p'); note.style.cssText = 'margin:10px 0 0;font:500 11px var(--f-sans);color:#9fb6d4'; note.textContent = 'Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. Scores stay in this browser.' + (store.name ? ' You play as @' + store.name + '.' : ''); box.appendChild(note);
-    if (store.name) {                                /* a way to play under another name: scores already made keep the name they were made under */
-      const ch = document.createElement('button'); ch.className = 'arc-btn'; ch.textContent = 'Change name';
-      ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
+    if (A.on) return; ui.hidden = false; ui.textContent = ''; A.panel = false;
+    const box = el('div', 'arc-list'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Arcade');
+    const h = el('h2', null, 'ARCADE'), x = el('button', 'arc-btn', '×'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
+    const v0 = globe.view, here = { id: null, lon: v0.lon, lat: v0.lat }, nx = nextStop(here);
+    if (nx) {                                        /* the trip: from where the globe looks to the nearest game, and on from there */
+      const row = el('div', 'arc-row'), t = el('button', 'go trip'); t.appendChild(el('span', null, '✈ TRIP · nearest game: ' + nx.p.name)); t.appendChild(el('b', null, far(nx.km).toLowerCase()));
+      t.addEventListener('click', function () { store.trip = true; saveStore(); flyOn(here); }); row.appendChild(t); box.appendChild(row);
     }
-    ui.appendChild(box); const first = box.querySelector('h2 + button') || x; setTimeout(function () { first.focus(); }, 30);
+    ARC.places.forEach(function (p) {                  /* a place: the stage that is due there, and its board */
+      const pl = info(p), pr = store.places[p.id], row = el('div', 'arc-row'), b = el('button', 'go'), bd = el('button', 'brd', 'BOARD');
+      b.appendChild(el('span', null, pl.game + ' · ' + p.name)); b.appendChild(el('b', null, pr && pr.done && pr.k > pl.n ? 'ALL ' + pl.n : pr && pr.k > 1 ? 'ST ' + pr.k + '/' + pl.n : '▶'));
+      b.addEventListener('click', function () { go(p); }); bd.setAttribute('aria-label', 'Board of ' + p.name); bd.addEventListener('click', function () { openBoard(pl); }); row.appendChild(b); row.appendChild(bd); box.appendChild(row);
+    });
+    const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and the prize of the place with the last. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. The magnifier finds a place by its name and flies you there.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
+    if (store.name) {                                /* another name: the lines already on the boards of this browser go with it */
+      const ch = el('button', 'arc-btn', 'Change name'); ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
+    }
+    ui.appendChild(box); const first = box.querySelector('.go') || x; setTimeout(function () { first.focus(); }, 30);
   }
-  ui.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !A.on) closeMenu(); });
+  ui.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !A.on) { if (ui.querySelector('.arc-board')) closeBoard(); else closeMenu(); } });
 
+  K.icons = ICON;                                    /* games2.js adds the coins of its games */
   const ARC = arcadeGames(K, A);
-  return { start: start, stop: stop, openMenu: openMenu, state: A, games: ARC.games, kit: K, look: look, store: store, featured: ARC.featured };
+  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, lib: ARC, drawCard: drawCard, flyOn: flyOn, flyTo: flyTo, cruise: cruise, trip: trip, giftsOf: giftsOf };
 }

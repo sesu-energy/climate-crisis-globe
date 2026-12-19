@@ -66,6 +66,7 @@ const SOURCES = [
   ['NASA Global Imagery Browse Services (GIBS): Blue Marble shaded relief and bathymetry (500 m), Black Marble 2016 and Landsat Global WELD annual mosaic', 'https://nasa-gibs.github.io/gibs-api-docs/'],
   ['OpenStreetMap contributors: the data of the street map below the imagery (Open Database Licence)', 'https://www.openstreetmap.org/copyright'],
   ['OpenFreeMap: vector tiles of OpenStreetMap data in the OpenMapTiles schema', 'https://openfreemap.org/'],
+  ['GeoNames: the names and positions of the towns the search box finds (CC BY 4.0)', 'https://www.geonames.org/'],
   ['NASA Scientific Visualization Studio, Deep Star Maps 2020: the Milky Way background (Gaia DR2 stars, without the Hipparcos and Tycho stars)', 'https://svs.gsfc.nasa.gov/4851/'],
   ['Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991): the stars brighter than magnitude 6, as JSON by B. Wade (MIT)', 'https://github.com/brettonw/YaleBrightStarCatalog'],
   ['NASA Image and Video Library: the photographs in the stories (credits in each story)', 'https://images.nasa.gov/'],
@@ -251,6 +252,23 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     f.focus = (f.landShare < 0.15 || (f.reefKm < 200 && Math.abs(pl.lat) < 32)) ? 'coast' : pl.lat >= 58 ? 'north' : (f.ag >= 0.8 && f.pr <= -3) ? 'dry' : 'heat';
     return f;
   }
+  /* the figures of one place for the arcade's cards about the climate (src/facts.js writes the sentences): the same figures as the page's own readouts.
+     A place of the arcade's list carries its country in its name (x-kr-...), which gives the card about emissions */
+  function arcadeFigures(pl) {
+    const f = placeFacts(pl), tr = S.series.trend, pn = S.series.plan, iN = TODAY - Y0, iE = NALL - 1, T = tr.q50[iN], n = countries.years.length - 1;
+    let y22 = null; for (let k = iN; k <= iE; k++) if (tr.q50[k] >= 2.2) { y22 = Y0 + k; break; }
+    const m = /^[a-z]-([a-z]{2})-/.exec(pl.id || ''), cc = m ? m[1].toUpperCase() : null, a3 = cc && places.a3[cc], cn = a3 ? countries.countries.filter(function (k) { return k.iso === a3; })[0] : null;
+    let cname = null; if (cn) { try { cname = new Intl.DisplayNames(['en'], { type: 'region' }).of(cc); } catch (e) { cname = null; } }
+    return {
+      region: f.reg ? regionName(f.reg.n) : null, fac: f.fac, T: T, T2100t: tr.q50[iE], T2100p: pn.q50[iE], pr: f.pr, ag: f.ag, landShare: f.landShare, reefKm: f.reefKm, lat: pl.lat, tip: f.tip, reef: TIPS[2], focus: f.focus,
+      sl: { now: tr.sl[iN] / 10, lo: pn.sl[iE] / 10, hi: tr.sl[iE] / 10 }, ice: { now: tr.ice[iN], y22: y22, spared: pn.res.peak.q50 < 2.2 },
+      x15: { year: tr.res.cross15 || null, obs: OBS.x15, src: OBS.x15Src }, co2: { obs: OBS.co2, label: OBS.co2Label, src: OBS.co2Src },
+      heat: { now: pw(HEAT, T), end: pw(HEAT, tr.q50[iE]) }, budget: { left: BUDGET[15], rate: tr.net[iN], from: YN },
+      country: cn && cname ? { name: cname, mt: cn.e[n], share: cn.e[n] / countries.world[n], year: countries.last } : null
+    };
+  }
+  function arcadeFacts(pl) { return climateFacts(arcadeFigures(pl)); }
+  function arcadeTag(pl) { return climateTag(arcadeFigures(pl)); }      /* the two lines under the player while a stage is played */
   const place = findPlace(), pf = place ? placeFacts(place) : null;
   if (place) {
     try { place.name = place.cc ? new Intl.DisplayNames(['en'], { type: 'region' }).of(place.cc) : null; } catch (e) { place.name = place.cc; }
@@ -723,8 +741,45 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   if (!place) menu.querySelector('[data-act=here]').hidden = true;
 
   /* ---- the arcade: retro games on the map ---- */
-  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins') }) : null;
+  let ARC_API = '';                               /* the address of the board service of the arcade, once there is one */
+  /*PRIVATE*/ ARC_API = decodeURIComponent((/[?&]api=([^&#]+)/.exec(location.search) || ['', ''])[1]);
+  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag }) : null;
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
+  const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
+  if (playQ) setTimeout(function () { try { arcade.play(decodeURIComponent(playQ[1])); } catch (e) { /* an address that names no place */ } }, 2600);
+  /* ---- the search box: type the name of a city, a landmark, a stadium or a campus, and fly there. The places of the arcade are found at once
+     (in English or in Korean); the list of the world's larger towns is read when the box is first opened. A place with a game is flown to
+     as a trip is, and its game starts there; a town without one is simply flown to ---- */
+  const findBox = $('find'), findBtn = $('btn-find'), findQ = $('find-q'), findList = $('find-list'); let towns = null, townsAsked = false, findRows = [], findSel = 0;
+  function findFill() {
+    const q = findQ.value.trim(), places = arcade ? arcade.places.filter(function (p) { return !/^lab-/.test(p.id); }) : [], title = function (g) { return arcade && arcade.games[g] ? arcade.games[g].title : ''; };
+    findRows = q ? findPlaces(q, places, towns, 8, title) : []; findSel = 0; findList.textContent = '';
+    if (!findRows.length) { findList.appendChild(el('li', 'none', !q ? 'Try KAIST, Tokyo, Camp Nou or 서울' : towns ? 'Nothing by that name' : 'Nothing by that name among the games (the towns are still loading)')); return; }
+    findRows.forEach(function (r, i) {
+      const li = el('li', r.kind); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === 0)); li.appendChild(el('b', null, r.name)); li.appendChild(el('small', null, r.sub));
+      li.addEventListener('click', function () { findGo(r); }); findList.appendChild(li);
+    });
+  }
+  function findShow(on) {
+    findBox.hidden = !on; findBtn.setAttribute('aria-expanded', String(on)); if (!on) return; showMenu(false); findQ.value = ''; findFill(); setTimeout(function () { findQ.focus(); }, 20);
+    if (!townsAsked) { townsAsked = true; fetch(AP + 'data/cities.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.towns)) { towns = j.towns; if (!findBox.hidden) findFill(); } }).catch(function () { /* the places of the arcade can still be found */ }); }
+  }
+  function findGo(r) {
+    findShow(false); if (tour.on) endTour(false); closeStory(true);
+    if (r.kind === 'game' && arcade) arcade.flyTo(r.id); else if (arcade) arcade.cruise({ name: r.name, lon: r.lon, lat: r.lat }); else globe.flyTo(r.lon, r.lat, 0.0045);
+  }
+  if (findBtn && findBox) {
+    findBtn.addEventListener('click', function () { findShow(findBox.hidden); });
+    findQ.addEventListener('input', findFill);
+    findQ.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) return;      /* a syllable is still being put together: the keys belong to the input method */
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!findRows.length) return; findSel = (findSel + (e.key === 'ArrowDown' ? 1 : findRows.length - 1)) % findRows.length; Array.prototype.forEach.call(findList.children, function (li, i) { li.setAttribute('aria-selected', String(i === findSel)); if (i === findSel && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); }); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (findRows[findSel]) findGo(findRows[findSel]); }
+      else if (e.key === 'Escape') { findShow(false); findBtn.focus(); }
+    });
+    document.addEventListener('pointerdown', function (e) { if (!findBox.hidden && !(e.target.closest && (e.target.closest('#find') || e.target.closest('#btn-find')))) findShow(false); }, true);
+    window.addEventListener('keydown', function (e) { if (e.key === '/' && findBox.hidden && !document.body.classList.contains('arcade') && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { e.preventDefault(); findShow(true); } });
+  }
   document.addEventListener('pointerdown', function (e) { if (!(e.target.closest && e.target.closest('.tp'))) { hov.hidden = true; hoverAt = null; } }, true);
   function regionInfo(cx, cy) {
     const p = globe.pick(cx, cy); hoverAt = p ? [cx, cy] : null; if (!p) { hov.hidden = true; return; }

@@ -48,6 +48,19 @@ h1,h2,h3,p,dl{margin:0}
 #menu button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 12px;border-radius:8px;font:500 13.5px var(--f-sans);color:var(--text);display:flex;justify-content:space-between;gap:16px}
 #menu button:hover,#menu button:focus-visible{background:rgba(111,211,255,.14)}
 #menu button[aria-pressed="true"]::after{content:'✓';color:var(--accent)}
+/* the search box: a city, a landmark, a stadium or a campus by name */
+#btn-find{padding:7px 10px;line-height:1;display:inline-flex;align-items:center}
+#find{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(340px,92vw);background:rgba(6,10,16,.97);border:1px solid var(--rule);border-radius:12px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+#find[hidden]{display:none}
+#find input{all:unset;box-sizing:border-box;width:100%;padding:9px 12px;border-radius:8px;background:rgba(150,185,220,.1);font:500 14px var(--f-sans);color:var(--text)}
+#find input:focus{outline:1px solid rgba(111,211,255,.6)}
+#find input::placeholder{color:var(--faint)}
+#find ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px;max-height:min(52vh,360px);overflow-y:auto;scrollbar-width:thin}
+#find li{padding:8px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;font:500 13.5px var(--f-sans);color:var(--text)}
+#find li b{font-weight:500} #find li.game b::before{content:'▶ ';color:var(--accent);font-size:10px}
+#find li small{color:var(--muted);font:400 11px var(--f-mono);white-space:nowrap}
+#find li[aria-selected="true"],#find li:hover{background:rgba(111,211,255,.14)}
+#find li.none{color:var(--faint);cursor:default;font-weight:400;font-size:12.5px} #find li.none:hover{background:none}
 body.quiet .brand p,body.quiet #btn-left,body.quiet #btn-right,body.quiet #btn-methods{display:none!important}
 body.quiet:not(.show-layers) #layers,body.quiet:not(.show-layers) #flowkey,body.quiet:not(.show-layers) #templegend{display:none!important}
 body.quiet:not(.show-here) #here{display:none!important}
@@ -76,6 +89,44 @@ body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
 .arc-list .arc-btn{all:unset;box-sizing:border-box;display:inline-block;width:auto;cursor:pointer;margin-top:8px;font:700 11px var(--f-mono);color:#ffe7b5;border:2px solid #ffe7b5;padding:3px 9px}
 .arc-list .arc-btn:hover,.arc-list .arc-btn:focus-visible{background:rgba(255,231,181,.16)}
 .arc-list .arc-name{margin-top:8px;font-size:16px;padding:8px 10px;border-width:2px;box-shadow:none}
+.arc-row{display:flex;align-items:stretch;border-bottom:1px dashed rgba(255,231,181,.25)}
+.arc-row button{border-bottom:0}
+.arc-row .go{flex:1;min-width:0}
+.arc-row .go span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arc-row .brd{width:auto;flex:none;font-size:10px;letter-spacing:.08em;color:#ffe7b5;padding:9px 6px}
+.arc-note{margin:10px 0 0;font:500 11px/1.45 var(--f-sans);color:#9fb6d4}
+.arc-sub{margin:-4px 0 8px;font:600 11px var(--f-mono);color:#7fe0ff}
+.arc-board{width:min(460px,92vw);box-sizing:border-box}
+.arc-rows{list-style:none;margin:0;padding:0;max-height:38vh;overflow:auto;border-top:1px dashed rgba(255,231,181,.25)}
+.arc-rows li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto auto;gap:2px 10px;align-items:baseline;padding:7px 4px;border-bottom:1px dashed rgba(255,231,181,.25)}
+.arc-rows li.me{background:rgba(255,215,106,.12)}
+.arc-rows li.none{display:block;color:#9fb6d4;font:500 12px var(--f-sans)}
+.arc-rows .rk{color:#9fb6d4}
+.arc-rows .nm{color:#ffe7b5;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.arc-rows a.nm{border-bottom:1px solid rgba(255,231,181,.5)}
+.arc-rows .sc{color:#fff;font-weight:700;text-align:right}
+.arc-rows .sg{color:#7fe0ff;font-size:11px;text-align:right}
+.arc-rows .ms{grid-column:2/-1;color:#cfe0f5;font:500 12px var(--f-sans);overflow-wrap:anywhere}
+.arc-say{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;color:#ffe7b5;font-weight:700}
+.arc-say input{all:unset;box-sizing:border-box;font:600 13px var(--f-mono);color:#fff;border-bottom:2px solid #7fe0ff;padding:3px 2px}
+.arc-say .n{width:20ch;max-width:60%}
+.arc-say .m{flex:1 1 100%;font-family:var(--f-sans)}
+.arc-say .arc-btn,.arc-acts .arc-btn{margin-top:0}
+.arc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.arc-acts a.arc-btn{text-decoration:none}
+.arc-list .arc-btn:disabled{opacity:.4;cursor:default}
+.arc-bar{position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+.arc-bar button{all:unset;cursor:pointer;font:700 13px var(--f-mono);letter-spacing:.06em;color:#ffe7b5;background:rgba(6,10,16,.9);border:2px solid #ffe7b5;padding:8px 14px;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
+.arc-bar button:hover,.arc-bar button:focus-visible{background:#ffe7b5;color:#060a10}
+.arc-bar button.on{background:#7dff9b;border-color:#7dff9b;color:#060a10}
+.arc-row .trip span{color:#7dff9b}
+.arc-fact{position:absolute;left:50%;bottom:max(46px,9vh);transform:translateX(-50%);width:min(560px,92vw);box-sizing:border-box;background:rgba(6,10,16,.93);border:2px solid #7dff9b;box-shadow:4px 4px 0 rgba(0,0,0,.6);padding:10px 14px 9px;color:#eaf2fb;font:500 14px/1.45 var(--f-sans)}
+#arcui>.arc-fact{pointer-events:none}
+.arc-fact .k{font:700 11px var(--f-mono);letter-spacing:.1em;color:#7dff9b;margin-bottom:3px}
+.arc-fact p{margin:0}
+.arc-fact b{color:#ffd76a;font-weight:700}
+.arc-fact small{display:block;margin-top:5px;font:500 10.5px/1.3 var(--f-sans);color:#8fa6c4}
+@media (max-height:520px){.arc-fact{bottom:8px;font-size:12px;padding:7px 10px}.arc-fact small{display:none}}
 body.arcade #top,body.arcade #time,body.arcade #mini,body.arcade #markers,body.arcade #here,body.arcade #story,body.arcade #coins,body.arcade #hint,body.arcade #flowkey,body.arcade #templegend,body.arcade aside{opacity:0!important;pointer-events:none!important;visibility:hidden}
 body.arcade #lbl{opacity:.0}
 /* in a game the map's credit moves to the bottom edge, one short line, out of the way of the play */
@@ -136,6 +187,7 @@ body #top{padding-right:144px}
     <button class="btn only-narrow" id="btn-right" aria-controls="right" aria-expanded="false">Readouts</button>
     <button class="btn tour" id="btn-tour" aria-pressed="false">▶ Tour</button>
     <button class="btn" id="btn-methods">Methods<span class="wide"> &amp; sources</span></button>
+    <button class="btn" id="btn-find" aria-haspopup="true" aria-expanded="false" aria-controls="find" aria-label="Find a place" title="Find a place ( / )"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.6" cy="6.6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 10l4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
     <button class="btn" id="btn-menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu">☰</button>
     <div id="menu" hidden>
       <button data-act="left">Pathway &amp; levers</button>
@@ -145,6 +197,10 @@ body #top{padding-right:144px}
       <button data-act="arcade">Arcade</button>
       <button data-act="methods">Methods &amp; sources</button>
       <button data-act="full" aria-pressed="false">Show all panels</button>
+    </div>
+    <div id="find" role="search" hidden>
+      <input id="find-q" type="search" placeholder="City, landmark, stadium, campus" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a place and fly there" aria-controls="find-list">
+      <ul id="find-list" role="listbox" aria-label="Places"></ul>
     </div>
   </div>
 </header>
@@ -500,9 +556,12 @@ window.addEventListener('error', function (e) {
     <h3>Satellite imagery, street map, sky and stories</h3>
     <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000, with some seams and colour fringes from its source scenes; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
     <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
-    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in your browser’s language where the data have them. First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and the ground itself is flat. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. Coins on the map and the Arcade entry of the menu open small retro games that are played on the map itself: a wide landmark becomes the paddle of a brick game or the gun of a shooting game, a street grid carries a Sudoku, an airport a flight around its runway, a launch pad an artillery duel, and the Sphere in Las Vegas a climb and a dive. The names and scores stay in your browser. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
+    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in English where the data have them and otherwise in Latin letters (<code>?lang=ko</code> in the address asks for another language). First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and the ground itself is flat. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is the Milky Way background of NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio: the light of the Gaia DR2 stars, drawn by the studio without the brighter Hipparcos and Tycho stars. The stars brighter than magnitude 6 are drawn over it from the Yale Bright Star Catalogue, and the sky is turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
+    <h3>Arcade and search</h3>
+    <p>Coins on the map, the Arcade entry of the menu and the magnifier lead to small retro games that are played on the map itself, each at a place it suits: a wide landmark becomes the paddle of a brick game or the gun of a shooting game, a street grid carries a Sudoku, an airport a flight around its runway, a launch pad an artillery duel, the Sphere in Las Vegas a climb and a dive, and a campus pond a fishing float. They are games: their points measure nothing about the climate. Every place has a ladder of 10 to 20 stages. The card that follows a cleared stage and the two lines under what you steer hold no figure of their own: each is written from what this page already works out for that place, or for the world, and then it says so.</p>
+    <p>The stage you reached, your totals and your souvenirs are kept in your browser. <!--BOARDS:The boards are shared. When a run ends, the name you chose, your total, the stage you reached and the line you wrote are sent to a small service kept by SESU and shown to everyone on the board of that place; without a name nothing is sent. No account is needed, and nobody checks that a name is the player’s own. The service keeps no address of a visitor: it holds a count of the day’s writes under a hash, deleted after two days. A score is reckoned in your browser, so a board is no proof of a record. SESU can take a line off a board on request.:BOARDS--><!--LOCAL:Names and scores stay in your browser too.:LOCAL--> The magnifier finds a place by its name in lists the page carries itself, the places of the arcade and about 3,100 towns from GeoNames; what you type there is not sent anywhere.</p>
     <h3>Climate engine</h3>
     <p>The page runs the equations of FaIR v2.2.5 for carbon dioxide, methane, nitrous oxide, aerosols, ozone and a three-layer energy balance, with the fair-calibrate v1.4.1 ensemble: 841 parameter sets constrained to observed warming, ocean heat uptake and the IPCC AR6 assessed ranges. In this ensemble the equilibrium climate sensitivity is 3.0 °C (5–95%: 2.0–5.0) and the transient response 1.8 °C (1.3–2.4). Halogenated gases, solar and volcanic forcing are prescribed from full FaIR runs.</p>
     <p>The browser engine was checked against FaIR itself for the three preset pathways. Member by member, temperatures in 2050 and 2100 differ by less than 0.001 °C, and the ensemble percentiles agree within 0.004 °C in every year.</p>
@@ -533,7 +592,7 @@ window.addEventListener('error', function (e) {
     <h3>Sources</h3>
     <ul id="sources"></ul>
     <h3>Your starting view</h3>
-    <p>The page reads the time zone set on your device, for example Asia/Ulaanbaatar, and looks it up in its own table to guess the country you are in. It centres the globe there and opens on what matters most at that place: sea level and coral reefs for small islands and reef coasts, Arctic sea ice for the far north, rainfall where the models agree it dries, and heat everywhere else. The lookup runs in your browser. Nothing about you is sent or stored. The numbers in the card use the same regional factors as the map; sea level is the global mean. To open on another place add <code>?place=TV</code> (a country code) or <code>?place=47.9,106.9</code> to the address, or <code>?place=off</code> to switch this off.</p>
+    <p>The page reads the time zone set on your device, for example Asia/Ulaanbaatar, and looks it up in its own table to guess the country you are in. It centres the globe there and opens on what matters most at that place: sea level and coral reefs for small islands and reef coasts, Arctic sea ice for the far north, rainfall where the models agree it dries, and heat everywhere else. The lookup runs in your browser; it sends and stores nothing about you. The numbers in the card use the same regional factors as the map; sea level is the global mean. To open on another place add <code>?place=TV</code> (a country code) or <code>?place=47.9,106.9</code> to the address, or <code>?place=off</code> to switch this off.</p>
     <h3>About</h3>
     <p>Climate Crisis Globe is published by <a href="https://sesu.ai" target="_blank" rel="noopener">SESU</a>. <!--PUBLIC:The code is open under the Apache-2.0 licence at <a href="https://github.com/sesu-energy/climate-crisis-globe" target="_blank" rel="noopener">github.com/sesu-energy/climate-crisis-globe</a>. :PUBLIC-->Research with Claude, AI researcher (Anthropic’s AI model). The climate engine follows FaIR v2.2.5 and is checked against it member by member.</p>
   </div>
