@@ -2966,6 +2966,7 @@ function findPlaces(q, places, cities, n, title) {
     if (out.some(function (r) { return r.id === p.id; }) || findKm(town.lon, town.lat, p.lon, p.lat) > 45) return; out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, s: town.s - 1 - findKm(town.lon, town.lat, p.lon, p.lat) / 100 });
   });
   out.sort(function (a, b) { return b.s - a.s || (a.name < b.name ? -1 : 1); });
+  if (out.length && out[0].s >= 58) return out.filter(function (r) { return r.s >= 45; }).slice(0, n);      /* where something answers well, what only holds the letters somewhere inside a word is left out */
   return out.slice(0, n);
 }
 
@@ -3250,6 +3251,7 @@ function createArcade(globe, O) {
   function saveStore() { try { localStorage.setItem('ccg.arcade.v2', JSON.stringify(store)); } catch (e) { /* fine */ } }
   K.best = function (pid) { const p = store.places[pid]; return p ? p.hs || 0 : 0; };
   const fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
+  const far = function (km) { return km >= 1 ? fmt(km) + ' KM' : Math.max(10, Math.round(km * 100) * 10) + ' M'; };      /* how far: a short hop across a campus is said in metres */
 
   /* ---- the shared boards: O.api is the address of the board service (server/worker.js). Without it a board is this browser's own.
      To keep the service light a board is read at most once a minute, and a line is sent only when a run has ended, when it is better than
@@ -3410,7 +3412,7 @@ function createArcade(globe, O) {
   function choice() {                                 /* a stage is cleared: stay for the next one, or fly on */
     const nx = A.next; if (!nx) { bar(null); layout(); return; } const away = store.trip === true;
     bar([['STAGE ' + (A.lv.k + 1) + ' HERE', function () { store.trip = false; saveStore(); stage(); }, !away],
-      ['FLY ON ✈ ' + nx.p.name + ' · ' + fmt(nx.km) + ' KM', function () { store.trip = true; saveStore(); flyOn(A.place); }, away]]);
+      ['FLY ON ✈ ' + nx.p.name + ' · ' + far(nx.km), function () { store.trip = true; saveStore(); flyOn(A.place); }, away]]);
     layout();
   }
   function layout() {                                 /* the card about the climate stands above the row of buttons; where its top is decides how much room the souvenir has */
@@ -3529,18 +3531,18 @@ function createArcade(globe, O) {
       if (A.tick % 20 === 0) look();
       if (A.phase === 'trip') {                        /* (look may just have found the game and begun the run) */
         const to = A.to; plane();
-        card([['NEXT STOP', '#7dff9b', small], [to.p.name, '#fff', u], [to.pl.game + '   ' + fmt(to.km) + ' KM', '#9fb6d4', small],
+        card([['NEXT STOP', '#7dff9b', small], [to.p.name, '#fff', u], [to.pl.game + '   ' + far(to.km), '#9fb6d4', small],
           [(globe.view.fly || A.t < 3 ? 'FLYING' : 'LOOKING FOR THE GAME') + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', small]], Math.max(K.top + 6, K.H * 0.09));
         if (!A.pending) { trip.miss++; if (trip.miss > 3 || !flyOn(to.pl, true)) { stop(); return; } }   /* no game could be made ready there: on to the place after it */
       }
     } else if (A.phase === 'cruise') {                 /* a flight to a town without a game: it ends when the globe has arrived */
-      plane(); card([['FLYING TO', '#7dff9b', small], [A.to.p.name, '#fff', u], [fmt(A.to.km) + ' KM', '#9fb6d4', small]], Math.max(K.top + 6, K.H * 0.09));
+      plane(); card([['FLYING TO', '#7dff9b', small], [A.to.p.name, '#fff', u], [far(A.to.km), '#9fb6d4', small]], Math.max(K.top + 6, K.H * 0.09));
       if ((!globe.view.fly && A.t > 1.2) || A.t > 25) { stop(); return; }
     } else if (A.phase === 'fly') {
       const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
       K.dim(0.38);
       const rows = [[A.game.title, '#ffe7b5', u + 2], [A.place.name, '#9fb6d4', u], [A.game.how, '#dfe9f7', small], ['STAGE ' + A.lv.k + ' OF ' + A.lv.n + (A.prog.s ? '   TOTAL ' + fmt(A.prog.s) : ''), '#ffd76a', small]];
-      if (trip.n > 0) rows.push(['TRIP: ' + trip.n + (trip.n > 1 ? ' FLIGHTS' : ' FLIGHT') + '   ' + fmt(trip.km) + ' KM', '#7dff9b', small]);
+      if (trip.n > 0) rows.push(['TRIP: ' + trip.n + (trip.n > 1 ? ' FLIGHTS' : ' FLIGHT') + '   ' + far(trip.km), '#7dff9b', small]);
       rows.push([A.readyT > 0.25 ? (blink ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]);
       card(rows, A.factOn ? Math.max(K.top + 6, K.H * 0.09) : null);                 /* raised when a card about the climate stands below it */
       if (A.readyT > 0.25 && (K.hits.a || K.ptr.tap)) stage();
@@ -3738,7 +3740,7 @@ function createArcade(globe, O) {
     const h = el('h2', null, 'ARCADE'), x = el('button', 'arc-btn', '×'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
     const v0 = globe.view, here = { id: null, lon: v0.lon, lat: v0.lat }, nx = nextStop(here);
     if (nx) {                                        /* the trip: from where the globe looks to the nearest game, and on from there */
-      const row = el('div', 'arc-row'), t = el('button', 'go trip'); t.appendChild(el('span', null, '✈ TRIP · nearest game: ' + nx.p.name)); t.appendChild(el('b', null, fmt(nx.km) + ' km'));
+      const row = el('div', 'arc-row'), t = el('button', 'go trip'); t.appendChild(el('span', null, '✈ TRIP · nearest game: ' + nx.p.name)); t.appendChild(el('b', null, far(nx.km).toLowerCase()));
       t.addEventListener('click', function () { store.trip = true; saveStore(); flyOn(here); }); row.appendChild(t); box.appendChild(row);
     }
     ARC.places.forEach(function (p) {                  /* a place: the stage that is due there, and its board */
