@@ -54,6 +54,8 @@ body.quiet:not(.show-layers) #layers,body.quiet:not(.show-layers) #flowkey,body.
 body.quiet:not(.show-here) #here{display:none!important}
 body.quiet .tp span{display:none} body.quiet .tp:hover span,body.quiet .tp:focus span{display:inline}
 body.quiet .em{display:none!important} body.quiet .you span{display:none}
+/* with the subtitle gone the head is one line: above phone width the buttons stay on it, to the left of the logo */
+@media (min-width:641px){body.quiet .brand{flex-basis:auto;padding-right:0} body.quiet .actions{margin-left:auto;margin-right:128px}}
 /* the arcade: a pixel canvas over the map, coins where a game waits */
 #arc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;outline:none;image-rendering:pixelated}
 body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
@@ -72,6 +74,9 @@ body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
 .arc-list button{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:14px;width:100%;cursor:pointer;padding:9px 8px;border-bottom:1px dashed rgba(255,231,181,.25)}
 .arc-list button:hover,.arc-list button:focus-visible{background:rgba(255,231,181,.12)}
 .arc-list b{color:#7fe0ff;font-weight:700}
+.arc-list .arc-btn{all:unset;box-sizing:border-box;display:inline-block;width:auto;cursor:pointer;margin-top:8px;font:700 11px var(--f-mono);color:#ffe7b5;border:2px solid #ffe7b5;padding:3px 9px}
+.arc-list .arc-btn:hover,.arc-list .arc-btn:focus-visible{background:rgba(255,231,181,.16)}
+.arc-list .arc-name{margin-top:8px;font-size:16px;padding:8px 10px;border-width:2px;box-shadow:none}
 body.arcade #top,body.arcade #time,body.arcade #mini,body.arcade #markers,body.arcade #here,body.arcade #story,body.arcade #coins,body.arcade #hint,body.arcade #flowkey,body.arcade #templegend,body.arcade aside{opacity:0!important;pointer-events:none!important;visibility:hidden}
 body.arcade #lbl{opacity:.0}
 /* in a game the map's credit moves to the bottom edge, one short line, out of the way of the play */
@@ -2997,10 +3002,14 @@ function createArcade(globe, O) {
   function record() {
     const s = A.final; if (s > 0) { const e = { n: store.name || 'PLAYER', s: s, v: A.venue.name || '', t: Date.now() }; store.tables[A.id] = arcAdd(store.tables[A.id], e); A.rank = store.tables[A.id].indexOf(e); saveStore(); }
   }
+  function nameForm(done) {                           /* '@' and a field for the name; the name is cleaned before it is kept */
+    const f = document.createElement('form'); f.className = 'arc-name'; f.append('@'); const i = document.createElement('input'); i.maxLength = 12; i.value = store.name || ''; i.setAttribute('aria-label', 'Your name for the score table'); i.autocomplete = 'off'; i.spellcheck = false; f.appendChild(i);
+    const b = document.createElement('button'); b.className = 'arc-x arc-btn'; b.style.position = 'static'; b.style.marginTop = '0'; b.textContent = 'OK'; f.appendChild(b); setTimeout(function () { i.focus(); i.select(); }, 30);
+    f.addEventListener('submit', function (e) { e.preventDefault(); store.name = arcName(i.value); saveStore(); f.remove(); done(); });
+    return f;
+  }
   function askName() {
-    A.asked = true; const f = document.createElement('form'); f.className = 'arc-name'; f.append('@'); const i = document.createElement('input'); i.maxLength = 12; i.setAttribute('aria-label', 'Your name for the score table'); i.autocomplete = 'off'; i.spellcheck = false; f.appendChild(i);
-    const b = document.createElement('button'); b.className = 'arc-x'; b.style.position = 'static'; b.textContent = 'OK'; f.appendChild(b); ui.appendChild(f); setTimeout(function () { i.focus(); }, 30);
-    f.addEventListener('submit', function (e) { e.preventDefault(); store.name = arcName(i.value); saveStore(); f.remove(); A.asked = false; record(); try { cv.focus({ preventScroll: true }); } catch (x) { /* fine */ } });
+    A.asked = true; ui.appendChild(nameForm(function () { A.asked = false; record(); try { cv.focus({ preventScroll: true }); } catch (x) { /* fine */ } }));
   }
   function card(lines, y) {                           /* a box of lines in the middle of the screen */
     const u = K.u; let w = 0; lines.forEach(function (l) { w = Math.max(w, K.width(arcPlain(l[0].toUpperCase()) ? l[0].toUpperCase() : l[0], l[2] || u)); });
@@ -3100,13 +3109,18 @@ function createArcade(globe, O) {
   function openMenu() {
     if (A.on) return; ui.hidden = false; ui.textContent = '';
     const box = document.createElement('div'); box.className = 'arc-list'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Arcade');
-    const h = document.createElement('h2'); h.append('ARCADE'); const x = document.createElement('button'); x.className = 'arc-x'; x.style.position = 'static'; x.textContent = '×'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
+    const h = document.createElement('h2'); h.append('ARCADE'); const x = document.createElement('button'); x.className = 'arc-btn'; x.style.marginTop = '0'; x.textContent = '×'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
+    const shown = {};                                /* the best score of a game stands on its first line */
     ARC.featured.forEach(function (f) {
       const b = document.createElement('button'), g = ARC.games[f[0]], t = store.tables[f[0]], n = document.createElement('span'), s = document.createElement('b');
-      n.textContent = g.title + ' · ' + f[1]; s.textContent = t && t.length ? '@' + t[0].n + ' ' + t[0].s : '▶'; b.appendChild(n); b.appendChild(s); b.addEventListener('click', function () { go(f); }); box.appendChild(b);
+      n.textContent = g.title + ' · ' + f[1]; s.textContent = t && t.length && !shown[f[0]] ? '@' + t[0].n + ' ' + t[0].s : '▶'; shown[f[0]] = true; b.appendChild(n); b.appendChild(s); b.addEventListener('click', function () { go(f); }); box.appendChild(b);
     });
     const note = document.createElement('p'); note.style.cssText = 'margin:10px 0 0;font:500 11px var(--f-sans);color:#9fb6d4'; note.textContent = 'Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. Scores stay in this browser.' + (store.name ? ' You play as @' + store.name + '.' : ''); box.appendChild(note);
-    ui.appendChild(box); const first = box.querySelector('button + button') || x; setTimeout(function () { first.focus(); }, 30);
+    if (store.name) {                                /* a way to play under another name: scores already made keep the name they were made under */
+      const ch = document.createElement('button'); ch.className = 'arc-btn'; ch.textContent = 'Change name';
+      ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
+    }
+    ui.appendChild(box); const first = box.querySelector('h2 + button') || x; setTimeout(function () { first.focus(); }, 30);
   }
   ui.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !A.on) closeMenu(); });
 
