@@ -112,7 +112,7 @@ function streetKit() {
   const GREEN = { wood: 1, grass: 1, wetland: 1 }, GREENUSE = { cemetery: 1, pitch: 1, playground: 1, zoo: 1 }, INST = { school: 1, university: 1, college: 1, hospital: 1, kindergarten: 1, library: 1 };
   /* Landmarks: a point of interest whose name the map carries in many languages is a place the world knows. These kinds may be named
      as landmarks; the second list may also lend their fame to the building they stand in, which is then drawn in a warmer colour. */
-  const LMARK = { attraction: 1.1, castle: 1.3, monument: 1, museum: 1.1, town_hall: 1.1, stadium: 1.2, zoo: 1, theme_park: 1.1, park: 0.9, place_of_worship: 1, theatre: 0.8, art_gallery: 0.8, college: 0.7, library: 0.9,
+  const LMARK = { attraction: 1.1, castle: 1.3, monument: 1, museum: 1.1, town_hall: 0.9, stadium: 1.2, zoo: 1, theme_park: 1.1, park: 0.9, place_of_worship: 1, theatre: 0.8, art_gallery: 0.8, college: 0.7, library: 0.9,
     railway: 0.6, aerialway: 0.8, harbor: 0.8, cemetery: 0.6, cinema: 0.6, garden: 0.7, aquarium: 1, lodging: 0.5, hospital: 0.8 };   /* how much each kind counts when the best known are chosen */
   const LBUILD = { attraction: 1, castle: 1, monument: 1, museum: 1, town_hall: 1, stadium: 1, place_of_worship: 1, theatre: 1, art_gallery: 1, library: 1, cinema: 1, aquarium: 1, lodging: 1, railway: 1 };
   function emptyTile(z, x, y) {
