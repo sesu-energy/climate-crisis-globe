@@ -1,4 +1,4 @@
-# The board service of the arcade. Fill in database_id after `wrangler d1 create ccg-arcade` (see README.md in this folder).
+# The board service of the arcade (see README.md in this folder). The database ccg-arcade exists in the owner's account, with the tables of schema.sql.
 name = "ccg-arcade"
 main = "worker.js"
 compatibility_date = "2026-11-01"
@@ -6,7 +6,7 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "ccg-arcade"
-database_id = "PUT-THE-ID-HERE"
+database_id = "8bcba0f4-e2a6-4deb-a7a3-9eab6b2dd459"
 
 [vars]
 # more origins the page may be served from (comma-separated), and more words that never go on a board

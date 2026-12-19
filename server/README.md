@@ -31,15 +31,16 @@ carries some tens of thousands of new lines a day.
 
 ## Deploying it
 
+The database exists already (ccg-arcade, in the owner's Cloudflare account, with the tables of `schema.sql`; its id is in
+`wrangler.toml`). What is left is the Worker itself:
+
 ```sh
 npm install -g wrangler
 wrangler login                                   # the owner's own Cloudflare account
 cd server
-wrangler d1 create ccg-arcade                    # prints a database_id: put it in wrangler.toml
-wrangler d1 execute ccg-arcade --remote --file=schema.sql
+wrangler deploy                                  # prints the address, https://ccg-arcade.<account>.workers.dev
 wrangler secret put ADMIN_KEY                    # a long random text; needed to take a line off a board
 wrangler secret put SALT                         # another long random text
-wrangler deploy                                  # prints the address, https://ccg-arcade.<account>.workers.dev
 ```
 
 Then put that address in `src/app.js` (`ARC_API`), build and publish the site. A route such as `arcade.sesu.ai` can be set
