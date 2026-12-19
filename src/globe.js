@@ -1003,15 +1003,17 @@ function createGlobe(canvas, A, stageEl) {
      other building of the cells near that point. A mesh is stored relative to the centre of its tile, like the ground patch, so
      it holds to millimetres; it rises from the map when it arrives and sinks back when the view pulls away. */
   const B3_ON = 0.0021, B3_FULL = 0.0013, B3_NEAR = 0.00065, B3_JOBS = SMALL ? 2 : 4, B3_BUDGET = SMALL ? 16000 : 45000, B3_POINTS = SMALL ? 260000 : 1500000;
-  const b3 = { items: new Map(), G: 0, tick: 0, pass: 0, jobs: 0, verts: 0, shown: 0, queue: [], cellAvg: 9000, cells: 0 };
-  const b3U = { uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() } };
+  const b3 = { items: new Map(), G: 0, tick: 0, pass: 0, jobs: 0, verts: 0, shown: 0, queue: [], cellAvg: 9000, cells: 0, flat: 1, flatTo: 1 };
+  const b3U = { uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() }, uGone: { value: 0 }, uOnly: { value: 0 }, uTint: { value: new THREE.Vector3() } };
   const b3Mat = new THREE.ShaderMaterial({
     uniforms: b3U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,   /* outer faces only: a building the camera stands in does not block the view */
     vertexShader: [
       /* aN: the face normal (east, north, up) and 0 at the foot of a wall, 1 at its top; aTop: the building's height in decimetres;
          aCol: its mapped colour, and in the fourth value what it is: a third for a mapped colour, two thirds for a landmark, one for both */
-      'attribute vec4 aN; attribute float aTop; attribute vec4 aCol; uniform vec3 uL; varying vec3 vC; varying float vD;',
+      'attribute vec4 aN; attribute float aTop; attribute vec4 aCol; attribute float aG; uniform vec3 uL, uTint; uniform float uGone, uOnly; varying vec3 vC; varying float vD;',
       'void main(){',
+      /* aG: the landmark body a point belongs to. The arcade can leave one body out of its tile (uGone) and draw it by itself (uOnly), so that it can move */
+      '  if ((uGone > 0.5 && abs(aG - uGone) < 0.5) || (uOnly > 0.5 && abs(aG - uOnly) > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vC = vec3(0.0); vD = 0.0; return; }',
       '  vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vD = length(mv.xyz);',
       '  float top = aTop * 0.1, roof = step(0.5, aN.z), kind = aCol.a * 3.0, lm = step(1.5, kind), mapped = step(0.5, kind) * (1.0 - step(1.5, kind)) + step(2.5, kind);',
       '  vec3 base = mix(vec3(0.150, 0.215, 0.335), vec3(0.47, 0.63, 0.90), smoothstep(6.0, 170.0, top));',
@@ -1019,7 +1021,7 @@ function createGlobe(canvas, A, stageEl) {
       '  base = mix(base, vec3(1.0, 0.79, 0.50), 0.66 * lm) * (1.0 + 0.10 * lm);                     /* landmarks stand out in a warm light */',
       '  float up = position.z * 6371008.8;                                                          /* metres above the ground: walls darken towards the street, upper parts do not */',
       '  float lit = mix(0.50 + 0.46 * max(dot(aN.xyz, uL), 0.0), 1.12, roof) * mix(mix(0.58, 1.0, smoothstep(0.0, clamp(top * 0.6, 5.0, 48.0), up)), 1.0, roof);',
-      '  vC = base * lit;',
+      '  vC = base * lit + uTint;',
       '}'].join('\n'),
     fragmentShader: ['uniform float uFog, uCamH; uniform vec3 uFogCol; varying vec3 vC; varying float vD;',
       'void main(){ vec3 c = vC; if (uFog > 0.002) { float fd = vD / max(uCamH, 1e-6); c = mix(c, uFogCol, uFog * (1.0 - exp(-pow(fd / 7.0, 2.0)))); } gl_FragColor = vec4(c, 1.0); }'].join('\n')
@@ -1035,6 +1037,7 @@ function createGlobe(canvas, A, stageEl) {
     g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(m.nrm), 4, true));
     g.setAttribute('aTop', new THREE.BufferAttribute(new Uint16Array(m.top), 1, false));
     g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(m.col), 4, true));
+    g.setAttribute('aG', new THREE.BufferAttribute(new Uint8Array(m.grp), 1, false));
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(m.idx), 1)); g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, b3Mat); mesh.matrixAutoUpdate = false; mesh.renderOrder = 0.5; mesh.visible = false; scene.add(mesh);
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.lin), 3)); lg.computeBoundingSphere();
@@ -1045,6 +1048,7 @@ function createGlobe(canvas, A, stageEl) {
     if (it.kind !== 'tall') { b3.cells++; b3.cellAvg += (it.verts - b3.cellAvg) / Math.min(b3.cells, 30); }
   }
   function dropBuilding(it) {
+    if (it.body) it.body.dispose();
     if (it.job) { street.svc.cancel(it.job); it.job = 0; b3.jobs--; }
     if (it.mesh) { scene.remove(it.mesh); scene.remove(it.line); it.mesh.geometry.dispose(); it.line.geometry.dispose(); b3.verts -= it.verts; it.mesh = it.line = null; }
     it.g = 0;
@@ -1108,19 +1112,37 @@ function createGlobe(canvas, A, stageEl) {
       const keep = (b3.items.size > 110 || b3.verts > B3_POINTS * 1.6) ? 6000 : 40000;
       b3.items.forEach(function (it, key) { if (now - it.last > keep) { dropBuilding(it); b3.items.delete(key); } });
     }
-    let shown = 0;
+    let shown = 0; b3.flat += (b3.flatTo - b3.flat) * Math.min(1, dt * 4);                          /* a game may press the city flat around its landmark */
     b3.items.forEach(function (it) {
       if (!it.mesh) return;
       it.grow = Math.max(0, Math.min(1, it.grow + (it.pass === b3.pass ? dt / 1.1 : -dt / 0.7)));   /* wanted at the last count: rise; else sink */
-      const g = b3.G * (1 - Math.pow(1 - it.grow, 3)), vis = g > 0.004; it.g = g;
-      if (it.mesh.visible !== vis) { it.mesh.visible = vis; it.line.visible = vis; }
-      if (!vis) return; shown++;
+      const g0 = b3.G * (1 - Math.pow(1 - it.grow, 3)), g = g0 * b3.flat, vis = g > 0.004; it.g = g; it.g0 = g0;
+      if (it.mesh.visible !== vis) it.mesh.visible = vis; const lv = vis && !it.body; if (it.line.visible !== lv) it.line.visible = lv;
+      if (!vis) { if (it.body) it.body.place(); return; } shown++;
       it.mesh.matrix.makeBasis(it.E, it.N, b3u.copy(it.C).multiplyScalar(g)).setPosition(it.C); it.mesh.matrixWorldNeedsUpdate = true;
-      it.line.matrix.copy(it.mesh.matrix); it.line.matrixWorldNeedsUpdate = true;
+      it.line.matrix.copy(it.mesh.matrix); it.line.matrixWorldNeedsUpdate = true; if (it.body) it.body.place();
     });
     b3.shown = shown;
     b3U.uCamH.value = Math.max(camera.position.length() - 1, 1e-7);
     const k = (0.32 + 0.8 * Math.max(0, Math.min(1, T0.dot(U.uSun.value) * 0.6 + 0.45))) * 0.55; b3U.uFogCol.value.set(0.30 * k, 0.54 * k, k);
+  }
+  /* The arcade can take one landmark out of its tile and move it: the tile's mesh is drawn without that body, and the same triangles are
+     drawn once more with only that body, under a matrix of their own (a shift east, north and up in metres, a stretch, a turn). */
+  const bm1 = new THREE.Matrix4(), bm2 = new THREE.Matrix4(), bv = new THREE.Vector3();
+  function landmarkBody(tx, ty, grp, lon, lat) {
+    const it = b3.items.get(tx + '/' + ty + '/tall'); if (!it || !it.mesh || it.body || !(grp > 0)) return null;
+    const vary = function (gone, only) { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, b3U, { uGone: { value: gone }, uOnly: { value: only }, uTint: { value: new THREE.Vector3() } }), vertexShader: b3Mat.vertexShader, fragmentShader: b3Mat.fragmentShader, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); };
+    const rest = vary(grp, 0), only = vary(0, grp), solo = new THREE.Mesh(it.mesh.geometry, only);
+    solo.matrixAutoUpdate = false; solo.frustumCulled = false; solo.renderOrder = 0.6; scene.add(solo); it.mesh.material = rest;
+    ll2v(lon, lat, 1, bv).sub(it.C);
+    const B = { e: 0, n: 0, u: 0, sx: 1, sy: 1, sz: 1, ang: 0, spin: 0, show: true, tint: only.uniforms.uTint.value, cx: bv.dot(it.E), cy: bv.dot(it.N), alive: true };
+    B.place = function () {
+      const R = 6371008.8, m = solo.matrix.makeBasis(it.E, it.N, bv.copy(it.C).multiplyScalar(it.g0 || 0)).setPosition(it.C).multiply(bm1.makeTranslation(B.cx + B.e / R, B.cy + B.n / R, B.u / R));   /* its own height, whatever the city around it does */
+      if (B.sx !== 1 || B.sy !== 1 || B.sz !== 1 || B.spin) m.multiply(bm1.makeRotationZ(B.ang + B.spin)).multiply(bm2.makeScale(B.sx, B.sy, B.sz)).multiply(bm1.makeRotationZ(-B.ang));
+      m.multiply(bm1.makeTranslation(-B.cx, -B.cy, 0)); solo.matrixWorldNeedsUpdate = true; solo.visible = B.show && it.mesh.visible;
+    };
+    B.dispose = function () { if (!B.alive) return; B.alive = false; scene.remove(solo); if (it.mesh) it.mesh.material = b3Mat; rest.dispose(); only.dispose(); it.body = null; };
+    it.body = B; B.place(); return B;
   }
   /* how far the building under a name has risen: 0 on the flat map, 1 when it stands; tall ones and landmarks are in the tile's skyline */
   function roofRise(lon, lat, tall) {
@@ -1215,7 +1237,7 @@ function createGlobe(canvas, A, stageEl) {
       if (Math.abs(view.heading) > 0.01 && view.idle > 0.6 && !drag.on) view.heading *= Math.exp(-dt * 1.5);
     }
     if (view.lon > 540 || view.lon < -540) { const w = Math.round(view.lon / 360) * 360; view.lon -= w; view.goal.lon -= w; }
-    view.tilt = Math.max(0, Math.min(72, autoTilt(view.range) + view.tiltUser));
+    view.tilt = view.tiltFix != null ? Math.max(0, Math.min(76, view.tiltFix)) : Math.max(0, Math.min(72, autoTilt(view.range) + view.tiltUser));   /* a game may hold the tilt */
     const fk = 1 - Math.exp(-dt * 3.2), fx = focus.tx === null ? focus.cx : focus.tx, fy = focus.ty === null ? focus.cy : focus.ty;
     focus.x += (fx - focus.x) * fk; focus.y += (fy - focus.y) * fk; applyFocus(false);
     placeCamera();
@@ -1271,6 +1293,7 @@ function createGlobe(canvas, A, stageEl) {
     renderer.render(scene, camera);
     updateLabels(dt);
     if (frameCb) frameCb(dt);
+    if (api.onGame) api.onGame(dt);
   }
 
   const api = {
@@ -1301,6 +1324,19 @@ function createGlobe(canvas, A, stageEl) {
       return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight + street.jobs };
     },
     streetKit: streetKit,                           /* the map reader itself, for checks */
+    /* for the arcade: a point above the ground on the screen, the names and shapes of a data tile, the landmark bodies near the view, and a body to move */
+    at: function (lon, lat, h, out) { return labelPoint(lon, lat, out, h ? 1 + h / 6371008.8 : 1); },
+    size: function () { return [width, height]; },
+    labelsAt: function (z, x, y) { return street.svc && street.svc.ok ? labelTile(z, x, y) : null; },
+    landmarks: function () {
+      const out = []; lab.tiles.forEach(function (T, k) {
+        if (k.slice(0, 3) !== '14/' || !T.lm) return; const p = k.split('/');
+        T.lm.forEach(function (q) { if (q[6]) out.push({ name: q[2], lon: q[0], lat: q[1], score: q[3], grp: q[6], clon: q[7], clat: q[8], axis: q[9], len: q[10], wid: q[11], whole: q[12], h: q[13], tx: +p[1], ty: +p[2] }); });
+      }); return out;
+    },
+    body: landmarkBody, flatten: function (k) { b3.flatTo = k == null ? 1 : k; },
+    bodyReady: function (tx, ty) { const it = b3.items.get(tx + '/' + ty + '/tall'); return !!(it && it.mesh && !it.body && it.grow >= 1 && b3.G >= 0.99); },
+    releaseTilt: function () { if (view.tiltFix != null) { const a = autoTilt(view.range); view.tiltUser = Math.max(-a, Math.min(72 - a, view.tiltFix - a)); view.tiltFix = null; } },
     buildings: function () { let ready = 0, tallest = 0; b3.items.forEach(function (it) { if (it.mesh) { ready++; tallest = Math.max(tallest, it.maxH || 0); } }); const v = street.svc; return { G: +b3.G.toFixed(3), items: b3.items.size, ready: ready, shown: b3.shown, points: b3.verts, jobs: b3.jobs, waiting: b3.queue.length, tallest: tallest, names: lab.shown.size, built: v ? v.meshes : 0, errors: v ? v.meshErrors : 0, ms: v ? +v.meshMs.toFixed(1) : 0, msMax: v ? +v.meshMsMax.toFixed(1) : 0 }; },
     streets: function () { const v = street.svc; return { ok: !!(v && v.ok), on: street.vis > 0.02 && street.shown > 0, vis: street.vis, level: street.shown, want: street.level, worker: v ? v.worker : null, done: v ? v.done : 0, errors: v ? v.errors : 0, ms: v ? +v.ms.toFixed(1) : 0, msMax: v ? +v.msMax.toFixed(1) : 0, features: v ? v.features : 0, jobs: street.jobs, down: !!street.down, patch: patch.visible }; },
     start: function () { resize(); api.setLayers(); placeCamera(); last = performance.now(); requestAnimationFrame(frame); }

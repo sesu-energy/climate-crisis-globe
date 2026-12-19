@@ -121,11 +121,12 @@ const tile = new Uint8Array([].concat(
     { t: 1, p: famous({ name: 'Small Chapel', class: 'place_of_worship', subclass: 'christian', rank: 70 }, 9), g: [[[1925, 2020]]] },         /* known, but not enough to mark its building */
     { t: 1, p: famous({ name: 'Central', class: 'railway', subclass: 'subway', rank: 7 }, 14), g: [[[500, 3600]]] },                           /* a subway stop marks no building */
     { t: 1, p: famous({ name: 'Grand Museum', class: 'museum', subclass: 'museum', rank: 9 }, 11), g: [[[3010, 1010]]] }]),                    /* over the low part of the two-part building */
-  layer('mountain_peak', [{ t: 1, p: { name: 'Namsan', ele: 271, rank: 1 }, g: [[[3000, 3900]]] }])
+  layer('mountain_peak', [{ t: 1, p: { name: 'Namsan', ele: 271, rank: 1 }, g: [[[3000, 3900]]] }]),
+  layer('aeroway', [{ t: 2, p: { class: 'runway' }, g: [[[200, 3900], [3800, 3700]]] }, { t: 2, p: { class: 'taxiway' }, g: [[[200, 3950], [900, 3950]]] }])
 ));
 const kit = G.streetKit();
 const L = kit.readTile(tile);
-ok(Object.keys(L).length === 8 && L.building.feats.length === 8 && L.transportation.extent === 4096, 'layers and features read');
+ok(Object.keys(L).length === 9 && L.building.feats.length === 8 && L.transportation.extent === 4096, 'layers and features read');
 const bp = kit.props(L.building, L.building.feats[0]);
 ok(bp.render_height === 50.5 && bp.render_min_height === 0, 'number values');
 ok(kit.props(L.place, L.place.feats[0])['name:en'] === 'Jeong-dong' && kit.props(L.place, L.place.feats[0]).name === '정동', 'text values, UTF-8');
@@ -172,13 +173,37 @@ ok(kit.prepare(new Uint8Array([255, 255, 255]), 14, 0, 0, 'en').count === 0, 'a 
   ok(lmBy['Old Tower'][4] === 240 && lmBy['Tiny Shrine'][4] === 6 && lmBy.Central[4] === 0 && lmBy['Small Chapel'][4] === 5 && lmBy.Central[5] === 1 && lmBy['Old Tower'][5] === 0, 'landmark names know their roof, and stations are told apart');
   ok(lmBy['Grand Museum'][4] === 120 && Math.abs(lmBy['Grand Museum'][0] - ((13970 + 3100 / 4096) / 16384 * 360 - 180)) < 1e-9 && Math.abs(lmBy['Grand Museum'][1] - G.mercLat((6344 + 1100 / 4096) / 16384)) < 1e-9, 'a name over a low part moves to the highest part of its building');
   ok(Math.abs(lmBy['Old Tower'][0] - ((13970 + 2550 / 4096) / 16384 * 360 - 180)) < 1e-9, 'a name already on the highest part stays where it is');
+  /* each landmark is one body: its number in the tile, its middle, the direction and size of its long side, whether all of it is here, its height */
+  const shr = lmBy['Tiny Shrine'], mus = lmBy['Grand Museum'], twr = lmBy['Old Tower'];
+  ok(twr[6] === 1 && mus[6] === 2 && shr[6] === 3 && lmBy.Central.length === 6, 'landmark bodies are numbered, the best known first; a name with no building has none');
+  ok(shr[9] === 0 && shr[10] === 24 && shr[11] === 19 && shr[12] === 1 && shr[13] === 6 && mus[10] === 95 && mus[11] === 95 && mus[13] === 120 && twr[10] === 47, 'body sizes in metres: shrine ' + shr[10] + ' by ' + shr[11] + ', museum ' + mus[10] + ', tower ' + twr[10]);
+  ok(Math.abs(shr[7] - ((13970 + 2025 / 4096) / 16384 * 360 - 180)) < 1e-9 && Math.abs(shr[8] - G.mercLat((6344 + 2020 / 4096) / 16384)) < 1e-9, 'the middle of a body is the middle of its box');
+  /* two names in one building: a hall and a theatre stand in two wings that one hidden outline joins, and a third name stands in a wing only.
+     All three share one body, the size of both wings together, so that a game moves the whole building */
+  (function () {
+    const t2 = new Uint8Array([].concat(
+      layer('building', [{ t: 3, p: { render_height: 30, hide_3d: true }, g: [[[1000, 1000], [1400, 1000], [1400, 1100], [1000, 1100]]] },
+        { t: 3, p: { render_height: 30 }, g: [[[1000, 1000], [1150, 1000], [1150, 1100], [1000, 1100]]] }, { t: 3, p: { render_height: 18 }, g: [[[1250, 1000], [1400, 1000], [1400, 1100], [1250, 1100]]] },
+        { t: 3, p: { render_height: 9 }, g: [[[3000, 3000], [3100, 3000], [3100, 3050], [3000, 3050]]] }]),
+      layer('poi', [{ t: 1, p: famous({ name: 'Opera Hall', class: 'theatre', subclass: 'theatre', rank: 3 }, 14), g: [[[1200, 1050]]] },       /* on the outline, between the wings */
+        { t: 1, p: famous({ name: 'West Theatre', class: 'theatre', subclass: 'theatre', rank: 5 }, 11), g: [[[1050, 1050]]] },                 /* in the west wing */
+        { t: 1, p: famous({ name: 'East Museum', class: 'museum', subclass: 'museum', rank: 6 }, 10), g: [[[1300, 1050]]] },                    /* in the east wing */
+        { t: 1, p: famous({ name: 'Lone Gallery', class: 'museum', subclass: 'museum', rank: 7 }, 10), g: [[[3050, 3025]]] }])));
+    const T2 = kit.prepare(t2, 14, 13970, 6344, 'en'), f2 = kit.footprints(T2), by = {}; T2.labels.lm.forEach(function (q) { by[q[2]] = q; });
+    const a = by['Opera Hall'], b = by['West Theatre'], c = by['East Museum'], d = by['Lone Gallery'], wings = f2.filter(function (q) { return q.h === 30 || q.h === 18; });
+    ok(a && b && c && d && a[6] === b[6] && b[6] === c[6] && d[6] !== a[6] && d[6] > 0 && wings.length === 2 && wings[0].grp === a[6] && wings[1].grp === a[6], 'names in one building share one body: ' + [a && a[6], b && b[6], c && c[6], d && d[6]].join());
+    ok(a[10] === b[10] && a[10] === c[10] && a[11] === b[11] && Math.abs(a[7] - b[7]) < 1e-12 && Math.abs(a[7] - ((13970 + 1200 / 4096) / 16384 * 360 - 180)) < 1e-9 && a[13] === 30, 'the shared body is the whole building: ' + a[10] + ' by ' + a[11] + ' m, middle between the wings');
+    ok(wings[0].lm === 14 && wings[1].lm === 14 && a[4] === 30 && c[4] === 30 && d[4] === 9, 'both wings carry the best-known name\'s weight, and each name stands on the highest part of its building: ' + [wings[0].lm, wings[1].lm, a[4], c[4], d[4]].join());
+  })();
+  ok(T.labels.runways.length === 1 && Math.abs(T.labels.runways[0][0] - ((13970 + 200 / 4096) / 16384 * 360 - 180)) < 1e-9 && T.labels.runways[0][2] > T.labels.runways[0][0], 'runways: two ends each, taxiways left out');
   const poiBy = {}; T.labels.poi.forEach(function (q) { poiBy[q[2]] = q; });
   ok(poiBy['Old Tower'][5] === 240 && poiBy['City Hall'][5] === 0 && poiBy['Star Cafe'][5] === 51 && poiBy['Grand Museum'][5] === 20, 'points of interest know the roof they stand under');
   kit.skyline(T, 45000);
   ok(fp.filter(function (p) { return p.tall; }).length === 5 && !fp.filter(function (p) { return p.h === 5; })[0].tall && !fp.filter(function (p) { return p.h === 50; })[0].tall, 'skyline: the landmarks and the tall block');
   const sky = kit.mesh(T, 'tall', 45000);
   ok(sky && sky.count === 5 && sky.pos.length === 144 * 3 && sky.idx.length === 240 && sky.lin.length === 168 && sky.maxH === 240, 'skyline mesh: ' + (sky ? sky.pos.length / 3 + ' points, ' + sky.idx.length / 3 + ' triangles' : 'none'));
-  const kind = {}; for (let v = 0; v < sky.pos.length / 3; v++) kind[sky.top[v]] = sky.col[v * 4 + 3] + ':' + sky.col[v * 4];
+  const kind = {}, body = {}; for (let v = 0; v < sky.pos.length / 3; v++) { kind[sky.top[v]] = sky.col[v * 4 + 3] + ':' + sky.col[v * 4]; body[sky.top[v]] = sky.grp[v]; }
+  ok(body[2400] === 1 && body[1200] === 2 && body[200] === 2 && body[60] === 3 && body[505] === 0 && sky.grp.length === sky.pos.length / 3, 'every point knows the landmark body it belongs to');
   ok(kind[2400] === '170:0' && kind[505] === '85:170' && kind[1200] === '255:255' && kind[200] === '170:0' && kind[60] === '170:0', 'colours: mapped 85, landmark 170, both 255');
   const tight = kit.mesh(T, 'tall', 80);                                 /* a budget for the tower and the museum: the landmarks come before the taller block */
   ok(tight && tight.count === 3 && tight.maxH === 240 && kit.mesh(T, 5, 80).count === 3, 'a tight budget keeps the best-known landmarks; the rest stay in their cells');
@@ -215,6 +240,20 @@ ok(kit.prepare(new Uint8Array([255, 255, 255]), 14, 0, 0, 'en').count === 0, 'a 
   ok(Math.abs(sky.lon0 - ((13970.5) / 16384 * 360 - 180)) < 1e-9 && Math.abs(sky.lat0 - G.mercLat(6344.5 / 16384)) < 1e-9, 'mesh is centred on its tile');
   const cell = kit.mesh(T, 5, 45000);
   ok(cell && cell.count === 1 && cell.pos.length === 20 * 3 && cell.col[3] === 0 && kit.mesh(T, 0, 45000) === null, 'the plain shed is in cell 5, other cells are empty');
+  T.fp = null; kit.footprints(T); ok(lmBy['Tiny Shrine'].length === 14 && lmBy['Tiny Shrine'][6] === 3, 'reading the footprints again does not lengthen the names');
+})();
+
+/* ---- a street grid is recognised by its directions ---- */
+(function () {
+  const lines = [], c = Math.cos(30 * Math.PI / 180), s = Math.sin(30 * Math.PI / 180);
+  for (let i = -6; i <= 6; i++) {                                         /* streets 300 units apart, turned 30 degrees from east (north is up: y runs down) */
+    const ox = 2048 - s * i * 300, oy = 2048 - c * i * 300, px = 2048 + c * i * 300, py = 2048 - s * i * 300;
+    lines.push({ t: 2, p: { class: 'minor' }, g: [[[Math.round(ox - c * 1800), Math.round(oy + s * 1800)], [Math.round(ox + c * 1800), Math.round(oy - s * 1800)]]] });
+    lines.push({ t: 2, p: { class: 'tertiary' }, g: [[[Math.round(px + s * 1800), Math.round(py + c * 1800)], [Math.round(px - s * 1800), Math.round(py - c * 1800)]]] });
+  }
+  const g = kit.prepare(new Uint8Array(layer('transportation', lines)), 14, 13970, 6344, 'en').labels.grid;
+  ok(g && Math.abs(g[0] - 30) <= 1.3 && g[1] > 0.95, 'a street grid turned 30 degrees is found: direction ' + (g && g[0]) + ', share ' + (g && g[1]));
+  ok(T.labels.grid && T.labels.grid[1] <= 1 && kit.prepare(tile, 13, 6985, 3172, 'en').labels.grid === null, 'the share is reported for every level-14 tile, and only there');
 })();
 
 /* ---- drawing: a recording canvas shows that the map tile at level 16 takes the right quarter of the data and scales it ---- */

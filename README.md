@@ -16,6 +16,8 @@ Published by [SESU](https://sesu.ai).
 - Switch map layers on and off, and point at a region for its local outlook.
 - Zoom from orbit down to street level. Imagery streams from NASA GIBS as you go: the Blue Marble at 500 m, then the Landsat Global WELD mosaic at 30 m over land, each tile revealed in place as it arrives. Below about 30 km a street map takes over, drawn in the browser from OpenStreetMap data: first the roads over the photograph, then water, parks, buildings and names, down to about 600 m above the ground. From about 9 km the buildings stand up in three dimensions: each area's tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Landmarks are drawn in a warmer colour with their names on the roof. Close to the ground the view tilts toward the horizon; shift-drag or right-drag tilts and turns it.
 - Open nine stories, from Ulaanbaatar to Tuvalu, each with a NASA photograph and the model's numbers for that place, or take them as a guided tour.
+- Play the arcade. Six small games in the style of old machines are played on the real map, each where it belongs: slide a wide landmark as the paddle of CARBON BREAKER or the gun of SMOG INVADERS, solve GRID SUDOKU on a street grid, trade shots across a launch site in LAUNCH DUEL, fly the circuit and land on a real runway in SKY PILOT, and climb the Sphere in Las Vegas, slide off it and dive into a pool in SPHERE CLIMB + DIVE. A coin appears on the map where a game waits, and the menu lists places to start from. Scores are kept under an @name of your choice, in your browser.
+- Keep the screen quiet. The page opens on the globe, the timeline, one readout and a ☰ menu; the pathway and its levers, the readouts, the map layers, the note about your place and the methods open from the menu. `?ui=full` opens every panel at once, and the menu remembers your choice.
 - Start where you are: the page reads the time zone set on your device, centres the globe on your country and opens on what matters most there (sea level and reefs for small islands, Arctic sea ice for the far north, rainfall where it dries, the nearest tipping element elsewhere). Nothing is sent anywhere. Add `?place=TV` or `?place=47.9,106.9` to the address to open on another place, or `?place=off` to switch this off.
 
 Every change reruns 841 ensemble members in the browser. One run takes about 30–60 ms on a laptop.
@@ -50,9 +52,10 @@ node tests/test_levers.js
 node tests/test_places.js
 node tests/test_tiles.js
 node tests/test_streets.js
+node tests/test_arcade.js
 ```
 
-The first three test the climate model. The last two test the tile arithmetic of the imagery and the street map, the vector tile reader, the single-precision placement of the map near the ground, and the buildings: roof triangles, wall directions, landmarks and the meshes handed to the page.
+The first three test the climate model. The next two test the tile arithmetic of the imagery and the street map, the vector tile reader, the single-precision placement of the map near the ground, and the buildings: roof triangles, wall directions, landmarks and the meshes handed to the page. The sixth checks the arcade: the pixel font, names and score tables, and each of the six games played by a program against a stand-in screen and map (a careful player scores and goes on, an absent one loses, every Sudoku has one answer, an autopilot flies the circuit and lands).
 
 Preset results in 2100, median with the 5–95% range:
 
@@ -136,6 +139,7 @@ Impact indicators use published numbers: tipping-element thresholds from Armstro
 - The 30 m Landsat imagery is a mosaic from around 2000, so cities, forests and coasts appear as they were then. The story photographs show the places, not the model.
 - The street map shows the world as mapped today, over a photograph of about 2000. It comes from OpenFreeMap's public server, which runs without a service guarantee; when it does not answer, zooming stops at the imagery.
 - Buildings are their mapped footprints lifted to their mapped height, with flat roofs. A building with no recorded height is drawn about 5 m tall, and a structure that is not mapped as a building, such as the upper part of some towers, does not stand up. The ground is flat: hills are not raised. Landmarks are chosen by how many languages the map names a place in, which favours places known abroad.
+- The arcade finds its places in the map data: a landmark becomes a paddle only if it is mapped as one building, wider than it is tall and whole inside one map tile; runways, street grids and the Sphere are read the same way, and launch pads come from a short list in the code. Where the data lack these, no coin appears. Names and scores stay in the browser's storage on the device: there is no shared table, and clearing the browser's data removes them. The games were tuned with programs that play them and checked in one desktop browser; nobody has yet tuned them by hand, and the touch buttons have not been tried on a real phone. `?arcade=off` leaves the arcade out.
 - Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.
 
 ## Research with Claude, AI researcher

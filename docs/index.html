@@ -40,6 +40,49 @@ h1,h2,h3,p,dl{margin:0}
 #gl{display:block;touch-action:none;cursor:grab}
 #gl:active{cursor:grabbing}
 #markers{pointer-events:none;overflow:hidden}
+/* a quiet screen: panels, layers and captions wait behind the menu */
+.actions{position:relative}
+#btn-menu{font-size:16px;line-height:1;padding:7px 11px}
+#menu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;display:grid;gap:2px;min-width:200px;background:rgba(6,10,16,.97);border:1px solid var(--rule);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+#menu[hidden]{display:none}
+#menu button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 12px;border-radius:8px;font:500 13.5px var(--f-sans);color:var(--text);display:flex;justify-content:space-between;gap:16px}
+#menu button:hover,#menu button:focus-visible{background:rgba(111,211,255,.14)}
+#menu button[aria-pressed="true"]::after{content:'✓';color:var(--accent)}
+body.quiet .brand p,body.quiet #btn-left,body.quiet #btn-right,body.quiet #btn-methods{display:none!important}
+body.quiet:not(.show-layers) #layers,body.quiet:not(.show-layers) #flowkey,body.quiet:not(.show-layers) #templegend{display:none!important}
+body.quiet:not(.show-here) #here{display:none!important}
+body.quiet .tp span{display:none} body.quiet .tp:hover span,body.quiet .tp:focus span{display:inline}
+body.quiet .em{display:none!important} body.quiet .you span{display:none}
+/* with the subtitle gone the head is one line: above phone width the buttons stay on it, to the left of the logo */
+@media (min-width:641px){body.quiet .brand{flex-basis:auto;padding-right:0} body.quiet .actions{margin-left:auto;margin-right:128px}}
+/* the arcade: a pixel canvas over the map, coins where a game waits */
+#arc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;outline:none;image-rendering:pixelated}
+body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
+#coins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:6}
+.coin{all:unset;position:absolute;left:0;top:0;width:44px;height:44px;margin:-52px 0 0 -22px;cursor:pointer;pointer-events:auto;will-change:transform;image-rendering:pixelated;background:center/contain no-repeat;animation:coin 1.1s steps(4) infinite}
+.coin:focus-visible{outline:2px solid #ffd76a;outline-offset:2px;border-radius:6px}
+@keyframes coin{0%,100%{margin-top:-52px}50%{margin-top:-60px}}
+#arcui{position:absolute;inset:0;z-index:9;display:grid;place-items:center;pointer-events:none}
+#arcui[hidden]{display:none}
+#arcui>*{pointer-events:auto}
+.arc-x{all:unset;position:absolute;right:14px;top:12px;cursor:pointer;font:700 15px var(--f-mono);color:#ffe7b5;background:rgba(6,10,16,.8);border:2px solid #ffe7b5;padding:5px 9px;image-rendering:pixelated}
+.arc-name{display:flex;gap:8px;align-items:center;font:700 22px var(--f-mono);color:#ffe7b5;background:rgba(6,10,16,.92);border:3px solid #ffe7b5;padding:14px 18px;box-shadow:6px 6px 0 rgba(0,0,0,.6)}
+.arc-name input{all:unset;width:11ch;font:inherit;color:#fff;border-bottom:3px solid #7fe0ff;text-transform:none}
+.arc-list{background:rgba(6,10,16,.95);border:3px solid #ffe7b5;box-shadow:6px 6px 0 rgba(0,0,0,.6);padding:14px;max-width:min(440px,92vw);max-height:80vh;overflow:auto;font:600 13px var(--f-mono);color:#dfe9f7}
+.arc-list h2{font:700 16px var(--f-mono);letter-spacing:.12em;color:#ffe7b5;margin:0 0 10px;display:flex;justify-content:space-between;gap:12px}
+.arc-list button{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:14px;width:100%;cursor:pointer;padding:9px 8px;border-bottom:1px dashed rgba(255,231,181,.25)}
+.arc-list button:hover,.arc-list button:focus-visible{background:rgba(255,231,181,.12)}
+.arc-list b{color:#7fe0ff;font-weight:700}
+.arc-list .arc-btn{all:unset;box-sizing:border-box;display:inline-block;width:auto;cursor:pointer;margin-top:8px;font:700 11px var(--f-mono);color:#ffe7b5;border:2px solid #ffe7b5;padding:3px 9px}
+.arc-list .arc-btn:hover,.arc-list .arc-btn:focus-visible{background:rgba(255,231,181,.16)}
+.arc-list .arc-name{margin-top:8px;font-size:16px;padding:8px 10px;border-width:2px;box-shadow:none}
+body.arcade #top,body.arcade #time,body.arcade #mini,body.arcade #markers,body.arcade #here,body.arcade #story,body.arcade #coins,body.arcade #hint,body.arcade #flowkey,body.arcade #templegend,body.arcade aside{opacity:0!important;pointer-events:none!important;visibility:hidden}
+body.arcade #lbl{opacity:.0}
+/* in a game the map's credit moves to the bottom edge, one short line, out of the way of the play */
+body.arcade #legend{position:fixed;left:50%;bottom:1px;transform:translateX(-50%);width:auto;max-width:98vw;margin:0;padding:0 8px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;z-index:7;white-space:nowrap}
+body.arcade #imgcred{font-size:9.5px;color:rgba(190,206,222,.6)} body.arcade #imgcred .im{display:none}
+body.arcade #hint,body.arcade #flowkey,body.arcade #templegend{display:none!important}
+body.arcade #sesu{opacity:.55}
 .lbl{font:600 11px/1.2 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 </style>
@@ -60,6 +103,9 @@ body #top{padding-right:144px}
 <div id="app">
 <canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to move, scroll, pinch, double-click or press plus and minus to zoom down to satellite imagery and a street map with buildings in three dimensions, shift-drag or right-drag to tilt and turn, point at a place for its regional outlook."></canvas>
 <canvas id="lbl" aria-hidden="true"></canvas>
+<canvas id="arc" aria-hidden="true"></canvas>
+<div id="coins"></div>
+<div id="arcui" hidden></div>
 <div id="markers"></div>
 
 <style>
@@ -90,6 +136,16 @@ body #top{padding-right:144px}
     <button class="btn only-narrow" id="btn-right" aria-controls="right" aria-expanded="false">Readouts</button>
     <button class="btn tour" id="btn-tour" aria-pressed="false">▶ Tour</button>
     <button class="btn" id="btn-methods">Methods<span class="wide"> &amp; sources</span></button>
+    <button class="btn" id="btn-menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu">☰</button>
+    <div id="menu" hidden>
+      <button data-act="left">Pathway &amp; levers</button>
+      <button data-act="right">Readouts</button>
+      <button data-act="layers" aria-pressed="false">Map layers</button>
+      <button data-act="here" aria-pressed="false">Where you are</button>
+      <button data-act="arcade">Arcade</button>
+      <button data-act="methods">Methods &amp; sources</button>
+      <button data-act="full" aria-pressed="false">Show all panels</button>
+    </div>
   </div>
 </header>
 
@@ -444,7 +500,7 @@ window.addEventListener('error', function (e) {
     <h3>Satellite imagery, street map, sky and stories</h3>
     <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000, with some seams and colour fringes from its source scenes; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
     <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
-    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in your browser’s language where the data have them. First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and the ground itself is flat. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
+    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in your browser’s language where the data have them. First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and the ground itself is flat. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. Coins on the map and the Arcade entry of the menu open small retro games that are played on the map itself: a wide landmark becomes the paddle of a brick game or the gun of a shooting game, a street grid carries a Sudoku, an airport a flight around its runway, a launch pad an artillery duel, and the Sphere in Las Vegas a climb and a dive. The names and scores stay in your browser. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is the Milky Way background of NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio: the light of the Gaia DR2 stars, drawn by the studio without the brighter Hipparcos and Tycho stars. The stars brighter than magnitude 6 are drawn over it from the Yale Bright Star Catalogue, and the sky is turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
     <h3>Climate engine</h3>
@@ -763,7 +819,7 @@ function streetKit() {
   function emptyTile(z, x, y) {
     return { z: z, x: x, y: y, u8: null, park: [], green: [], sand: [], ice: [], inst: [], water: [], ww: [[], []], apron: [], air: [[], []], ped: [], pier: [],
       bld: [[], [], [], []], road: [[], [], [], [], [], [], [], []], tun: [[], [], [], [], [], [], [], []], rail: [], tram: [], ferry: [], count: 0,
-      marks: [], labels: { place: [], road: [], poi: [], water: [], lm: [] } };
+      marks: [], labels: { place: [], road: [], poi: [], water: [], lm: [], runways: [], grid: null } };
   }
   function prepare(u8, z, x, y, lang) {
     const T = emptyTile(z, x, y); let L;
@@ -839,6 +895,26 @@ function streetKit() {
     /* the tile's landmarks, the best known first: [lon, lat, name, score, height of the roof to stand on, 1 for a railway or subway station] */
     const known = {}; T.marks.sort(function (a, b) { return b.score - a.score; });
     T.marks.forEach(function (m) { if (m.own && !known[m.name] && LB.lm.length < 40) { known[m.name] = 1; m.label = [m.lon, m.lat, m.name, m.score, 0, m.rail]; LB.lm.push(m.label); } });
+    /* for the arcade: the runways of the tile (two ends each), and whether its streets form a grid */
+    each('aeroway', function (lay, F, p) {
+      if (F.type !== 2 || p.class !== 'runway') return; const ln = polylines(u8, F.g)[0]; if (!ln || ln.length < 2) return;
+      const a = ln[0], b = ln[ln.length - 1]; LB.runways.push([lonOf(lay, a[0]), latOf(lay, a[1]), lonOf(lay, b[0]), latOf(lay, b[1])]);
+    });
+    if (z === 14) {                                 /* a grid: most of the road length runs along two directions at right angles */
+      const bins = new Float64Array(36), turn = new Float64Array(36); let total = 0, best = 0, at = 0;
+      each('transportation', function (lay, F, p) {
+        if (F.type !== 2 || !(ROAD[p.class] >= 2) || p.brunnel === 'tunnel') return; const L = polylines(u8, F.g);
+        for (let a = 0; a < L.length; a++) for (let b = 1; b < L[a].length; b++) {
+          const dx = L[a][b][0] - L[a][b - 1][0], dy = L[a][b][1] - L[a][b - 1][1], len = Math.hypot(dx, dy); if (len < 8) continue;
+          let ang = Math.atan2(-dy, dx) * 180 / PI % 90; if (ang < 0) ang += 90; const bi = Math.min(35, Math.floor(ang / 2.5)); bins[bi] += len; turn[bi] += ang * len; total += len;
+        }
+      });
+      for (let i = 0; i < 36; i++) { const w = bins[(i + 34) % 36] + bins[(i + 35) % 36] + bins[i] + bins[(i + 1) % 36] + bins[(i + 2) % 36]; if (w > best) { best = w; at = i; } }
+      if (total > 0) {                             /* direction (degrees from east, 0 to 90: the mean within the best window), share of the length, length in tile units */
+        let sa = 0; for (let j = at - 2; j <= at + 2; j++) { const jj = (j + 36) % 36; sa += turn[jj] + (j < 0 ? -90 : j > 35 ? 90 : 0) * bins[jj]; }
+        LB.grid = [Math.round(((sa / best) % 90 + 90) % 90 * 10) / 10, Math.round(best / total * 100) / 100, Math.round(total)];
+      }
+    }
     LB.water.length = Math.min(LB.water.length, 24);
     LB.road.sort(function (a, b) { return b[1] - a[1] || b[8] - a[8]; });
     const seen = {}; LB.road = LB.road.filter(function (r) { seen[r[0]] = (seen[r[0]] || 0) + 1; return seen[r[0]] <= 2; }).slice(0, 150);
@@ -1056,20 +1132,50 @@ function streetKit() {
           let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let k = 0; k < n; k += 2) { if (R[k] < x0) x0 = R[k]; if (R[k] > x1) x1 = R[k]; if (R[k + 1] < y0) y0 = R[k + 1]; if (R[k + 1] > y1) y1 = R[k + 1]; }
           const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
           if (Math.abs(a) < 12) { cur = null; continue; }
-          cur = { r: [R], n: n / 2, h: it.h, mh: Math.max(0, it.mh), col: it.col, e: it.e, x0: x0, y0: y0, x1: x1, y1: y1, cx: cx, cy: cy, lm: 0, tall: false,
+          cur = { r: [R], n: n / 2, h: it.h, mh: Math.max(0, it.mh), col: it.col, e: it.e, x0: x0, y0: y0, x1: x1, y1: y1, cx: cx, cy: cy, lm: 0, grp: 0, tall: false,
             own: cx >= 0 && cy >= 0 && cx < it.e && cy < it.e, cell: Math.max(0, Math.min(3, Math.floor(cy / it.e * 4))) * 4 + Math.max(0, Math.min(3, Math.floor(cx / it.e * 4))) };
           (it.hide ? hid : out).push(cur);                               /* an outline that its parts replace is kept only to know which parts belong together */
         } else if (cur) { cur.r.push(R); cur.n += n / 2; }
       }
     }
-    const n = Math.pow(2, T.z);
-    for (let i = 0; i < T.marks.length; i++) {                           /* landmarks: the building the point stands in, and every part of it */
-      const m = T.marks[i]; if (!m.build) continue; const x = m.x * e, y = m.y * e; let best = null;
-      for (let k = 0; k < out.length; k++) { const p = out[k]; if (inOuter(p, x, y)) { if (p.lm < m.fame) p.lm = m.fame; if (!best || p.h > best.h) best = p; } }
+    const n = Math.pow(2, T.z); let groups = 0;
+    /* landmarks: the building the point stands in, and every part of it. Named points that stand in the same building share it:
+       their parts are one body, with one number, so that the whole building moves when a game takes it up. */
+    const found = [], sets = [];
+    for (let i = 0; i < T.marks.length; i++) {
+      const m = T.marks[i]; found.push(null); if (!m.build) continue; const x = m.x * e, y = m.y * e, mine = [];
+      for (let k = 0; k < out.length; k++) if (inOuter(out[k], x, y)) mine.push(out[k]);
       for (let k = 0; k < hid.length; k++) {
         const o = hid[k]; if (!inOuter(o, x, y)) continue;
-        for (let j = 0; j < out.length; j++) { const p = out[j]; if (inOuter(o, p.cx, p.cy)) { if (p.lm < m.fame) p.lm = m.fame; if (!best || p.h > best.h) best = p; } }
+        for (let j = 0; j < out.length; j++) if (inOuter(o, out[j].cx, out[j].cy) && mine.indexOf(out[j]) < 0) mine.push(out[j]);
       }
+      if (!mine.length) continue; found[i] = mine;
+      let S = null;
+      for (let k = 0; k < mine.length; k++) { const q = mine[k].set; if (!q || q === S) continue; if (!S) S = q; else { for (let j = 0; j < q.parts.length; j++) { q.parts[j].set = S; S.parts.push(q.parts[j]); } for (let j = 0; j < q.marks.length; j++) S.marks.push(q.marks[j]); if (q.fame > S.fame) S.fame = q.fame; q.parts = []; q.marks = []; } }
+      if (!S) { S = { parts: [], marks: [], fame: 0 }; sets.push(S); }
+      for (let k = 0; k < mine.length; k++) if (mine[k].set !== S) { mine[k].set = S; S.parts.push(mine[k]); }
+      S.marks.push(i); if (m.fame > S.fame) S.fame = m.fame;
+    }
+    for (let si = 0; si < sets.length; si++) {                           /* each building as one body: its number in this tile, its middle, the direction and size of its long side */
+      const S = sets[si], mine = S.parts; if (!mine.length) continue;
+      for (let k = 0; k < mine.length; k++) { if (mine[k].lm < S.fame) mine[k].lm = S.fame; mine[k].set = null; }
+      if (groups >= 250) continue; groups++;
+      let sx = 0, sy = 0, cnt = 0, whole = 1, top = 0;
+      for (let k = 0; k < mine.length; k++) { mine[k].grp = groups; const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { sx += R[j]; sy += R[j + 1]; cnt++; } if (!mine[k].own) whole = 0; if (mine[k].h > top) top = mine[k].h; }
+      const mx = sx / cnt, my = sy / cnt, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + my / e) / n))), mpu = 40075016.686 * Math.cos(lat0) / (n * e);
+      let cxx = 0, cyy = 0, cxy = 0;
+      for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1]; cxx += dx * dx; cyy += dy * dy; cxy += dx * dy; } }
+      const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy), ux = Math.cos(th), uy = Math.sin(th); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1], u = dx * ux + dy * uy, v = dy * ux - dx * uy; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; } }
+      const gx = mx + (u0 + u1) / 2 * ux - (v0 + v1) / 2 * uy, gy = my - ((u0 + u1) / 2 * uy + (v0 + v1) / 2 * ux);
+      for (let k = 0; k < S.marks.length; k++) {
+        const m = T.marks[S.marks[k]]; if (!m.label) continue; m.label.length = 6;
+        m.label.push(groups, (T.x + gx / e) / n * 360 - 180, Math.atan(Math.sinh(PI * (1 - 2 * (T.y + gy / e) / n))) * 180 / PI, Math.round(th * 1800 / PI) / 10, Math.round((u1 - u0) * mpu), Math.round((v1 - v0) * mpu), whole, Math.round(top));
+      }
+    }
+    for (let i = 0; i < T.marks.length; i++) {
+      const m = T.marks[i], mine = found[i]; if (!mine) continue; const x = m.x * e, y = m.y * e; let best = null;
+      for (let k = 0; k < mine.length; k++) if (!best || mine[k].h > best.h) best = mine[k];
       if (best && m.label) {                                             /* its name stands on the highest part */
         m.label[4] = Math.round(best.h); m.roofed = true;
         if (!inPoly(best, x, y)) { m.label[0] = (T.x + best.cx / e) / n * 360 - 180; m.label[1] = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + best.cy / e) / n))) * 180 / PI; }
@@ -1096,7 +1202,7 @@ function streetKit() {
     if (!P) return null;
     const RE = 6371008.8, n = Math.pow(2, T.z), lon0 = (T.x + 0.5) / n * 360 - 180, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + 0.5) / n)));
     const s0 = Math.sin(lat0), c0 = Math.cos(lat0);
-    const pos = new Float32Array(P * 18), nrm = new Int8Array(P * 24), top = new Uint16Array(P * 6), col = new Uint8Array(P * 24), idx = new Uint32Array(P * 6 + (P + 2 * H) * 6), lin = new Float32Array(P * 6);
+    const pos = new Float32Array(P * 18), nrm = new Int8Array(P * 24), top = new Uint16Array(P * 6), col = new Uint8Array(P * 24), grp = new Uint8Array(P * 6), idx = new Uint32Array(P * 6 + (P + 2 * H) * 6), lin = new Float32Array(P * 6);
     let v = 0, q = 0, lq = 0, maxH = 0;
     for (let li = 0; li < list.length; li++) {
       const p = list[li], np = p.n, flat = new Float64Array(np * 2), enu = new Float64Array(np * 3), holes = []; let k = 0;
@@ -1109,7 +1215,7 @@ function streetKit() {
       let cr = 0, cg = 0, cb = 0, ca = 0;
       if (p.col && /^#[0-9a-fA-F]{6}$/.test(p.col)) { cr = parseInt(p.col.slice(1, 3), 16); cg = parseInt(p.col.slice(3, 5), 16); cb = parseInt(p.col.slice(5, 7), 16); ca = 85; }
       if (p.lm) ca += 170;                                               /* the fourth value says what the colour is: 85 a mapped colour, 170 a landmark, 255 both */
-      const vert = function (j, z, nx, ny, nz, t) { pos[v * 3] = enu[j * 3]; pos[v * 3 + 1] = enu[j * 3 + 1]; pos[v * 3 + 2] = enu[j * 3 + 2] + z; nrm[v * 4] = nx; nrm[v * 4 + 1] = ny; nrm[v * 4 + 2] = nz; nrm[v * 4 + 3] = t; top[v] = dm; col[v * 4] = cr; col[v * 4 + 1] = cg; col[v * 4 + 2] = cb; col[v * 4 + 3] = ca; return v++; };
+      const vert = function (j, z, nx, ny, nz, t) { pos[v * 3] = enu[j * 3]; pos[v * 3 + 1] = enu[j * 3 + 1]; pos[v * 3 + 2] = enu[j * 3 + 2] + z; nrm[v * 4] = nx; nrm[v * 4 + 1] = ny; nrm[v * 4 + 2] = nz; nrm[v * 4 + 3] = t; top[v] = dm; col[v * 4] = cr; col[v * 4 + 1] = cg; col[v * 4 + 2] = cb; col[v * 4 + 3] = ca; grp[v] = p.grp; return v++; };
       let start = 0;
       for (let r = 0; r < p.r.length; r++) {                             /* walls: one rectangle per edge, facing away from the building */
         const cnt = p.r[r].length / 2;
@@ -1130,7 +1236,7 @@ function streetKit() {
         for (let j = 0; j + 2 < tri.length; j += 3) { idx[q++] = b0 + tri[j]; idx[q++] = b0 + tri[j + 1]; idx[q++] = b0 + tri[j + 2]; }
       }
     }
-    return { pos: pos.slice(0, v * 3), nrm: nrm.slice(0, v * 4), top: top.slice(0, v), col: col.slice(0, v * 4), idx: idx.slice(0, q), lin: lin.slice(0, lq), count: list.length, maxH: maxH, lon0: lon0, lat0: lat0 * 180 / PI };
+    return { pos: pos.slice(0, v * 3), nrm: nrm.slice(0, v * 4), top: top.slice(0, v), col: col.slice(0, v * 4), grp: grp.slice(0, v), idx: idx.slice(0, q), lin: lin.slice(0, lq), count: list.length, maxH: maxH, lon0: lon0, lat0: lat0 * 180 / PI };
   }
   return { readTile: readTile, props: props, box: box, polylines: polylines, prepare: prepare, emptyTile: emptyTile, render: render, earcut: earcut, footprints: footprints, skyline: skyline, mesh: mesh };
 }
@@ -1179,8 +1285,8 @@ function streetEngine(kit, post, makeCanvas) {
       if (job.t === 'mesh') {                                             /* buildings in three dimensions */
         const g = kit.mesh(T, job.kind, job.budget); keep(T);
         if (!g) post({ t: 'mesh', id: job.id, ok: true, empty: true });
-        else post({ t: 'mesh', id: job.id, ok: true, pos: g.pos.buffer, nrm: g.nrm.buffer, top: g.top.buffer, col: g.col.buffer, idx: g.idx.buffer, lin: g.lin.buffer, count: g.count, maxH: g.maxH, lon0: g.lon0, lat0: g.lat0, ms: clock() - t0 },
-          [g.pos.buffer, g.nrm.buffer, g.top.buffer, g.col.buffer, g.idx.buffer, g.lin.buffer]);
+        else post({ t: 'mesh', id: job.id, ok: true, pos: g.pos.buffer, nrm: g.nrm.buffer, top: g.top.buffer, col: g.col.buffer, grp: g.grp.buffer, idx: g.idx.buffer, lin: g.lin.buffer, count: g.count, maxH: g.maxH, lon0: g.lon0, lat0: g.lat0, ms: clock() - t0 },
+          [g.pos.buffer, g.nrm.buffer, g.top.buffer, g.col.buffer, g.grp.buffer, g.idx.buffer, g.lin.buffer]);
         return;
       }
       if (!cv) { cv = makeCanvas(512, 512); ctx = cv.getContext('2d', { willReadFrequently: true }); }
@@ -2257,15 +2363,17 @@ function createGlobe(canvas, A, stageEl) {
      other building of the cells near that point. A mesh is stored relative to the centre of its tile, like the ground patch, so
      it holds to millimetres; it rises from the map when it arrives and sinks back when the view pulls away. */
   const B3_ON = 0.0021, B3_FULL = 0.0013, B3_NEAR = 0.00065, B3_JOBS = SMALL ? 2 : 4, B3_BUDGET = SMALL ? 16000 : 45000, B3_POINTS = SMALL ? 260000 : 1500000;
-  const b3 = { items: new Map(), G: 0, tick: 0, pass: 0, jobs: 0, verts: 0, shown: 0, queue: [], cellAvg: 9000, cells: 0 };
-  const b3U = { uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() } };
+  const b3 = { items: new Map(), G: 0, tick: 0, pass: 0, jobs: 0, verts: 0, shown: 0, queue: [], cellAvg: 9000, cells: 0, flat: 1, flatTo: 1 };
+  const b3U = { uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() }, uGone: { value: 0 }, uOnly: { value: 0 }, uTint: { value: new THREE.Vector3() } };
   const b3Mat = new THREE.ShaderMaterial({
     uniforms: b3U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,   /* outer faces only: a building the camera stands in does not block the view */
     vertexShader: [
       /* aN: the face normal (east, north, up) and 0 at the foot of a wall, 1 at its top; aTop: the building's height in decimetres;
          aCol: its mapped colour, and in the fourth value what it is: a third for a mapped colour, two thirds for a landmark, one for both */
-      'attribute vec4 aN; attribute float aTop; attribute vec4 aCol; uniform vec3 uL; varying vec3 vC; varying float vD;',
+      'attribute vec4 aN; attribute float aTop; attribute vec4 aCol; attribute float aG; uniform vec3 uL, uTint; uniform float uGone, uOnly; varying vec3 vC; varying float vD;',
       'void main(){',
+      /* aG: the landmark body a point belongs to. The arcade can leave one body out of its tile (uGone) and draw it by itself (uOnly), so that it can move */
+      '  if ((uGone > 0.5 && abs(aG - uGone) < 0.5) || (uOnly > 0.5 && abs(aG - uOnly) > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vC = vec3(0.0); vD = 0.0; return; }',
       '  vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vD = length(mv.xyz);',
       '  float top = aTop * 0.1, roof = step(0.5, aN.z), kind = aCol.a * 3.0, lm = step(1.5, kind), mapped = step(0.5, kind) * (1.0 - step(1.5, kind)) + step(2.5, kind);',
       '  vec3 base = mix(vec3(0.150, 0.215, 0.335), vec3(0.47, 0.63, 0.90), smoothstep(6.0, 170.0, top));',
@@ -2273,7 +2381,7 @@ function createGlobe(canvas, A, stageEl) {
       '  base = mix(base, vec3(1.0, 0.79, 0.50), 0.66 * lm) * (1.0 + 0.10 * lm);                     /* landmarks stand out in a warm light */',
       '  float up = position.z * 6371008.8;                                                          /* metres above the ground: walls darken towards the street, upper parts do not */',
       '  float lit = mix(0.50 + 0.46 * max(dot(aN.xyz, uL), 0.0), 1.12, roof) * mix(mix(0.58, 1.0, smoothstep(0.0, clamp(top * 0.6, 5.0, 48.0), up)), 1.0, roof);',
-      '  vC = base * lit;',
+      '  vC = base * lit + uTint;',
       '}'].join('\n'),
     fragmentShader: ['uniform float uFog, uCamH; uniform vec3 uFogCol; varying vec3 vC; varying float vD;',
       'void main(){ vec3 c = vC; if (uFog > 0.002) { float fd = vD / max(uCamH, 1e-6); c = mix(c, uFogCol, uFog * (1.0 - exp(-pow(fd / 7.0, 2.0)))); } gl_FragColor = vec4(c, 1.0); }'].join('\n')
@@ -2289,6 +2397,7 @@ function createGlobe(canvas, A, stageEl) {
     g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(m.nrm), 4, true));
     g.setAttribute('aTop', new THREE.BufferAttribute(new Uint16Array(m.top), 1, false));
     g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(m.col), 4, true));
+    g.setAttribute('aG', new THREE.BufferAttribute(new Uint8Array(m.grp), 1, false));
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(m.idx), 1)); g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, b3Mat); mesh.matrixAutoUpdate = false; mesh.renderOrder = 0.5; mesh.visible = false; scene.add(mesh);
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.lin), 3)); lg.computeBoundingSphere();
@@ -2299,6 +2408,7 @@ function createGlobe(canvas, A, stageEl) {
     if (it.kind !== 'tall') { b3.cells++; b3.cellAvg += (it.verts - b3.cellAvg) / Math.min(b3.cells, 30); }
   }
   function dropBuilding(it) {
+    if (it.body) it.body.dispose();
     if (it.job) { street.svc.cancel(it.job); it.job = 0; b3.jobs--; }
     if (it.mesh) { scene.remove(it.mesh); scene.remove(it.line); it.mesh.geometry.dispose(); it.line.geometry.dispose(); b3.verts -= it.verts; it.mesh = it.line = null; }
     it.g = 0;
@@ -2362,19 +2472,37 @@ function createGlobe(canvas, A, stageEl) {
       const keep = (b3.items.size > 110 || b3.verts > B3_POINTS * 1.6) ? 6000 : 40000;
       b3.items.forEach(function (it, key) { if (now - it.last > keep) { dropBuilding(it); b3.items.delete(key); } });
     }
-    let shown = 0;
+    let shown = 0; b3.flat += (b3.flatTo - b3.flat) * Math.min(1, dt * 4);                          /* a game may press the city flat around its landmark */
     b3.items.forEach(function (it) {
       if (!it.mesh) return;
       it.grow = Math.max(0, Math.min(1, it.grow + (it.pass === b3.pass ? dt / 1.1 : -dt / 0.7)));   /* wanted at the last count: rise; else sink */
-      const g = b3.G * (1 - Math.pow(1 - it.grow, 3)), vis = g > 0.004; it.g = g;
-      if (it.mesh.visible !== vis) { it.mesh.visible = vis; it.line.visible = vis; }
-      if (!vis) return; shown++;
+      const g0 = b3.G * (1 - Math.pow(1 - it.grow, 3)), g = g0 * b3.flat, vis = g > 0.004; it.g = g; it.g0 = g0;
+      if (it.mesh.visible !== vis) it.mesh.visible = vis; const lv = vis && !it.body; if (it.line.visible !== lv) it.line.visible = lv;
+      if (!vis) { if (it.body) it.body.place(); return; } shown++;
       it.mesh.matrix.makeBasis(it.E, it.N, b3u.copy(it.C).multiplyScalar(g)).setPosition(it.C); it.mesh.matrixWorldNeedsUpdate = true;
-      it.line.matrix.copy(it.mesh.matrix); it.line.matrixWorldNeedsUpdate = true;
+      it.line.matrix.copy(it.mesh.matrix); it.line.matrixWorldNeedsUpdate = true; if (it.body) it.body.place();
     });
     b3.shown = shown;
     b3U.uCamH.value = Math.max(camera.position.length() - 1, 1e-7);
     const k = (0.32 + 0.8 * Math.max(0, Math.min(1, T0.dot(U.uSun.value) * 0.6 + 0.45))) * 0.55; b3U.uFogCol.value.set(0.30 * k, 0.54 * k, k);
+  }
+  /* The arcade can take one landmark out of its tile and move it: the tile's mesh is drawn without that body, and the same triangles are
+     drawn once more with only that body, under a matrix of their own (a shift east, north and up in metres, a stretch, a turn). */
+  const bm1 = new THREE.Matrix4(), bm2 = new THREE.Matrix4(), bv = new THREE.Vector3();
+  function landmarkBody(tx, ty, grp, lon, lat) {
+    const it = b3.items.get(tx + '/' + ty + '/tall'); if (!it || !it.mesh || it.body || !(grp > 0)) return null;
+    const vary = function (gone, only) { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, b3U, { uGone: { value: gone }, uOnly: { value: only }, uTint: { value: new THREE.Vector3() } }), vertexShader: b3Mat.vertexShader, fragmentShader: b3Mat.fragmentShader, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); };
+    const rest = vary(grp, 0), only = vary(0, grp), solo = new THREE.Mesh(it.mesh.geometry, only);
+    solo.matrixAutoUpdate = false; solo.frustumCulled = false; solo.renderOrder = 0.6; scene.add(solo); it.mesh.material = rest;
+    ll2v(lon, lat, 1, bv).sub(it.C);
+    const B = { e: 0, n: 0, u: 0, sx: 1, sy: 1, sz: 1, ang: 0, spin: 0, show: true, tint: only.uniforms.uTint.value, cx: bv.dot(it.E), cy: bv.dot(it.N), alive: true };
+    B.place = function () {
+      const R = 6371008.8, m = solo.matrix.makeBasis(it.E, it.N, bv.copy(it.C).multiplyScalar(it.g0 || 0)).setPosition(it.C).multiply(bm1.makeTranslation(B.cx + B.e / R, B.cy + B.n / R, B.u / R));   /* its own height, whatever the city around it does */
+      if (B.sx !== 1 || B.sy !== 1 || B.sz !== 1 || B.spin) m.multiply(bm1.makeRotationZ(B.ang + B.spin)).multiply(bm2.makeScale(B.sx, B.sy, B.sz)).multiply(bm1.makeRotationZ(-B.ang));
+      m.multiply(bm1.makeTranslation(-B.cx, -B.cy, 0)); solo.matrixWorldNeedsUpdate = true; solo.visible = B.show && it.mesh.visible;
+    };
+    B.dispose = function () { if (!B.alive) return; B.alive = false; scene.remove(solo); if (it.mesh) it.mesh.material = b3Mat; rest.dispose(); only.dispose(); it.body = null; };
+    it.body = B; B.place(); return B;
   }
   /* how far the building under a name has risen: 0 on the flat map, 1 when it stands; tall ones and landmarks are in the tile's skyline */
   function roofRise(lon, lat, tall) {
@@ -2469,7 +2597,7 @@ function createGlobe(canvas, A, stageEl) {
       if (Math.abs(view.heading) > 0.01 && view.idle > 0.6 && !drag.on) view.heading *= Math.exp(-dt * 1.5);
     }
     if (view.lon > 540 || view.lon < -540) { const w = Math.round(view.lon / 360) * 360; view.lon -= w; view.goal.lon -= w; }
-    view.tilt = Math.max(0, Math.min(72, autoTilt(view.range) + view.tiltUser));
+    view.tilt = view.tiltFix != null ? Math.max(0, Math.min(76, view.tiltFix)) : Math.max(0, Math.min(72, autoTilt(view.range) + view.tiltUser));   /* a game may hold the tilt */
     const fk = 1 - Math.exp(-dt * 3.2), fx = focus.tx === null ? focus.cx : focus.tx, fy = focus.ty === null ? focus.cy : focus.ty;
     focus.x += (fx - focus.x) * fk; focus.y += (fy - focus.y) * fk; applyFocus(false);
     placeCamera();
@@ -2525,6 +2653,7 @@ function createGlobe(canvas, A, stageEl) {
     renderer.render(scene, camera);
     updateLabels(dt);
     if (frameCb) frameCb(dt);
+    if (api.onGame) api.onGame(dt);
   }
 
   const api = {
@@ -2555,6 +2684,19 @@ function createGlobe(canvas, A, stageEl) {
       return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight + street.jobs };
     },
     streetKit: streetKit,                           /* the map reader itself, for checks */
+    /* for the arcade: a point above the ground on the screen, the names and shapes of a data tile, the landmark bodies near the view, and a body to move */
+    at: function (lon, lat, h, out) { return labelPoint(lon, lat, out, h ? 1 + h / 6371008.8 : 1); },
+    size: function () { return [width, height]; },
+    labelsAt: function (z, x, y) { return street.svc && street.svc.ok ? labelTile(z, x, y) : null; },
+    landmarks: function () {
+      const out = []; lab.tiles.forEach(function (T, k) {
+        if (k.slice(0, 3) !== '14/' || !T.lm) return; const p = k.split('/');
+        T.lm.forEach(function (q) { if (q[6]) out.push({ name: q[2], lon: q[0], lat: q[1], score: q[3], grp: q[6], clon: q[7], clat: q[8], axis: q[9], len: q[10], wid: q[11], whole: q[12], h: q[13], tx: +p[1], ty: +p[2] }); });
+      }); return out;
+    },
+    body: landmarkBody, flatten: function (k) { b3.flatTo = k == null ? 1 : k; },
+    bodyReady: function (tx, ty) { const it = b3.items.get(tx + '/' + ty + '/tall'); return !!(it && it.mesh && !it.body && it.grow >= 1 && b3.G >= 0.99); },
+    releaseTilt: function () { if (view.tiltFix != null) { const a = autoTilt(view.range); view.tiltUser = Math.max(-a, Math.min(72 - a, view.tiltFix - a)); view.tiltFix = null; } },
     buildings: function () { let ready = 0, tallest = 0; b3.items.forEach(function (it) { if (it.mesh) { ready++; tallest = Math.max(tallest, it.maxH || 0); } }); const v = street.svc; return { G: +b3.G.toFixed(3), items: b3.items.size, ready: ready, shown: b3.shown, points: b3.verts, jobs: b3.jobs, waiting: b3.queue.length, tallest: tallest, names: lab.shown.size, built: v ? v.meshes : 0, errors: v ? v.meshErrors : 0, ms: v ? +v.meshMs.toFixed(1) : 0, msMax: v ? +v.meshMsMax.toFixed(1) : 0 }; },
     streets: function () { const v = street.svc; return { ok: !!(v && v.ok), on: street.vis > 0.02 && street.shown > 0, vis: street.vis, level: street.shown, want: street.level, worker: v ? v.worker : null, done: v ? v.done : 0, errors: v ? v.errors : 0, ms: v ? +v.ms.toFixed(1) : 0, msMax: v ? +v.msMax.toFixed(1) : 0, features: v ? v.features : 0, jobs: street.jobs, down: !!street.down, patch: patch.visible }; },
     start: function () { resize(); api.setLayers(); placeCamera(); last = performance.now(); requestAnimationFrame(frame); }
@@ -2642,6 +2784,949 @@ function makeLeverModel(cfg) {
     plan: { power: 1, elec: 1, eff: 1, ind: 1, ccs: 1, cdr: 1, ch4: 1, land: 1, other: 1, delay: 0 }
   };
   return { build: build, effect: effect, presets: presets, MAX: MAX, NF: NF, YN: YN };
+}
+
+/* The arcade: small retro games played on the map itself. A game takes a real place (a wide landmark, a street grid, an airport, a launch pad,
+   the Sphere in Las Vegas), holds the camera there and draws its own pixels over the map; where it can, it moves the real thing. Scores stay
+   in the visitor's browser under the name they give, shown as @name.
+
+   createArcade(globe, { canvas, ui, coins }) returns { start, stop, openMenu, state, games, kit }. The games themselves are in games.js. */
+
+/* ---- pure parts, also used by the tests ---- */
+const ARC_FONT = (function () {                      /* 5 by 7 dots per sign, rows from the top */
+  const src = {
+    A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 10001 11110 10001 10001 11110', C: '01110 10001 10000 10000 10000 10001 01110',
+    D: '11110 10001 10001 10001 10001 10001 11110', E: '11111 10000 10000 11110 10000 10000 11111', F: '11111 10000 10000 11110 10000 10000 10000',
+    G: '01110 10001 10000 10111 10001 10001 01111', H: '10001 10001 10001 11111 10001 10001 10001', I: '01110 00100 00100 00100 00100 00100 01110',
+    J: '00111 00010 00010 00010 00010 10010 01100', K: '10001 10010 10100 11000 10100 10010 10001', L: '10000 10000 10000 10000 10000 10000 11111',
+    M: '10001 11011 10101 10101 10001 10001 10001', N: '10001 11001 10101 10011 10001 10001 10001', O: '01110 10001 10001 10001 10001 10001 01110',
+    P: '11110 10001 10001 11110 10000 10000 10000', Q: '01110 10001 10001 10001 10101 10010 01101', R: '11110 10001 10001 11110 10100 10010 10001',
+    S: '01111 10000 10000 01110 00001 00001 11110', T: '11111 00100 00100 00100 00100 00100 00100', U: '10001 10001 10001 10001 10001 10001 01110',
+    V: '10001 10001 10001 10001 10001 01010 00100', W: '10001 10001 10001 10101 10101 11011 10001', X: '10001 10001 01010 00100 01010 10001 10001',
+    Y: '10001 10001 01010 00100 00100 00100 00100', Z: '11111 00001 00010 00100 01000 10000 11111',
+    0: '01110 10001 10011 10101 11001 10001 01110', 1: '00100 01100 00100 00100 00100 00100 01110', 2: '01110 10001 00001 00010 00100 01000 11111',
+    3: '11110 00001 00001 01110 00001 00001 11110', 4: '00010 00110 01010 10010 11111 00010 00010', 5: '11111 10000 11110 00001 00001 10001 01110',
+    6: '00110 01000 10000 11110 10001 10001 01110', 7: '11111 00001 00010 00100 01000 01000 01000', 8: '01110 10001 10001 01110 10001 10001 01110',
+    9: '01110 10001 10001 01111 00001 00010 01100', ' ': '00000 00000 00000 00000 00000 00000 00000', '.': '00000 00000 00000 00000 00000 01100 01100',
+    ',': '00000 00000 00000 00000 01100 00100 01000', ':': '00000 01100 01100 00000 01100 01100 00000', '!': '00100 00100 00100 00100 00100 00000 00100',
+    '?': '01110 10001 00001 00010 00100 00000 00100', '-': '00000 00000 00000 11111 00000 00000 00000', '+': '00000 00100 00100 11111 00100 00100 00000',
+    '/': '00001 00010 00010 00100 01000 01000 10000', "'": '00100 00100 01000 00000 00000 00000 00000', '(': '00010 00100 01000 01000 01000 00100 00010',
+    ')': '01000 00100 00010 00010 00010 00100 01000', '%': '11001 11010 00010 00100 01000 01011 10011', '@': '01110 10001 10111 10101 10111 10000 01110',
+    '#': '01010 01010 11111 01010 11111 01010 01010', '<': '00010 00100 01000 10000 01000 00100 00010', '>': '01000 00100 00010 00001 00010 00100 01000',
+    '=': '00000 00000 11111 00000 11111 00000 00000', '*': '00000 10101 01110 11111 01110 10101 00000', '_': '00000 00000 00000 00000 00000 00000 11111',
+    '°': '01100 10010 10010 01100 00000 00000 00000', '×': '00000 10001 01010 00100 01010 10001 00000', '♥': '00000 01010 11111 11111 01110 00100 00000',
+    '▶': '01000 01100 01110 01111 01110 01100 01000', '◀': '00010 00110 01110 11110 01110 00110 00010', '▲': '00000 00100 01110 11111 11111 00000 00000',
+    '▼': '00000 00000 11111 11111 01110 00100 00000', '●': '00000 01110 11111 11111 11111 01110 00000'
+  }, out = {};
+  Object.keys(src).forEach(function (k) { out[k] = src[k].split(' ').map(function (r) { return parseInt(r, 2); }); });
+  return out;
+})();
+function arcPlain(s) { return !/[^\x20-\x7e°×♥▶◀▲▼●]/.test(s); }   /* can the pixel font write it? (names in other scripts use the page's font) */
+
+/* the visitor's name: letters and digits of any script, at most 12, shown with an @ */
+function arcName(s) { const m = String(s || '').normalize('NFC').replace(/^@+/, '').match(/[\p{L}\p{N}_.\-]/gu); return (m ? m.join('') : '').slice(0, 12) || 'PLAYER'; }
+/* a score table: the eight best of a game, best first; the same name keeps only its best at a place */
+function arcAdd(table, entry) {
+  const t = (table || []).filter(function (e) { return !(e.n === entry.n && e.v === entry.v && e.s <= entry.s); });
+  if (!t.some(function (e) { return e.n === entry.n && e.v === entry.v; })) t.push(entry);
+  t.sort(function (a, b) { return b.s - a.s || a.t - b.t; }); t.length = Math.min(t.length, 8); return t;
+}
+/* east and north of a point in metres, and back */
+function arcEnu(lon0, lat0, lon, lat) { const R = 6371008.8, D = Math.PI / 180; return [(((lon - lon0) % 360 + 540) % 360 - 180) * D * R * Math.cos(lat0 * D), (lat - lat0) * D * R]; }
+function arcLL(lon0, lat0, e, n) { const R = 6371008.8, D = Math.PI / 180; return [lon0 + e / (R * Math.cos(lat0 * D)) / D, lat0 + n / R / D]; }
+/* which landmark can be a paddle: wider than tall, wide enough to catch a ball, and all of it in one piece */
+function arcWide(m) { return !!m && m.grp > 0 && m.whole === 1 && m.len >= 55 && m.len >= 1.2 * m.h && m.len <= 700; }
+
+function createArcade(globe, O) {
+  const cv = O.canvas, ctx = cv.getContext('2d'), ui = O.ui, coinBox = O.coins, RE = 6371008.8, DEG = Math.PI / 180;
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const A = { on: false, id: null, game: null, st: null, phase: 'idle', t: 0, venue: null, cam: null, mute: false, pending: null, tick: 0, shake: 0, dpr: 1, W: 1, H: 1, readyT: 0, best: 0, rank: -1, asked: false };
+  const K = { u: 3, W: 1, H: 1, t: 0, keys: {}, hits: {}, ptr: { x: 0, y: 0, down: false, tap: false, id: -1 }, globe: globe, coarse: coarse };
+
+  /* ---- drawing ---- */
+  K.rect = function (x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  K.frame = function (x, y, w, h, c, t) { t = t || K.u; K.rect(x, y, w, t, c); K.rect(x, y + h - t, w, t, c); K.rect(x, y, t, h, c); K.rect(x + w - t, y, t, h, c); };
+  K.width = function (s, sc) { sc = sc || K.u; if (arcPlain(s)) return s.length * 6 * sc - sc; ctx.font = '700 ' + Math.round(8.5 * sc) + 'px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif'; return ctx.measureText(s).width; };
+  /* text: pixel signs for plain text, the page's font for anything else. o: s size of a dot, c colour, a 'l' | 'c' | 'r', sh shadow colour */
+  K.text = function (str, x, y, o) {
+    o = o || {}; const sc = o.s || K.u, s = String(str), w = K.width(arcPlain(s.toUpperCase()) ? s.toUpperCase() : s, sc); let px = o.a === 'c' ? x - w / 2 : o.a === 'r' ? x - w : x; px = Math.round(px); y = Math.round(y);
+    if (!arcPlain(s.toUpperCase())) {
+      ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      if (o.sh !== null) { ctx.fillStyle = o.sh || '#05080f'; ctx.fillText(s, px + sc, y + sc - sc); } ctx.fillStyle = o.c || '#fff'; ctx.fillText(s, px, y - sc); return w;
+    }
+    const up = s.toUpperCase();
+    for (let pass = o.sh === null ? 1 : 0; pass < 2; pass++) {
+      ctx.fillStyle = pass ? (o.c || '#fff') : (o.sh || '#05080f'); const off = pass ? 0 : sc;
+      for (let i = 0; i < up.length; i++) { const g = ARC_FONT[up[i]] || ARC_FONT['?']; for (let r = 0; r < 7; r++) { const row = g[r]; if (!row) continue; for (let b = 0; b < 5; b++) if (row & (16 >> b)) ctx.fillRect(px + (i * 6 + b) * sc + off, y + r * sc + off, sc, sc); } }
+    }
+    return w;
+  };
+  /* a sprite: rows of signs, each sign a colour of the palette ('.' is empty); drawn once per size, then stamped */
+  const sprCache = new Map();
+  K.spr = function (def, x, y, sc, flip) {
+    sc = sc || K.u; const key = sc + (flip ? 'f' : ''); let m = sprCache.get(def); if (!m) { m = {}; sprCache.set(def, m); } let c = m[key];
+    if (!c) {
+      const rows = def.rows, w = rows[0].length, h = rows.length; c = document.createElement('canvas'); c.width = w * sc; c.height = h * sc; const x2 = c.getContext('2d');
+      for (let r = 0; r < h; r++) for (let i = 0; i < w; i++) { const ch = rows[r][flip ? w - 1 - i : i]; if (ch === '.' || ch === ' ') continue; x2.fillStyle = def.pal[ch] || def.pal['#'] || '#fff'; x2.fillRect(i * sc, r * sc, sc, sc); }
+      m[key] = c;
+    }
+    ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2)); return c;
+  };
+  K.line = function (x0, y0, x1, y1, c, w) { ctx.strokeStyle = c; ctx.lineWidth = w || K.u; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+  K.ctx = ctx;
+  /* particles: square sparks that fly, fall and fade */
+  const parts = [];
+  K.burst = function (x, y, c, n, sp) { for (let i = 0; i < (n || 10) && parts.length < 500; i++) { const a = Math.random() * 6.283, v = (sp || 160) * (0.3 + Math.random()); parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (sp || 160) * 0.3, t: 0.5 + Math.random() * 0.5, c: Array.isArray(c) ? c[i % c.length] : c, s: K.u * (Math.random() < 0.3 ? 2 : 1) }); } };
+  K.float = function (txt, x, y, c) { parts.push({ x: x, y: y, vx: 0, vy: -46, t: 0.9, c: c || '#fff', txt: txt }); };
+  function drawParts(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.t -= dt; if (p.t <= 0) { parts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; if (!p.txt) p.vy += 520 * dt;
+      ctx.globalAlpha = Math.min(1, p.t * 3); if (p.txt) K.text(p.txt, p.x, p.y, { s: Math.max(2, K.u - 1), c: p.c, a: 'c' }); else K.rect(p.x, p.y, p.s, p.s, p.c);
+    }
+    ctx.globalAlpha = 1;
+  }
+  K.shake = function (a) { A.shake = Math.max(A.shake, a); };
+
+  /* ---- sound: square waves and noise, as the old machines had ---- */
+  let ac = null, noise = null;
+  const SND = { shot: ['square', 900, 240, 0.11, 0.05], hit: ['square', 220, 90, 0.12, 0.07], bounce: ['square', 520, 520, 0.035, 0.05], wall: ['square', 300, 300, 0.03, 0.04], brick: ['square', 700, 980, 0.06, 0.05],
+    coin: ['square', 988, 1319, 0.16, 0.06], up: ['triangle', 440, 880, 0.25, 0.08], lose: ['sawtooth', 330, 70, 0.6, 0.07], step: ['square', 110, 100, 0.05, 0.05], tick: ['square', 1200, 1200, 0.02, 0.03],
+    bad: ['sawtooth', 160, 110, 0.22, 0.06], good: ['triangle', 660, 990, 0.14, 0.07], boom: ['noise', 0, 0, 0.45, 0.16], thud: ['noise', 0, 0, 0.12, 0.1], whoosh: ['noise', 0, 0, 0.3, 0.05] };
+  K.snd = function (name, pitch) {
+    if (A.mute) return; const d = SND[name]; if (!d) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+      const t = ac.currentTime, g = ac.createGain(); g.gain.setValueAtTime(d[4], t); g.gain.exponentialRampToValueAtTime(0.0008, t + d[3]); g.connect(ac.destination);
+      if (d[0] === 'noise') {
+        if (!noise) { noise = ac.createBuffer(1, 22050, 22050); const ch = noise.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
+        const s = ac.createBufferSource(); s.buffer = noise; s.playbackRate.value = pitch || 1; s.connect(g); s.start(t); s.stop(t + d[3]);
+      } else { const o = ac.createOscillator(); o.type = d[0]; o.frequency.setValueAtTime(d[1] * (pitch || 1), t); o.frequency.exponentialRampToValueAtTime(Math.max(30, d[2] * (pitch || 1)), t + d[3]); o.connect(g); o.start(t); o.stop(t + d[3] + 0.02); }
+    } catch (e) { /* no sound on this device */ }
+  };
+  K.tune = function (notes, step) { notes.forEach(function (f, i) { setTimeout(function () { if (A.on) K.snd('coin', f / 988); }, i * (step || 110)); }); };
+
+  /* ---- the map: where a point above the ground is on the screen ---- */
+  const at2 = [0, 0];
+  K.at = function (lon, lat, h) { return globe.at(lon, lat, h || 0, at2) ? [at2[0], at2[1]] : null; };
+  K.enu = arcEnu; K.ll = arcLL;
+
+  /* ---- input: keys, pointer, and buttons on the glass for fingers ---- */
+  const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', ' ': 'a', Enter: 'a', z: 'a', x: 'b', Shift: 'b', Escape: 'esc', p: 'pause', m: 'mute' };
+  const pads = [];                                   /* buttons for fingers: [key, x, y, r, sign] */
+  function setPads() {
+    pads.length = 0; if (!coarse || !A.game) return; const want = A.game.pads == null ? 'lra' : A.game.pads, r = Math.max(24, Math.min(36, K.W * 0.07)), cross = want.indexOf('u') >= 0 || want.indexOf('d') >= 0;
+    const y = K.H - r - 14 - (cross ? r * 1.25 : 0), x = cross ? r * 2.5 + 10 : r * 2 + 16, gap = cross ? r * 1.3 : r + 4;
+    if (want.indexOf('l') >= 0) pads.push(['left', x - gap, y, r, '◀']); if (want.indexOf('r') >= 0) pads.push(['right', x + gap, y, r, '▶']);
+    if (want.indexOf('u') >= 0) pads.push(['up', x, y - gap, r, '▲']); if (want.indexOf('d') >= 0) pads.push(['down', x, y + gap, r, '▼']);
+    if (want.indexOf('a') >= 0) pads.push(['a', K.W - r - 16, K.H - r - 18, r * 1.2, '●']);
+  }
+  const fingers = new Map();
+  function padAt(x, y) { for (let i = 0; i < pads.length; i++) if (Math.hypot(x - pads[i][1], y - pads[i][2]) < pads[i][3] * 1.25) return pads[i][0]; return null; }
+  function press(k) { if (!K.keys[k]) K.hits[k] = true; K.keys[k] = true; }
+  function onKey(e, down) {
+    if (!A.on) return; if (e.target && e.target.tagName === 'INPUT') return;
+    const raw = e.key.length === 1 ? e.key.toLowerCase() : e.key, k = KEYMAP[raw];
+    if (down && /^[0-9]$/.test(raw)) { K.hits['n' + raw] = true; e.preventDefault(); } else if (down && (raw === 'Backspace' || raw === 'Delete')) { K.hits.n0 = true; e.preventDefault(); }
+    if (!k) return; e.preventDefault(); if (down) press(k); else K.keys[k] = false;
+  }
+  window.addEventListener('keydown', function (e) { onKey(e, true); }); window.addEventListener('keyup', function (e) { onKey(e, false); });
+  function rel(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  cv.addEventListener('pointerdown', function (e) {
+    if (!A.on) return; e.preventDefault(); const p = rel(e), k = padAt(p[0], p[1]); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+    if (k) { fingers.set(e.pointerId, k); press(k); return; }
+    K.ptr.x = p[0]; K.ptr.y = p[1]; K.ptr.down = true; K.ptr.tap = true; K.ptr.id = e.pointerId; K.ptr.moved = true;
+  });
+  cv.addEventListener('pointermove', function (e) { if (!A.on || fingers.has(e.pointerId)) return; const p = rel(e); if (e.pointerType !== 'mouse' && e.pointerId !== K.ptr.id) return; K.ptr.x = p[0]; K.ptr.y = p[1]; K.ptr.moved = true; });
+  function lift(e) { const k = fingers.get(e.pointerId); if (k) { fingers.delete(e.pointerId); K.keys[k] = false; } else if (e.pointerId === K.ptr.id) K.ptr.down = false; }
+  cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  K.hit = function (k) { return !!K.hits[k]; };
+  K.digit = function () { for (let d = 0; d <= 9; d++) if (K.hits['n' + d]) return d; return -1; };
+
+  /* ---- scores: kept in this browser ---- */
+  const store = { name: '', tables: {} };
+  try { const j = JSON.parse(localStorage.getItem('ccg.arcade.v1') || 'null'); if (j && typeof j === 'object') { store.name = typeof j.name === 'string' ? j.name : ''; store.tables = j.tables && typeof j.tables === 'object' ? j.tables : {}; } } catch (e) { /* no storage: scores last for this visit */ }
+  function saveStore() { try { localStorage.setItem('ccg.arcade.v1', JSON.stringify(store)); } catch (e) { /* fine */ } }
+  K.best = function (id) { const t = store.tables[id]; return t && t.length ? t[0].s : 0; };
+
+  /* ---- the screen ---- */
+  function resize() {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); A.dpr = dpr; K.W = A.W = Math.max(1, r.width); K.H = A.H = Math.max(1, r.height);
+    cv.width = Math.round(A.W * dpr); cv.height = Math.round(A.H * dpr); K.u = A.W < 620 ? 2 : A.H < 620 ? 2 : A.W >= 1500 && A.H >= 850 ? 4 : 3; ctx.imageSmoothingEnabled = false; sprCache.clear(); setPads();
+    K.narrow = A.W < 700; K.top = 10 + (K.narrow ? 36 : 18) * K.u;   /* the head lines end here */
+    const lg = document.getElementById('sesu'), lr = lg ? lg.getBoundingClientRect() : null; K.rx = lr && lr.left > r.left + r.width / 2 ? lr.left - r.left - 12 : K.W - 12;   /* the right edge of the head line stays clear of the logo */
+    const xb = ui.querySelector('.arc-x'); if (xb && lr) xb.style.top = Math.round(lr.bottom - r.top + 8) + 'px';
+    if (A.on && A.game && A.game.resize && A.st) A.game.resize(A.st, K);
+  }
+  window.addEventListener('resize', function () { if (A.on) resize(); });
+  let lines = null;
+  function scan() {                                  /* the lines of an old screen */
+    if (!lines || lines.h !== cv.height) { lines = document.createElement('canvas'); lines.width = 4; lines.h = lines.height = cv.height; const x = lines.getContext('2d'); x.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < cv.height; y += 3 * A.dpr) x.fillRect(0, y, 4, A.dpr); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lines, 0, 0, cv.width, cv.height); ctx.setTransform(A.dpr, 0, 0, A.dpr, 0, 0);
+  }
+  K.dim = function (a) { ctx.fillStyle = 'rgba(4,8,18,' + a + ')'; ctx.fillRect(0, 0, K.W, K.H); };
+  K.hud = function (score, lives, mid) {
+    const u = K.u, pad = 12, small = Math.max(2, u - 1), sc = 'SCORE ' + String(Math.max(0, Math.round(score))).padStart(6, '0'), hi = 'HI ' + String(Math.max(A.best, Math.round(score))).padStart(6, '0');
+    let hearts = ''; if (lives != null) for (let i = 0; i < Math.min(lives, 6); i++) hearts += '♥';
+    K.text(A.game.title, pad, 10, { c: '#ffe7b5', s: u });
+    if (K.narrow) {                                  /* a phone held upright: the title, the place, the score, and what the game counts, one under the other */
+      if (hearts) K.text(hearts, K.rx, 10, { a: 'r', c: '#ff6b6b', s: u });
+      K.text(A.venue.name || '', pad, 10 + 9 * u, { c: '#9fb6d4', s: small });
+      K.text(sc, pad, 10 + 18 * u, { s: u }); K.text(hi, K.rx, 10 + 18 * u, { a: 'r', c: '#7fe0ff', s: small });
+      if (mid) K.text(mid, pad, 10 + 27 * u, { c: '#dfe9f7', s: small });
+      return;
+    }
+    K.text(A.venue.name || '', pad, 10 + 9 * u, { c: '#9fb6d4', s: small });
+    K.text(sc, K.W / 2, 10, { a: 'c', s: u }); K.text(hi, K.W / 2, 10 + 9 * u, { a: 'c', c: '#7fe0ff', s: small });
+    if (hearts) K.text(hearts, K.rx, 10 + 9 * u, { a: 'r', c: '#ff6b6b', s: u });
+    if (mid) K.text(mid, K.rx, 10, { a: 'r', c: '#dfe9f7', s: small });
+  };
+
+  /* ---- the camera: held where the game wants it ---- */
+  function steer(dt, hard) {
+    const v = globe.view, c = A.cam; if (!c) return true; v.auto = false; v.idle = 0; v.vlon = v.vlat = 0;
+    if (!v.fly) { v.goal.lon = c.lon; v.goal.lat = c.lat; v.goal.range = c.range; if (hard) { v.lon = c.lon; v.lat = c.lat; v.range = c.range; } }
+    const k = hard ? 1 : Math.min(1, dt * 3.2), dh = ((c.heading - v.heading) % 360 + 540) % 360 - 180, t0 = v.tiltFix == null ? v.tilt : v.tiltFix;
+    v.heading += dh * k; v.tiltFix = t0 + (c.tilt - t0) * k;
+    return !v.fly && Math.abs(dh) < 0.4 && Math.abs(c.tilt - v.tiltFix) < 0.4 && Math.abs(v.range / c.range - 1) < 0.02 && Math.hypot((v.lon - c.lon) * Math.cos(c.lat * DEG), v.lat - c.lat) * 111195 < Math.max(6, c.range * RE * 0.01);
+  }
+  function freeCamera() { const v = globe.view; if (globe.releaseTilt) globe.releaseTilt(); else v.tiltFix = null; v.heading = ((v.heading % 360) + 540) % 360 - 180; }
+
+  /* ---- the run of a game: fly there, wait for the start, play, the end and the table ---- */
+  function start(id, venue) {
+    const G = ARC.games[id]; if (!G || A.on) return false;
+    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.best = K.best(id); A.rank = -1; A.asked = false; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null;
+    document.body.classList.add('arcade'); ui.hidden = false; ui.textContent = '';
+    const x = document.createElement('button'); x.className = 'arc-x'; x.textContent = '× ESC'; x.setAttribute('aria-label', 'Leave the game'); x.addEventListener('click', stop); ui.appendChild(x);
+    resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+    A.cam = G.frame(venue, K); const v = globe.view;
+    const far = Math.hypot((v.lon - A.cam.lon) * Math.cos(A.cam.lat * DEG), v.lat - A.cam.lat) * 111195;
+    if (far > 4000 || v.range > A.cam.range * 6) globe.flyTo(A.cam.lon, A.cam.lat, A.cam.range, { dur: far > 2e5 ? 4.5 : 2.2 });
+    K.snd('coin'); return true;
+  }
+  function stop() {
+    if (!A.on) return; if (A.game && A.game.end && A.st) { try { A.game.end(A.st, K); } catch (e) { /* the map is restored below anyway */ } }
+    A.on = false; A.phase = 'idle'; A.st = null; A.game = null; A.cam = null; A.paused = false; if (globe.flatten) globe.flatten(1); document.body.classList.remove('arcade'); ui.hidden = true; ui.textContent = '';
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); freeCamera(); const g = document.getElementById('gl'); if (g) { try { g.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+  }
+  function begin() { A.st = A.game.start(A.venue, K); A.phase = 'play'; A.t = 0; setPads(); K.snd('up'); }
+  function finish() {
+    A.phase = 'over'; A.t = 0; const s = Math.max(0, Math.round(A.game.score(A.st)));
+    A.final = s; K.snd(A.game.won && A.game.won(A.st) ? 'up' : 'lose');
+    if (s > 0 && !store.name) askName(); else record();
+  }
+  function record() {
+    const s = A.final; if (s > 0) { const e = { n: store.name || 'PLAYER', s: s, v: A.venue.name || '', t: Date.now() }; store.tables[A.id] = arcAdd(store.tables[A.id], e); A.rank = store.tables[A.id].indexOf(e); saveStore(); }
+  }
+  function nameForm(done) {                           /* '@' and a field for the name; the name is cleaned before it is kept */
+    const f = document.createElement('form'); f.className = 'arc-name'; f.append('@'); const i = document.createElement('input'); i.maxLength = 12; i.value = store.name || ''; i.setAttribute('aria-label', 'Your name for the score table'); i.autocomplete = 'off'; i.spellcheck = false; f.appendChild(i);
+    const b = document.createElement('button'); b.className = 'arc-x arc-btn'; b.style.position = 'static'; b.style.marginTop = '0'; b.textContent = 'OK'; f.appendChild(b); setTimeout(function () { i.focus(); i.select(); }, 30);
+    f.addEventListener('submit', function (e) { e.preventDefault(); store.name = arcName(i.value); saveStore(); f.remove(); done(); });
+    return f;
+  }
+  function askName() {
+    A.asked = true; ui.appendChild(nameForm(function () { A.asked = false; record(); try { cv.focus({ preventScroll: true }); } catch (x) { /* fine */ } }));
+  }
+  function card(lines, y) {                           /* a box of lines in the middle of the screen */
+    const u = K.u; let w = 0; lines.forEach(function (l) { w = Math.max(w, K.width(arcPlain(l[0].toUpperCase()) ? l[0].toUpperCase() : l[0], l[2] || u)); });
+    let h = 0; lines.forEach(function (l) { h += 7 * (l[2] || u) + 4 * u; }); const x0 = K.W / 2 - w / 2 - 6 * u, y0 = (y == null ? K.H * 0.3 : y);
+    K.rect(x0 + 2 * u, y0 + 2 * u, w + 12 * u, h + 8 * u, 'rgba(0,0,0,0.55)'); K.rect(x0, y0, w + 12 * u, h + 8 * u, 'rgba(6,10,18,0.9)'); K.frame(x0, y0, w + 12 * u, h + 8 * u, '#ffe7b5', u);
+    let yy = y0 + 5 * u; lines.forEach(function (l) { K.text(l[0], K.W / 2, yy, { a: 'c', c: l[1] || '#fff', s: l[2] || u }); yy += 7 * (l[2] || u) + 4 * u; });
+  }
+  function frame(dt) {
+    A.t += dt; K.t += dt; A.tick++;
+    if (K.hits.mute) A.mute = !A.mute;
+    if (K.hits.esc) { K.hits = {}; stop(); return; }
+    ctx.setTransform(A.dpr, 0, 0, A.dpr, 0, 0); ctx.clearRect(0, 0, K.W, K.H);
+    if (A.shake > 0.3) { ctx.translate(Math.round((Math.random() - 0.5) * A.shake), Math.round((Math.random() - 0.5) * A.shake)); A.shake *= Math.pow(0.02, dt); } else A.shake = 0;
+    const u = K.u;
+    if (A.phase === 'fly') {
+      const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
+      K.dim(0.38);
+      card([[A.game.title, '#ffe7b5', u + 2], [A.venue.name || '', '#9fb6d4', u], [A.game.how, '#dfe9f7', Math.max(2, u - 1)], [A.readyT > 0.25 ? (Math.floor(A.t * 2.5) % 2 ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]]);
+      if (A.readyT > 0.25 && (K.hits.a || K.ptr.tap)) begin(); else if (A.t > 25 && !ok) { K.float('NOT READY HERE', K.W / 2, K.H * 0.62, '#ff6b6b'); if (A.t > 27) { stop(); return; } }
+    } else if (A.phase === 'play') {
+      steer(dt, !!A.game.chase);
+      if (K.hits.pause) A.paused = !A.paused;
+      if (!A.paused) for (let n = 0; n < (A.fast || 1) && !A.game.over(A.st); n++) A.game.update(A.st, Math.min(dt, 0.05), K);
+      A.game.draw(A.st, K);
+      if (A.paused) card([['PAUSED', '#ffe7b5', u + 1], ['P TO GO ON', '#7fe0ff', u]]);
+      if (A.game.over(A.st)) finish();
+    } else if (A.phase === 'over') {
+      steer(dt); if (A.game.draw) A.game.draw(A.st, K); K.dim(0.5);
+      const won = A.game.won && A.game.won(A.st), t = store.tables[A.id] || [], rows = [[won ? 'WELL DONE' : 'GAME OVER', won ? '#7dff9b' : '#ff6b6b', u + 2], ['SCORE ' + A.final, '#fff', u + 1]];
+      if (!A.asked) {
+        t.slice(0, 6).forEach(function (e, i) { rows.push([(i + 1) + '. @' + e.n + '  ' + e.s, i === A.rank ? '#ffd76a' : '#cfe0f5', Math.max(2, u - 1)]); });
+        rows.push([Math.floor(A.t * 2.5) % 2 ? (coarse ? 'TAP: AGAIN' : 'SPACE: AGAIN   ESC: LEAVE') : ' ', '#7fe0ff', Math.max(2, u - 1)]);
+        if (A.t > 0.8 && (K.hits.a || K.ptr.tap)) { if (A.game.end) A.game.end(A.st, K); A.best = K.best(A.id); A.rank = -1; begin(); }
+      } else rows.push(['YOUR NAME?', '#7fe0ff', u]);
+      card(rows, K.H * 0.16);
+    }
+    drawParts(dt);
+    if (pads.length) { pads.forEach(function (p) { ctx.globalAlpha = K.keys[p[0]] ? 0.75 : 0.4; ctx.fillStyle = '#0b1322'; ctx.beginPath(); ctx.arc(p[1], p[2], p[3], 0, 6.283); ctx.fill(); ctx.globalAlpha = 0.9; K.text(p[4], p[1], p[2] - 3.5 * (u + 1), { a: 'c', c: '#ffe7b5', s: u + 1, sh: null }); }); ctx.globalAlpha = 1; }
+    scan(); K.hits = {}; K.ptr.tap = false; K.ptr.moved = false;
+  }
+
+  /* ---- coins: where a game waits near the point in view ---- */
+  const ICON = {
+    paddle: { rows: ['...........', '.aaa.bbb.cc', '.aaa.bbb.cc', '...........', '.dd.eee.fff', '.dd.eee.fff', '...........', '.....o.....', '...........', '..wwwwwww..', '..wwwwwww..'], pal: { a: '#ff5d5d', b: '#ffd84d', c: '#6be675', d: '#4dd0ff', e: '#b98cff', f: '#ff9f43', o: '#fff', w: '#ffe7b5' } },
+    sphere: { rows: ['....ooo....', '..ooooooo..', '.ooowwwooo.', '.oowwkwwoo.', 'ooowwkwwooo', 'oooowwwoooo', '.ooooooooo.', '.ooooooooo.', '..ooooooo..', '....ooo....', '.ggggggggg.'], pal: { o: '#4d7cff', w: '#fff', k: '#0a1020', g: '#3a4c66' } },
+    duel: { rows: ['.....r.....', '....rwr....', '....www....', '....wbw....', '....www....', '...rwwwr...', '...r.y.r...', '.....y.....', '....yyy....', '.ggggggggg.', '.ggggggggg.'], pal: { r: '#ff5d5d', w: '#eef3fa', b: '#4dd0ff', y: '#ffd84d', g: '#3a4c66' } },
+    sudoku: { rows: ['wwwwwwwwwww', 'w..w..w..ww', 'w.9w..w.1ww'.replace('9', 'y').replace('1', 'c'), 'wwwwwwwwwww', 'w..w.yw..ww', 'w.cw..w..ww', 'wwwwwwwwwww', 'w..w..w.yww', 'wy.w.cw..ww', 'wwwwwwwwwww', '...........'], pal: { w: '#cfe0f5', y: '#ffd84d', c: '#4dd0ff' } },
+    pilot: { rows: ['.....w.....', '.....w.....', '....www....', '....wbw....', '.wwwwwwwww.', 'wwwwwwwwwww', '....www....', '....www....', '...wwwww...', '..ww.w.ww..', '...........'], pal: { w: '#eef3fa', b: '#4dd0ff' } }
+  };
+  const iconUrl = {};
+  function icon(kind) {
+    if (iconUrl[kind]) return iconUrl[kind]; const d = ICON[kind] || ICON.paddle, c = document.createElement('canvas'); c.width = c.height = 52; const x = c.getContext('2d');
+    x.fillStyle = '#ffd76a'; x.fillRect(4, 0, 44, 52); x.fillRect(0, 4, 52, 44); x.fillStyle = '#0a1020'; x.fillRect(4, 4, 44, 44);
+    for (let r = 0; r < 11; r++) for (let i = 0; i < 11; i++) { const ch = d.rows[r][i]; if (ch && ch !== '.') { x.fillStyle = d.pal[ch] || '#fff'; x.fillRect(4 + i * 4, 4 + r * 4, 4, 4); } }
+    return (iconUrl[kind] = c.toDataURL());
+  }
+  const coins = [];                                  /* { key, id, venue, el } */
+  function setCoins(list) {
+    const keep = {}; list.forEach(function (c) { keep[c.key] = c; });
+    for (let i = coins.length - 1; i >= 0; i--) if (!keep[coins[i].key]) { coins[i].el.remove(); coins.splice(i, 1); } else { coins[i].venue = keep[coins[i].key].venue; delete keep[coins[i].key]; }
+    Object.keys(keep).forEach(function (k) {
+      const c = keep[k], b = document.createElement('button'); b.className = 'coin'; b.style.backgroundImage = 'url(' + icon(ARC.games[c.id].icon) + ')';
+      b.setAttribute('aria-label', 'Play ' + ARC.games[c.id].title + (c.venue.name ? ' at ' + c.venue.name : '')); b.title = ARC.games[c.id].title;
+      b.addEventListener('click', function () { start(c.id, c.venue); }); coinBox.appendChild(b); c.el = b; coins.push(c);
+    });
+  }
+  function look() {                                  /* which games wait around the point in view */
+    const v = globe.view, list = [], b = globe.buildings ? globe.buildings() : null; if (!globe.streets) return;
+    const near = function (lon, lat) { return Math.hypot((((lon - v.lon) % 360 + 540) % 360 - 180) * Math.cos(v.lat * DEG), lat - v.lat) * 111195; };
+    ARC.venues(globe, v, near, b).forEach(function (c) { list.push(c); });
+    list.sort(function (p, q) { return p.d - q.d; });
+    const pick = [], per = {}; list.forEach(function (c) { const k = ARC.games[c.id].icon; per[k] = (per[k] || 0) + 1; if (per[k] <= (k === 'paddle' ? 2 : 1) && pick.length < 5) pick.push(c); });   /* the nearest of each kind; two landmarks at most */
+    setCoins(pick); list.length = 0; pick.forEach(function (c) { list.push(c); });
+    if (A.pending) {
+      /* a flight from far away ends at the imagery: once the street map has started, go on down to where the game waits */
+      if (!v.fly && near(A.pending.lon, A.pending.lat) < 6000 && v.goal.range > A.pending.range * 1.05) v.goal.range = A.pending.range;
+      const want = A.pending, hit = list.filter(function (c) { return c.id === want.id || (want.kind && ARC.games[c.id].icon === want.kind); })[0];
+      if (hit && near(want.lon, want.lat) < 3000 && !v.fly) start(want.id && ARC.games[want.id] && hit.id !== want.id && ARC.games[want.id].icon === ARC.games[hit.id].icon ? want.id : hit.id, hit.venue);
+      else if (performance.now() > want.until) A.pending = null;
+    }
+  }
+  function placeCoins() {
+    for (let i = 0; i < coins.length; i++) { const c = coins[i], p = globe.at(c.venue.lon, c.venue.lat, (c.venue.h || 0) + 12, at2); c.el.style.display = p && at2[0] > 20 && at2[0] < A.cw - 20 && at2[1] > 70 && at2[1] < A.ch - 40 ? '' : 'none'; if (p) c.el.style.transform = 'translate(' + at2[0].toFixed(1) + 'px,' + at2[1].toFixed(1) + 'px)'; }
+  }
+  globe.onGame = function (dt) {
+    if (A.on) { frame(dt); return; }
+    if (++A.tick % 20 === 0) { const s = globe.size(); A.cw = s[0]; A.ch = s[1]; look(); }
+    if (coins.length) placeCoins();
+  };
+
+  /* ---- the list of places: fly to one and the game starts when it has loaded ---- */
+  function go(f) {
+    closeMenu(); A.pending = { id: f[0], kind: ARC.games[f[0]].icon, lon: f[2], lat: f[3], range: f[4] || 0.0006, until: performance.now() + 60000 };
+    globe.view.auto = false; globe.flyTo(f[2], f[3], f[4] || 0.0006, {});
+  }
+  function closeMenu() { if (!A.on) { ui.hidden = true; ui.textContent = ''; } }
+  function openMenu() {
+    if (A.on) return; ui.hidden = false; ui.textContent = '';
+    const box = document.createElement('div'); box.className = 'arc-list'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Arcade');
+    const h = document.createElement('h2'); h.append('ARCADE'); const x = document.createElement('button'); x.className = 'arc-btn'; x.style.marginTop = '0'; x.textContent = '×'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
+    const shown = {};                                /* the best score of a game stands on its first line */
+    ARC.featured.forEach(function (f) {
+      const b = document.createElement('button'), g = ARC.games[f[0]], t = store.tables[f[0]], n = document.createElement('span'), s = document.createElement('b');
+      n.textContent = g.title + ' · ' + f[1]; s.textContent = t && t.length && !shown[f[0]] ? '@' + t[0].n + ' ' + t[0].s : '▶'; shown[f[0]] = true; b.appendChild(n); b.appendChild(s); b.addEventListener('click', function () { go(f); }); box.appendChild(b);
+    });
+    const note = document.createElement('p'); note.style.cssText = 'margin:10px 0 0;font:500 11px var(--f-sans);color:#9fb6d4'; note.textContent = 'Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. Scores stay in this browser.' + (store.name ? ' You play as @' + store.name + '.' : ''); box.appendChild(note);
+    if (store.name) {                                /* a way to play under another name: scores already made keep the name they were made under */
+      const ch = document.createElement('button'); ch.className = 'arc-btn'; ch.textContent = 'Change name';
+      ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
+    }
+    ui.appendChild(box); const first = box.querySelector('h2 + button') || x; setTimeout(function () { first.focus(); }, 30);
+  }
+  ui.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !A.on) closeMenu(); });
+
+  const ARC = arcadeGames(K, A);
+  return { start: start, stop: stop, openMenu: openMenu, state: A, games: ARC.games, kit: K, look: look, store: store, featured: ARC.featured };
+}
+
+/* The games of the arcade. Each is an object with a title, one line of how to play, an icon, the buttons it wants for fingers, and:
+   frame(venue, K) where the camera stands, ready(venue, K), start(venue, K) -> state, update(state, dt, K), draw(state, K),
+   over(state), won(state), score(state), end(state, K). K is the arcade's kit: drawing, sound, input and the map. */
+function arcadeGames(K, A) {
+  const games = {}, globe = K.globe, DEG = Math.PI / 180, RE = 6371008.8, TAN15 = Math.tan(15 * DEG);
+  const rnd = function (a, b) { return a + Math.random() * (b - a); }, clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
+  const PAL = ['#ff5d5d', '#ff9f43', '#ffd84d', '#6be675', '#4dd0ff', '#b98cff'];
+
+  /* ================= the two paddle games: a wide landmark slides along the bottom of the screen =================
+     The camera looks at the landmark's long side from the south, with the landmark low on the screen. The real building is taken
+     out of the map and moves with the player; the playing field is the screen above it. */
+  function paddleFrame(v) {
+    const asp = K.W / K.H, tilt = 62, a1 = (tilt - Math.atan(0.6 * TAN15) / DEG) * DEG, share = clamp(170 / K.W, 0.15, 0.24);
+    let b = -v.axis; if (Math.cos(b * DEG) < 0) b += 180; b = ((b % 360) + 540) % 360 - 180;
+    let R = v.len * Math.cos(a1) / (2 * share * TAN15 * asp) / Math.cos(tilt * DEG); R = clamp(R, 0.000125 * RE, 0.0006 * RE);
+    const Hc = R * Math.cos(tilt * DEG), ahead = Hc * (Math.tan(tilt * DEG) - Math.tan(a1)), t = K.ll(v.clon, v.clat, Math.sin(b * DEG) * ahead, Math.cos(b * DEG) * ahead);
+    return { lon: t[0], lat: t[1], range: R / RE, tilt: tilt, heading: b };
+  }
+  function paddleReady(v) { return globe.bodyReady(v.tx, v.ty); }
+  function paddleMeasure(st) {                       /* where the roof of the landmark is on the screen, and how many pixels a metre sideways is */
+    const v = st.v, b = st.cam.heading * DEG, p0 = K.at(v.clon, v.clat, v.h), q = K.ll(v.clon, v.clat, 40 * Math.cos(b), -40 * Math.sin(b)), p1 = K.at(q[0], q[1], v.h), g = K.at(v.clon, v.clat, 0);
+    if (!p0 || !p1 || !g) return false;
+    st.bx = p0[0]; st.by = clamp(p0[1], K.H * 0.5, K.H * 0.9); st.foot = Math.max(st.by + 20, g[1]); st.ppm = Math.max(0.05, (p1[0] - p0[0]) / 40);
+    st.hw0 = clamp(v.len * st.ppm / 2, 38, K.W * 0.16); st.x0 = K.W * 0.07; st.x1 = K.W * 0.93; st.y0 = Math.max(K.top + 4, K.H * 0.11); return true;
+  }
+  function paddleBase(v, mode) {
+    const st = { v: v, mode: mode, cam: A.cam, body: globe.body(v.tx, v.ty, v.grp, v.clon, v.clat), px: 0, lives: 3, score: 0, dead: false, t: 0, squash: 0, flash: 0, wide: 0 };
+    if (st.body) st.body.ang = -A.cam.heading * DEG;
+    globe.flatten(0.3); paddleMeasure(st); return st;                    /* the city bows down around the player */
+  }
+  function paddleMove(st, dt) {
+    const hw = st.hw0 * (st.wide > 0 ? 1.45 : 1), lim = Math.max(0, Math.min(st.x1 - st.bx, st.bx - st.x0) - hw);
+    if (K.keys.left) st.px -= K.W * 0.95 * dt; if (K.keys.right) st.px += K.W * 0.95 * dt;
+    if (K.ptr.moved || (K.ptr.down && K.coarse)) st.px += (K.ptr.x - st.bx - st.px) * Math.min(1, dt * 22);
+    st.px = clamp(st.px, -lim, lim); st.hw = hw; st.squash = Math.max(0, st.squash - dt * 6); st.flash = Math.max(0, st.flash - dt * 4); st.wide = Math.max(0, st.wide - dt);
+    const B = st.body; if (B) { const s = st.px / st.ppm, b = st.cam.heading * DEG; B.e = s * Math.cos(b); B.n = -s * Math.sin(b); B.sx = st.wide > 0 ? 1.45 : 1; B.sz = 1 - 0.14 * st.squash; B.tint.set(st.flash * 0.5, st.flash * 0.38, st.flash * 0.15); }
+  }
+  function paddleDraw(st, label) {                   /* the line the ball meets, drawn over the building so that it is never lost behind another */
+    const x = st.bx + st.px, u = K.u; K.rect(x - st.hw, st.by - u, st.hw * 2, u * 2, st.flash > 0.1 ? '#ffffff' : '#ffe7b5'); K.rect(x - st.hw, st.by - u * 3, u, u * 3, '#ffe7b5'); K.rect(x + st.hw - u, st.by - u * 3, u, u * 3, '#ffe7b5');
+    if (label) K.text(label, x, st.by + u * 3, { a: 'c', s: Math.max(2, u - 1), c: '#ffe7b5' });
+  }
+  function paddleEnd(st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }
+  function backdrop() {                              /* a dusk over the far city, so that the pieces read */
+    const c = K.ctx, g = c.createLinearGradient(0, 0, 0, K.H); g.addColorStop(0, 'rgba(4,7,18,0.78)'); g.addColorStop(0.5, 'rgba(4,7,18,0.5)'); g.addColorStop(0.8, 'rgba(4,7,18,0.12)'); g.addColorStop(1, 'rgba(4,7,18,0.3)'); c.fillStyle = g; c.fillRect(0, 0, K.W, K.H);
+  }
+
+  /* ---- CARBON BREAKER: knock the carbon bricks out of the sky with the landmark ---- */
+  const LAYOUTS = [
+    function (c, r) { return r < 5 ? 1 : 0; },
+    function (c, r, C) { const d = Math.abs(c - (C - 1) / 2); return r >= d * 0.9 - 0.5 && r < 6 ? (r === Math.round(d * 0.9) ? 2 : 1) : 0; },
+    function (c, r) { return r < 6 && (c + r) % 2 === 0 ? (r === 0 ? 2 : 1) : 0; },
+    function (c, r, C) { return r < 6 && (c % 3 !== 2) ? (r % 3 === 0 ? 2 : 1) : 0; },
+    function (c, r, C) { const m = Math.min(c, C - 1 - c); return r < 6 && (r < 2 || m < 2 || (r === 3 && m > 2)) ? (m === 0 ? 2 : 1) : 0; }
+  ];
+  function breakerBricks(st) {
+    const C = K.W < 700 ? 9 : 12, R = 6, gap = K.u, bw = (st.x1 - st.x0 - gap * (C - 1)) / C, bh = Math.max(12, Math.round(K.H * 0.026)), lay = LAYOUTS[(st.level - 1) % LAYOUTS.length]; st.bricks = []; st.left = 0;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const hp = lay(c, r, C); if (hp) { st.bricks.push({ x: st.x0 + c * (bw + gap), y: st.y0 + K.u * 10 + r * (bh + gap), w: bw, h: bh, hp: hp, row: r }); st.left++; } }
+  }
+  function breakerBall(st) { st.balls = [{ x: 0, y: 0, vx: 0, vy: 0, stuck: true }]; st.combo = 0; }
+  games.breaker = {
+    title: 'CARBON BREAKER', how: 'MOVE THE LANDMARK. KEEP THE BALL UP.', icon: 'paddle', pads: 'lra', frame: paddleFrame, ready: paddleReady,
+    start: function (v) { const st = paddleBase(v, 'breaker'); st.level = 1; st.drops = []; st.slow = 0; st.dry = 0; breakerBricks(st); breakerBall(st); return st; },
+    resize: function (st) { paddleMeasure(st); breakerBricks(st); },
+    update: function (st, dt) {
+      st.t += dt; paddleMove(st, dt); st.slow = Math.max(0, st.slow - dt); st.dry += dt;
+      const r = K.u * 1.5, sp = K.H * (0.6 + 0.035 * Math.min(8, st.level - 1) + 0.12 * (1 - st.left / Math.max(1, st.bricks.length))) * (st.slow > 0 ? 0.68 : 1), cx = st.bx + st.px;
+      for (let bi = st.balls.length - 1; bi >= 0; bi--) {
+        const b = st.balls[bi];
+        if (b.stuck) { b.x = cx; b.y = st.by - r - K.u * 2; if (K.hit('a') || K.ptr.tap) { b.stuck = false; const a = rnd(-0.5, 0.5); b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp; K.snd('shot'); } continue; }
+        const v0 = Math.hypot(b.vx, b.vy) || 1; b.vx *= sp / v0; b.vy *= sp / v0;
+        for (let step = 0; step < 3; step++) {
+          b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
+          if (b.x < st.x0 + r) { b.x = st.x0 + r; b.vx = Math.abs(b.vx); K.snd('wall'); } else if (b.x > st.x1 - r) { b.x = st.x1 - r; b.vx = -Math.abs(b.vx); K.snd('wall'); }
+          if (b.y < st.y0 + r) { b.y = st.y0 + r; b.vy = Math.abs(b.vy); K.snd('wall'); }
+          for (let i = 0; i < st.bricks.length; i++) {
+            const k = st.bricks[i]; if (!k.hp) continue; const dx = b.x - (k.x + k.w / 2), dy = b.y - (k.y + k.h / 2), ox = k.w / 2 + r - Math.abs(dx), oy = k.h / 2 + r - Math.abs(dy); if (ox <= 0 || oy <= 0) continue;
+            if (ox < oy) { b.vx = Math.abs(b.vx) * (dx < 0 ? -1 : 1); b.x += (dx < 0 ? -ox : ox); } else { b.vy = Math.abs(b.vy) * (dy < 0 ? -1 : 1); b.y += (dy < 0 ? -oy : oy); }
+            k.hp--; st.combo++; st.dry = 0;
+            if (!k.hp) {
+              const pts = Math.round((60 - k.row * 10) * (1 + Math.min(st.combo, 20) * 0.1)); st.score += pts; st.left--; K.burst(k.x + k.w / 2, k.y + k.h / 2, [PAL[k.row % 6], '#1b2333', '#fff'], 9, 190); K.snd('brick', 1 + Math.min(st.combo, 12) * 0.06);
+              if (st.combo > 2) K.float('+' + pts, k.x + k.w / 2, k.y, '#ffd76a');
+              if (Math.random() < 0.18 && st.drops.length < 3) st.drops.push({ x: k.x + k.w / 2, y: k.y + k.h, kind: 'WMS♥'[Math.random() < 0.08 ? 3 : Math.floor(Math.random() * 3)] });
+            } else K.snd('hit', 1.6);
+            break;
+          }
+          if (b.vy > 0 && b.y + r >= st.by && b.y - r <= st.by + K.u * 5 && Math.abs(b.x - cx) <= st.hw + r) {
+            const rel = clamp((b.x - cx) / st.hw, -1, 1); let a = rel * 62 * DEG;
+            if (st.left <= 4 && st.dry > 8) {       /* the last bricks: after a long spell without a hit the landmark sends the ball at one, so that a stage does not drag */
+              let k = null; st.bricks.forEach(function (q) { if (q.hp && (!k || q.y > k.y)) k = q; }); if (k) { a = clamp(Math.atan2(k.x + k.w / 2 - b.x, b.y - (k.y + k.h / 2)), -70 * DEG, 70 * DEG); st.dry = 4; }
+            }
+            b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp; b.y = st.by - r - 1; st.combo = 0; st.squash = 1; st.flash = 1; K.snd('bounce');
+          }
+        }
+        if (b.y > st.foot + K.u * 14) st.balls.splice(bi, 1);
+      }
+      for (let i = st.drops.length - 1; i >= 0; i--) {
+        const d = st.drops[i]; d.y += K.H * 0.2 * dt;
+        if (d.y >= st.by - K.u * 2 && d.y <= st.by + K.u * 8 && Math.abs(d.x - cx) <= st.hw + K.u * 4) {
+          st.drops.splice(i, 1); K.snd('good'); st.score += 50;
+          if (d.kind === 'W') { st.wide = 12; K.float('WIDE', cx, st.by - 30, '#7dff9b'); } else if (d.kind === 'S') { st.slow = 9; K.float('SLOW', cx, st.by - 30, '#7dff9b'); } else if (d.kind === '♥') { st.lives = Math.min(5, st.lives + 1); K.float('1UP', cx, st.by - 30, '#ff6b6b'); }
+          else { const src = st.balls.filter(function (q) { return !q.stuck; })[0]; if (src) for (let n = 0; n < 2; n++) { const a = rnd(-1, 1); st.balls.push({ x: src.x, y: src.y, vx: Math.sin(a) * sp, vy: -Math.abs(Math.cos(a) * sp), stuck: false }); } K.float('MULTI', cx, st.by - 30, '#7dff9b'); }
+        } else if (d.y > st.foot + 40) st.drops.splice(i, 1);
+      }
+      if (!st.balls.length) { st.lives--; K.snd('lose'); K.shake(10); if (st.lives <= 0) st.dead = true; else breakerBall(st); }
+      if (!st.left) { st.score += 1000 + st.level * 250; st.level++; K.tune([988, 1175, 1319, 1568]); K.float('STAGE CLEAR', K.W / 2, K.H * 0.4, '#7dff9b'); breakerBricks(st); breakerBall(st); st.drops.length = 0; }
+    },
+    draw: function (st) {
+      backdrop(); const u = K.u;
+      K.rect(st.x0 - u, st.y0 - u, u, st.foot - st.y0 + u * 14, 'rgba(127,224,255,0.5)'); K.rect(st.x1, st.y0 - u, u, st.foot - st.y0 + u * 14, 'rgba(127,224,255,0.5)'); K.rect(st.x0 - u, st.y0 - u, st.x1 - st.x0 + 2 * u, u, 'rgba(127,224,255,0.5)');
+      st.bricks.forEach(function (k) { if (!k.hp) return; const c = k.hp > 1 ? '#8e9bb0' : PAL[k.row % 6]; K.rect(k.x, k.y, k.w, k.h, c); K.rect(k.x, k.y, k.w, u, 'rgba(255,255,255,0.45)'); K.rect(k.x, k.y + k.h - u, k.w, u, 'rgba(0,0,0,0.35)'); if (k.hp > 1) K.rect(k.x + k.w / 2 - u, k.y + k.h / 2 - u, u * 2, u * 2, '#2a3344'); });
+      st.drops.forEach(function (d) { K.rect(d.x - u * 4, d.y - u * 4, u * 8, u * 9, '#0a1020'); K.frame(d.x - u * 4, d.y - u * 4, u * 8, u * 9, '#7dff9b', u); K.text(d.kind, d.x, d.y - u * 3 + u, { a: 'c', s: u, c: d.kind === '♥' ? '#ff6b6b' : '#7dff9b', sh: null }); });
+      paddleDraw(st, st.wide > 0 ? 'WIDE ' + Math.ceil(st.wide) : null);
+      st.balls.forEach(function (b) { K.rect(b.x - u * 1.5, b.y - u * 1.5, u * 3, u * 3, '#ffffff'); K.rect(b.x - u * 0.5, b.y - u * 0.5, u, u, '#ffd76a'); });
+      if (st.balls.length === 1 && st.balls[0].stuck && Math.floor(st.t * 2.5) % 2) K.text(K.coarse ? 'TAP' : 'SPACE', st.bx + st.px, st.by - u * 16, { a: 'c', s: u, c: '#7fe0ff' });
+      K.hud(st.score, st.lives, 'STAGE ' + st.level);
+    },
+    over: function (st) { return st.dead; }, won: function () { return false; }, score: function (st) { return st.score; }, end: paddleEnd
+  };
+
+  /* ---- SMOG INVADERS: the landmark shoots down what comes out of the sky ---- */
+  const FOE = [
+    { rows: ['...#####...', '.#########.', '###.###.###', '###########', '###########', '.#########.', '..#..#..#..', '.#..#..#...'], alt: ['...#####...', '.#########.', '###.###.###', '###########', '###########', '.#########.', '.#..#..#...', '..#..#..#..'], pal: { '#': '#b9c4d6' }, pts: 10 },
+    { rows: ['#....#....#', '.#.#####.#.', '..#######..', '####...####', '####.#.####', '..#######..', '.#.#####.#.', '#....#....#'], alt: ['..#..#..#..', '...#####...', '.#########.', '####...####', '####.#.####', '.#########.', '...#####...', '..#..#..#..'], pal: { '#': '#ff9f43' }, pts: 20 },
+    { rows: ['..#######..', '..#.....#..', '..#######..', '..#.#.#.#..', '..#######..', '..#.....#..', '..#######..', '.##.....##.'], alt: ['..#######..', '..#.....#..', '..#######..', '..#.#.#.#..', '..#######..', '..#.....#..', '..#######..', '..##...##..'], pal: { '#': '#ff5d5d' }, pts: 30 }
+  ];
+  FOE.forEach(function (f) { f.b = { rows: f.alt, pal: f.pal }; });
+  const TANKER = { rows: ['......ww.......', '.....wwww......', '..rrrrrrrrrr...', 'rrrrrrrrrrrrrrr', '.rrrrrrrrrrrrr.', '..rrrrrrrrrrr..'], pal: { w: '#dfe9f7', r: '#c44d6e' } };
+  function invWave(st) {
+    const C = K.W < 700 ? 7 : 9, R = 4, u = K.u; st.cw = Math.max(13 * u, K.W * 0.056); st.chh = 11.5 * u; st.cols = C; st.inv = []; st.alive = C * R;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) st.inv.push({ c: c, r: r, on: true, type: r === 0 ? 2 : r < 3 ? 1 : 0 });
+    st.fx = st.x0 + 4; st.fy = st.y0 + u * 10 + Math.min(st.wave - 1, 5) * u * 5; st.dir = 1; st.stepT = 0; st.frameB = false; st.shots = []; st.bombs = []; st.ufo = null; st.ufoT = rnd(9, 16);
+  }
+  function invShields(st) {
+    st.shield = []; const u = K.u, n = K.W < 700 ? 3 : 4, y = st.by - u * 26;
+    for (let s = 0; s < n; s++) { const cx = st.x0 + (st.x1 - st.x0) * (s + 0.5) / n; for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) if (!(r === 0 && (c === 0 || c === 7)) && !(r === 3 && c > 2 && c < 5)) st.shield.push({ x: cx + (c - 4) * u * 2, y: y + r * u * 2, on: true }); }
+  }
+  function shieldHit(st, x, y, w) { for (let i = 0; i < st.shield.length; i++) { const s = st.shield[i]; if (s.on && x + w > s.x && x - w < s.x + K.u * 2 && y > s.y && y < s.y + K.u * 2) { s.on = false; return true; } } return false; }
+  games.invaders = {
+    title: 'SMOG INVADERS', how: 'MOVE THE LANDMARK. SHOOT THE SMOG DOWN.', icon: 'paddle', pads: 'lra', frame: paddleFrame, ready: paddleReady,
+    start: function (v) { const st = paddleBase(v, 'invaders'); st.wave = 1; st.cool = 0; st.safe = 0; invWave(st); invShields(st); return st; },
+    resize: function (st) { paddleMeasure(st); invShields(st); },
+    update: function (st, dt) {
+      st.t += dt; paddleMove(st, dt); st.cool -= dt; st.safe = Math.max(0, st.safe - dt); const u = K.u, cx = st.bx + st.px, total = st.cols * 4; st.core = Math.max(u * 5, st.hw * 0.3);
+      if ((K.keys.a || K.ptr.down || K.ptr.tap) && st.cool <= 0 && st.shots.length < 2 && st.safe < 0.9) { st.shots.push({ x: cx, y: st.by - u * 4 }); st.cool = 0.3; K.snd('shot'); st.squash = 0.6; }
+      /* the fleet steps sideways, faster as it thins, and comes down a row at each wall */
+      st.stepT -= dt;
+      if (st.stepT <= 0) {
+        st.stepT = 0.03 + 0.33 * st.alive / total * Math.pow(0.9, st.wave - 1); st.frameB = !st.frameB; let lo = 99, hi = -1; st.inv.forEach(function (e) { if (e.on) { if (e.c < lo) lo = e.c; if (e.c > hi) hi = e.c; } });
+        const nx = st.fx + st.dir * u * 5;
+        if (nx + lo * st.cw < st.x0 + 2 || nx + (hi + 1) * st.cw > st.x1 - 2) { st.dir = -st.dir; st.fy += u * 12; } else st.fx = nx;
+        K.snd('step', 1 + (1 - st.alive / total) * 0.8);
+      }
+      /* what the lowest of a column drops */
+      if (Math.random() < dt * Math.min(2.4, 0.5 + st.wave * 0.2) && st.bombs.length < 5) {
+        const c = Math.floor(Math.random() * st.cols); let low = null; st.inv.forEach(function (e) { if (e.on && e.c === c && (!low || e.r > low.r)) low = e; });
+        if (low) st.bombs.push({ x: st.fx + (low.c + 0.5) * st.cw, y: st.fy + (low.r + 1) * st.chh, z: Math.random() * 6 });
+      }
+      st.ufoT -= dt; if (!st.ufo && st.ufoT <= 0) { const d = Math.random() < 0.5 ? 1 : -1; st.ufo = { x: d > 0 ? st.x0 : st.x1, d: d }; st.ufoT = rnd(11, 19); }
+      if (st.ufo) { st.ufo.x += st.ufo.d * K.W * 0.16 * dt; if (st.ufo.x < st.x0 - 30 || st.ufo.x > st.x1 + 30) st.ufo = null; }
+      for (let i = st.shots.length - 1; i >= 0; i--) {
+        const s = st.shots[i]; s.y -= K.H * 0.95 * dt; let gone = s.y < st.y0;
+        if (!gone && shieldHit(st, s.x, s.y, u)) gone = true;
+        if (!gone && st.ufo && Math.abs(s.x - st.ufo.x) < u * 8 && Math.abs(s.y - (st.y0 + u * 3)) < u * 4) { const p = 100 + 50 * Math.floor(Math.random() * 5); st.score += p; K.float('+' + p, st.ufo.x, st.y0 + u * 8, '#ffd76a'); K.burst(st.ufo.x, st.y0 + u * 3, ['#c44d6e', '#fff'], 16, 220); K.snd('boom', 1.4); st.ufo = null; gone = true; }
+        if (!gone) for (let j = 0; j < st.inv.length; j++) {
+          const e = st.inv[j]; if (!e.on) continue; const ex = st.fx + (e.c + 0.5) * st.cw, ey = st.fy + (e.r + 0.5) * st.chh;
+          if (Math.abs(s.x - ex) < u * 6 && Math.abs(s.y - ey) < u * 5) { e.on = false; st.alive--; st.score += FOE[e.type].pts; K.burst(ex, ey, [FOE[e.type].pal['#'], '#fff'], 10, 170); K.snd('hit', 1.2); gone = true; break; }
+        }
+        if (gone) st.shots.splice(i, 1);
+      }
+      for (let i = st.bombs.length - 1; i >= 0; i--) {
+        const b = st.bombs[i]; b.y += K.H * (0.3 + 0.02 * st.wave) * dt; b.z += dt * 14; let gone = b.y > st.foot + 20;
+        if (!gone && shieldHit(st, b.x, b.y, u)) gone = true;
+        if (!gone && b.y >= st.by - u * 2 && b.y <= st.foot && Math.abs(b.x - cx) <= st.hw && Math.abs(b.x - cx) > st.core) { gone = true; K.burst(b.x, st.by, ['#ffd84d'], 4, 90); }   /* the wings of the building shrug it off */
+        if (!gone && st.safe <= 0 && b.y >= st.by - u * 2 && b.y <= st.foot && Math.abs(b.x - cx) <= st.core) { gone = true; st.lives--; st.safe = 1.6; st.flash = 1; K.burst(cx, st.by, ['#ffe7b5', '#ff9f43', '#fff'], 26, 260); K.snd('boom'); K.shake(14); if (st.lives <= 0) st.dead = true; }
+        if (gone) st.bombs.splice(i, 1);
+      }
+      let lowest = 0; st.inv.forEach(function (e) { if (e.on) lowest = Math.max(lowest, st.fy + (e.r + 1) * st.chh); });
+      if (st.alive > 0 && lowest >= st.by - u * 4) { st.dead = true; K.snd('boom'); K.shake(18); }
+      if (!st.alive) { st.score += 500 + st.wave * 250; st.wave++; K.tune([988, 1175, 1319, 1568]); K.float('SKY CLEARED', K.W / 2, K.H * 0.4, '#7dff9b'); invWave(st); }
+      if (st.body) st.body.show = st.safe <= 0 || Math.floor(st.t * 14) % 2 === 0;
+    },
+    draw: function (st) {
+      backdrop(); const u = K.u;
+      st.inv.forEach(function (e) { if (e.on) K.spr(st.frameB ? FOE[e.type].b : FOE[e.type], st.fx + (e.c + 0.5) * st.cw, st.fy + (e.r + 0.5) * st.chh, u); });
+      if (st.ufo) K.spr(TANKER, st.ufo.x, st.y0 + u * 3, u, st.ufo.d < 0);
+      st.shield.forEach(function (s) { if (s.on) K.rect(s.x, s.y, u * 2, u * 2, '#6be675'); });
+      st.shots.forEach(function (s) { K.rect(s.x - u / 2, s.y - u * 4, u, u * 5, '#7fe0ff'); });
+      st.bombs.forEach(function (b) { const z = Math.floor(b.z) % 2 ? u : -u; K.rect(b.x + z - u / 2, b.y - u * 3, u, u * 2, '#ff9f43'); K.rect(b.x - z - u / 2, b.y - u, u, u * 2, '#ffd84d'); });
+      K.rect(st.x0, st.foot + u * 2, st.x1 - st.x0, u, 'rgba(107,230,117,0.6)');
+      if (st.safe <= 0 || Math.floor(st.t * 14) % 2 === 0) { paddleDraw(st, null); const x = st.bx + st.px; K.rect(x - st.core, st.by - u * 3, st.core * 2, u * 2, '#ff6b6b'); K.rect(x - u, st.by - u * 7, u * 2, u * 4, '#7fe0ff'); }   /* the gun, and under it the part that can be hit */
+      K.hud(st.score, st.lives, 'WAVE ' + st.wave);
+    },
+    over: function (st) { return st.dead; }, won: function () { return false; }, score: function (st) { return st.score; }, end: paddleEnd
+  };
+
+  /* ================= SPHERE CLIMB & DIVE: up the face of the great ball, then down its side and into the pool =================
+     The camera stands east of the Sphere in Las Vegas and looks west. A dome of pixels is drawn over it. First the climb, seen from the
+     front: the ball has an eye, and whoever moves while it is open is thrown back. Then the slide down the side and the dive. */
+  const SPHERE = { name: 'Sphere, Las Vegas', lon: -115.16207, lat: 36.12124, h: 0 };
+  function sphereBody() { return globe.landmarks().filter(function (m) { return m.h > 60 && Math.hypot((m.clon - SPHERE.lon) * 90000, (m.clat - SPHERE.lat) * 111000) < 400; })[0]; }   /* the real building, which the ball of pixels stands in for */
+  const WALKER = { rows: ['..yyy..', '..yyy..', 'r.rrr.r', '.rrrrr.', '..rrr..', '..bbb..', '..b.b..', '.bb.bb.'], pal: { y: '#ffd9a8', r: '#ff5d5d', b: '#3b6cff' } };
+  const WALKER2 = { rows: ['..yyy..', 'r.yyy.r', '.rrrrr.', '..rrr..', '..rrr..', '..bbb..', '.bb.b..', '....bb.'], pal: WALKER.pal };
+  const DIVER = { rows: ['..y..', '.yyy.', '..y..', '.rrr.', 'r.r.r', '..r..', '.b.b.', '.b.b.', 'b...b'], pal: WALKER.pal };
+  const TUCK = { rows: ['.yy..', 'yrry.', 'rrrb.', '.rbb.', '..bb.'], pal: WALKER.pal };
+  const BIRD = { rows: ['w...w', '.w.w.', '..w..'], pal: { w: '#eef3fa' } };
+  function sphereGeom(st) {
+    const p = K.at(st.v.lon, st.v.lat, 0), q = K.ll(st.v.lon, st.v.lat, 0, 78), p2 = K.at(q[0], q[1], 0), m = Math.min(K.W, K.H); if (!p) return false;
+    st.cx = clamp(p[0], K.W * 0.18, K.W * 0.5); st.gy = clamp(p[1], K.H * 0.55, K.H * 0.9);
+    st.R = clamp(p2 ? Math.abs(p2[0] - p[0]) * 1.2 : m * 0.2, m * 0.15, Math.min(m * 0.27, (K.W - st.cx) / 3.1)); st.cy = st.gy - st.R * 0.82; return true;
+  }
+  function sphereXY(st, x, y) {                      /* a place on the face: x from -1 to 1 across, y from 0 at the ground to 1 at the top */
+    const Y = st.gy - 4 * K.u - y * (st.R * 1.82 - 8 * K.u), hw = Math.sqrt(Math.max(0, st.R * st.R - (Y - st.cy) * (Y - st.cy))) * 0.86; return [st.cx + x * hw, Y];
+  }
+  function sphereDraw(st, eye) {
+    const c = K.ctx, u = K.u, R = st.R, cx = st.cx, cy = st.cy;
+    K.rect(cx - R * 0.72, st.gy - u * 2, R * 1.44, u * 5, '#1a2436');
+    for (let y = -R; y < R * 0.82; y += u) {            /* the ball, row by row, with its lamps */
+      const hw = Math.sqrt(R * R - y * y), sh = 0.55 + 0.45 * Math.max(0, -y / R * 0.6 + 0.4);
+      K.rect(cx - hw, cy + y, hw * 2, u, 'rgb(' + Math.round(26 * sh) + ',' + Math.round(48 * sh) + ',' + Math.round(120 * sh) + ')');
+      if ((Math.round(y / u) & 3) === 0) for (let x = -hw + u * 2; x < hw - u; x += u * 4) K.rect(cx + x, cy + y, u, u, 'rgba(120,170,255,0.35)');
+    }
+    c.strokeStyle = '#0a1020'; c.lineWidth = u; c.beginPath(); c.arc(cx, cy, R, Math.PI * 0.805, Math.PI * 0.195); c.stroke();
+    if (!eye) return;
+    /* the eye: shut, twitching before it opens, open and looking at the climber */
+    const ex = cx, ey = cy - R * 0.12, ew = R * 0.46, eh = eye.s === 'open' ? R * 0.3 : eye.s === 'warn' ? R * 0.07 * (1 + Math.floor(eye.t * 12) % 2) : u * 1.5;
+    c.fillStyle = eye.s === 'open' ? '#f4f8ff' : '#9fb6d4'; c.beginPath(); c.ellipse(ex, ey, ew, eh, 0, 0, 6.283); c.fill();
+    if (eye.s === 'open') { const dx = clamp((eye.lx - ex) / R, -0.6, 0.6) * ew * 0.5, dy = clamp((eye.ly - ey) / R, -0.6, 0.6) * eh * 0.5; c.fillStyle = '#d2263c'; c.beginPath(); c.arc(ex + dx, ey + dy, eh * 0.62, 0, 6.283); c.fill(); c.fillStyle = '#0a1020'; c.beginPath(); c.arc(ex + dx, ey + dy, eh * 0.3, 0, 6.283); c.fill(); }
+    c.strokeStyle = '#0a1020'; c.lineWidth = u; c.beginPath(); c.ellipse(ex, ey, ew, Math.max(eh, u), 0, 0, 6.283); c.stroke();
+  }
+  games.sphere = {
+    title: 'SPHERE CLIMB + DIVE', how: 'CLIMB. FREEZE WHEN THE EYE OPENS. THEN DIVE.', icon: 'sphere', pads: 'lruda',
+    ready: function () { const m = sphereBody(); return m ? globe.bodyReady(m.tx, m.ty) : A.t > 7; },
+    frame: function (v) {
+      const asp = K.W / K.H, tilt = 64, a1 = (tilt - Math.atan(0.56 * TAN15) / DEG) * DEG, R = 0.00017 * RE, Hc = R * Math.cos(tilt * DEG), ahead = Hc * (Math.tan(tilt * DEG) - Math.tan(a1));
+      const side = asp > 1 ? (Hc / Math.cos(a1)) * TAN15 * asp * 0.36 : 0, t = K.ll(v.lon, v.lat, -ahead, side);   /* looking west: ahead is west, the right of the screen is north */
+      return { lon: t[0], lat: t[1], range: R / RE, tilt: tilt, heading: -90 };
+    },
+    start: function (v) {
+      const st = { v: v, phase: 'climb', t: 0, x: 0, y: 0, lives: 3, score: 0, hits: 0, time: 0, stam: 1, stun: 0, eye: { s: 'shut', t: rnd(3, 4.5), lx: 0, ly: 0 }, haz: [], spawn: 1.2, step: 0, dead: false, done: false, msg: '', msgT: 0 };
+      const m = sphereBody(); if (m) { st.body = globe.body(m.tx, m.ty, m.grp, m.clon, m.clat); if (st.body) { st.body.show = false; st.v = Object.assign({}, v, { lon: m.clon, lat: m.clat }); } }
+      st.pool = [1.72, 2.86]; sphereGeom(st); globe.flatten(0.25); return st;
+    },
+    resize: function (st) { sphereGeom(st); },
+    update: function (st, dt) {
+      st.t += dt; st.msgT -= dt; const u = K.u, moving = K.keys.up || K.keys.down || K.keys.left || K.keys.right;
+      if (st.phase === 'climb') {
+        st.time += dt; st.stun = Math.max(0, st.stun - dt); const e = st.eye, p = sphereXY(st, st.x, st.y); e.t -= dt; e.lx = p[0]; e.ly = p[1];
+        if (e.s === 'shut' && e.t <= 0) { e.s = 'warn'; e.t = 0.85; K.snd('tick'); } else if (e.s === 'warn' && e.t <= 0) { e.s = 'open'; e.t = rnd(1.2, 2.1); e.grace = 0.14; K.snd('bad', 1.5); } else if (e.s === 'open' && e.t <= 0) { e.s = 'shut'; e.t = rnd(2.4, 4.4) * (1 - 0.3 * st.y); }
+        if (e.s === 'warn' && Math.floor(e.t * 9) !== Math.floor((e.t + dt) * 9)) K.snd('tick');
+        const frozen = e.s === 'open';
+        if (frozen) { e.grace -= dt; if (moving && e.grace <= 0 && st.stun <= 0) { st.lives--; st.y = Math.max(0, st.y - 0.22); st.stun = 1.1; K.snd('boom', 1.6); K.shake(12); K.burst(p[0], p[1], ['#d2263c', '#fff'], 18, 240); st.msg = 'IT SAW YOU'; st.msgT = 1.2; } }
+        else if (st.stun <= 0) {
+          const climbing = K.keys.up && st.stam > 0.02;
+          if (climbing) { st.y += 0.17 * dt; st.stam -= 0.27 * dt; st.step += dt * 9; if (Math.floor(st.step) !== Math.floor(st.step - dt * 9)) K.snd('step', 2 + st.y); } else st.stam = Math.min(1, st.stam + 0.5 * dt);
+          if (K.keys.down) st.y = Math.max(0, st.y - 0.25 * dt); if (K.keys.left) st.x = Math.max(-1, st.x - 1.2 * dt); if (K.keys.right) st.x = Math.min(1, st.x + 1.2 * dt);
+        }
+        if (!frozen) {                               /* things come down the face: lamps that fell out, and birds that cross it */
+          st.spawn -= dt; if (st.spawn <= 0) { st.spawn = Math.max(0.5, 1.3 - 0.65 * st.y) * rnd(0.7, 1.3); const bird = Math.random() < 0.3; st.haz.push({ x: Math.random() < 0.3 ? clamp(st.x + rnd(-0.15, 0.15), -1, 1) : rnd(-0.95, 0.95), y: 1.04, vy: rnd(0.34, 0.6) + 0.2 * st.y, vx: bird ? rnd(-0.5, 0.5) : 0, bird: bird }); }
+          for (let i = st.haz.length - 1; i >= 0; i--) {
+            const h = st.haz[i]; h.y -= h.vy * dt; h.x = clamp(h.x + h.vx * dt, -1, 1); if (h.y < -0.05) { st.haz.splice(i, 1); continue; }
+            const q = sphereXY(st, h.x, h.y);
+            if (st.stun <= 0 && Math.abs(q[0] - p[0]) < u * 5 && Math.abs(q[1] - p[1]) < u * 6) { st.haz.splice(i, 1); st.hits++; st.y = Math.max(0, st.y - 0.13); st.stun = 0.7; K.snd('thud'); K.shake(8); K.burst(p[0], p[1], ['#ffd84d', '#fff'], 12, 200); }
+          }
+        }
+        if (st.lives <= 0) { st.dead = true; st.score = Math.round(st.y * 1000); return; }
+        if (st.y >= 1) { st.phase = 'top'; st.t = 0; st.climb = Math.round(Math.max(300, 3000 - st.time * 30 - st.hits * 60) + st.lives * 300); st.score = st.climb; K.tune([784, 988, 1175, 1568]); st.msg = 'TOP! +' + st.climb; st.msgT = 2.2; st.haz.length = 0; st.eye.s = 'shut'; }
+      } else if (st.phase === 'top') {
+        if (st.t > 0.7 && (K.hit('a') || K.ptr.tap)) { st.phase = 'slide'; st.t = 0; st.phi = 0.06; st.om = 0.7; K.snd('whoosh'); }
+      } else if (st.phase === 'slide') {               /* down the side: gravity does the work, and every push adds a little */
+        st.om += 3.2 * Math.sin(st.phi) * dt; if (K.hit('a') || K.ptr.tap) { st.om = Math.min(3.1, st.om + 0.22); K.snd('step', 3); } st.phi += st.om * dt;
+        if (st.phi >= 1.25) { const v = st.om, a = 78 * DEG; st.phase = 'air'; st.t = 0; st.px = Math.sin(1.25); st.py = -0.82 - Math.cos(1.25); st.vx = v * Math.cos(a); st.vy = -v * Math.sin(a); st.rot = 0; st.w = 0; st.turns = 0; K.snd('whoosh', 1.6); }
+      } else if (st.phase === 'air') {                 /* in the air, in units of the ball's radius: turn with left and right, tuck with down */
+        st.vy += 1.9 * dt; st.px += st.vx * dt; st.py += st.vy * dt;
+        const tuck = K.keys.down, top = tuck ? 13 : 8.5; st.tuck = tuck;
+        if (K.keys.right) st.w = Math.min(top, st.w + 26 * dt); else if (K.keys.left) st.w = Math.max(-top, st.w - 26 * dt); else st.w *= Math.pow(0.12, dt);
+        st.rot += st.w * dt; st.turns += Math.abs(st.w * dt) / 6.283;
+        if (st.py >= -0.04) {
+          const inPool = st.px > st.pool[0] && st.px < st.pool[1], X = st.cx + st.px * st.R, a = ((st.rot % 6.283) + 6.283) % 6.283, err = Math.abs(a - Math.PI), half = Math.floor(st.turns * 2) / 2;
+          st.phase = 'done'; st.t = 0; st.done = true; st.won = inPool;
+          if (inPool) {
+            const mult = err < 0.3 ? 3 : err < 0.7 ? 2 : err > 2.6 ? 1.5 : 0.6; st.dive = Math.round((500 + half * 400) * mult); st.msg = err < 0.3 ? 'PERFECT DIVE' : err < 0.7 ? 'GOOD DIVE' : err > 2.6 ? 'FEET FIRST' : 'BELLY FLOP';
+            K.burst(X, st.gy, ['#7fe0ff', '#fff', '#4d7cff'], err < 0.7 ? 14 : 46, err < 0.7 ? 170 : 330); K.snd(err < 0.7 ? 'good' : 'thud'); const j = err < 0.3 ? 9.5 : err < 0.7 ? 8 : err > 2.6 ? 6.5 : 3;
+            [0, 1, 2].forEach(function (i) { K.float((Math.min(10, j + rnd(-0.5, 0.5))).toFixed(1), X - 60 + i * 60, st.gy - 60 - i * 8, '#ffd76a'); });
+          } else { st.dive = 100; st.msg = 'MISSED THE POOL'; K.snd('boom'); K.shake(16); K.burst(X, st.gy, ['#9fb6d4', '#fff'], 22, 240); }
+          st.msgT = 3; st.score = st.climb + st.dive;
+        }
+      } else if (st.phase === 'done') { if (st.t > 2.4) st.dead = true; }
+    },
+    draw: function (st) {
+      backdrop(); const u = K.u, R = st.R; st.pool = [1.72, 2.86];
+      const side = st.phase === 'slide' || st.phase === 'air' || st.phase === 'done';
+      /* the pool waits on the right all along */
+      const px0 = st.cx + st.pool[0] * R, pw = (st.pool[1] - st.pool[0]) * R; K.rect(px0 - u * 2, st.gy - u, pw + u * 4, u * 6, '#dfe9f7'); K.rect(px0, st.gy, pw, u * 4, '#2b7fff'); for (let i = 0; i < pw; i += u * 6) K.rect(px0 + i + (Math.floor(st.t * 3) % 2) * u * 3, st.gy + u, u * 3, u, '#8fd0ff');
+      sphereDraw(st, side ? null : st.eye);
+      if (!side) {
+        st.haz.forEach(function (h) { const q = sphereXY(st, h.x, h.y); if (h.bird) K.spr(BIRD, q[0], q[1], u, h.vx < 0); else { K.rect(q[0] - u * 2, q[1] - u * 2, u * 4, u * 4, '#ffd84d'); K.rect(q[0] - u, q[1] - u, u * 2, u * 2, '#fff'); } });
+        const p = sphereXY(st, st.x, st.y); if (st.stun <= 0 || Math.floor(st.t * 14) % 2) K.spr(Math.floor(st.step) % 2 ? WALKER2 : WALKER, p[0], p[1] - u * 4, u);
+        if (st.eye.s === 'warn') K.text('!', st.cx, st.cy - R - u * 12, { a: 'c', s: u + 2, c: '#ffd84d' });
+        if (st.eye.s === 'open') K.text('FREEZE', st.cx, st.cy - R - u * 12, { a: 'c', s: u + 1, c: '#ff6b6b' });
+        /* strength: it runs out while climbing and comes back at rest */
+        K.rect(st.cx - R, st.gy + u * 6, R * 2, u * 3, '#0a1020'); K.rect(st.cx - R + u, st.gy + u * 7, (R * 2 - u * 2) * st.stam, u, st.stam > 0.3 ? '#7dff9b' : '#ff6b6b');
+        if (st.phase === 'top' && Math.floor(st.t * 2.5) % 2) K.text(K.coarse ? 'TAP TO SLIDE' : 'SPACE TO SLIDE', st.cx, st.cy - R - u * 12, { a: 'c', s: u, c: '#7fe0ff' });
+      } else {
+        let X, Y, rot = 0, sp = DIVER;
+        if (st.phase === 'slide') { X = st.cx + Math.sin(st.phi) * (R + u * 4); Y = st.cy - Math.cos(st.phi) * (R + u * 4); rot = st.phi; if (Math.floor(st.t * 3) % 2) K.text(K.coarse ? 'TAP = PUSH' : 'SPACE = PUSH', st.cx, st.cy - R - u * 12, { a: 'c', s: u, c: '#7fe0ff' }); }
+        else { X = st.cx + st.px * R; Y = st.gy + st.py * R; rot = st.rot; if (st.tuck) sp = TUCK; }
+        if (st.phase !== 'done' || !st.won) { const c = K.ctx; c.save(); c.translate(Math.round(X), Math.round(Y)); c.rotate(rot); K.spr(sp, 0, 0, u + 1); c.restore(); }
+        if (st.phase === 'air') { K.text('TURNS ' + (Math.floor(st.turns * 2) / 2).toFixed(1), st.cx + st.pool[0] * R + pw / 2, st.gy + u * 8, { a: 'c', s: u, c: '#ffd76a' }); K.text('LEFT RIGHT = FLIP   DOWN = TUCK', K.W / 2, K.H - u * 12, { a: 'c', s: Math.max(2, u - 1), c: '#9fb6d4' }); }
+      }
+      if (st.msgT > 0) K.text(st.msg, K.W / 2, K.H * 0.2, { a: 'c', s: u + 2, c: '#ffd76a' });
+      K.hud(st.score, side ? null : st.lives, side ? 'DIVE' : 'CLIMB ' + Math.round(st.y * 100) + '%');
+    },
+    over: function (st) { return st.dead; }, won: function (st) { return !!st.won; }, score: function (st) { return st.score; }, end: function (st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }
+  };
+
+  /* ================= LAUNCH DUEL: an artillery duel on a real launch site =================
+     Turn by turn: set the direction and the elevation, hold to charge, let go to fire. The shell flies a real arc over the map, the wind
+     pushes it, and the last impact stays marked so that the next shot can be corrected. Three rivals answer, more exactly each time. */
+  const PADS = [['Naro Space Center', 127.5350, 34.4319], ['Kennedy LC-39A', -80.6041, 28.6083], ['Cape Canaveral SLC-40', -80.5772, 28.5620], ['Starbase', -97.1557, 25.9972], ['Baikonur', 63.3422, 45.9203],
+    ['Kourou', -52.7685, 5.2390], ['Tanegashima', 130.9772, 30.4008], ['Jiuquan', 100.2915, 40.9580], ['Wenchang', 110.9510, 19.6145], ['Vandenberg SLC-4', -120.6106, 34.6321], ['Satish Dhawan', 80.2305, 13.7199]];
+  const TRUCK = { rows: ['.....w.....', '....www....', '....wcw....', '....www....', '..ccwwwcc..', '.ccccccccc.', 'ccccccccccc', '.kk.....kk.'], pal: { w: '#eef3fa', c: '#4dd0ff', k: '#0a1020' } };
+  const RIVAL = { rows: ['...kk......', '..kkkk.....', '...rr......', '...rr..rr..', '.rrrrrrrrr.', 'rrrrrrrrrrr', 'rrrrrrrrrrr', '.kk.....kk.'], pal: { r: '#ff5d5d', k: '#3a2530' } };
+  const G_DUEL = 250;                                /* a strong gravity keeps a shot to a few seconds */
+  function duelLand(v0, el, az, wind) {              /* where a shot comes down, east and north of the gun: [e, n, seconds] */
+    const t = 2 * v0 * Math.sin(el * DEG) / G_DUEL, h = v0 * Math.cos(el * DEG) * t; return [h * Math.sin(az * DEG) + 0.5 * wind * 3 * t * t, h * Math.cos(az * DEG), t];
+  }
+  function duelAim(de, dn, wind) {                   /* the direction and speed that reach a point at 55 degrees, wind allowed for */
+    let te = de, v0 = 400, az = 0; const el = 55;
+    for (let i = 0; i < 6; i++) { const d = Math.hypot(te, dn); v0 = Math.sqrt(Math.max(1, d * G_DUEL / Math.sin(2 * el * DEG))); az = Math.atan2(te, dn) / DEG; const t = 2 * v0 * Math.sin(el * DEG) / G_DUEL; te = de - 0.5 * wind * 3 * t * t; }
+    return [v0, el, az];
+  }
+  function duelFire(st, from, v0, el, az, mine) {
+    st.shot = { e: from.e, n: from.n, u: 4, ve: v0 * Math.cos(el * DEG) * Math.sin(az * DEG), vn: v0 * Math.cos(el * DEG) * Math.cos(az * DEG), vu: v0 * Math.sin(el * DEG), mine: mine, trail: [] }; st.turn = 'fly'; K.snd('whoosh', 0.8);
+  }
+  function duelWind(st) { st.wind = Math.round(rnd(-10, 10)); }
+  games.duel = {
+    title: 'LAUNCH DUEL', how: 'AIM WITH THE ARROWS. HOLD SPACE TO CHARGE.', icon: 'duel', pads: 'lruda',
+    frame: function (v) { const t = K.ll(v.lon, v.lat, 0, 850); return { lon: t[0], lat: t[1], range: 0.00046, tilt: 55, heading: 0 }; },
+    start: function (v) {
+      const side = Math.min(900, 0.62 * 3000 * TAN15 * (K.W / K.H)), st = { v: v, t: 0, turn: 'aim', me: { e: 0, n: 0, hp: 100 }, foes: [], az: 0, el: 50, pw: 0, charging: false, dir: 1, shot: null, booms: [], marks: [], last: null, shots: 0, score: 0, round: 0, dead: false, won: false, wait: 0, msg: '', msgT: 0 };
+      [-1, 0, 1].forEach(function (k, i) { st.foes.push({ e: k * side * rnd(0.6, 1) + rnd(-80, 80), n: rnd(950, 1250) + (k === 0 ? 480 : 0) + i * 30, hp: 100, err: 330 }); });
+      duelWind(st); globe.flatten(0.5); return st;
+    },
+    update: function (st, dt) {
+      st.t += dt; st.msgT -= dt; st.wait -= dt;
+      for (let i = st.booms.length - 1; i >= 0; i--) { st.booms[i].t += dt; if (st.booms[i].t > 0.7) st.booms.splice(i, 1); }
+      if (st.turn === 'aim') {
+        const sp = K.keys.b ? 0.25 : 1; if (K.keys.left) st.az -= 34 * sp * dt; if (K.keys.right) st.az += 34 * sp * dt; if (K.keys.up) st.el += 26 * sp * dt; if (K.keys.down) st.el -= 26 * sp * dt;
+        st.az = clamp(st.az, -85, 85); st.el = clamp(st.el, 20, 80);
+        const hold = (K.keys.a || K.ptr.down) && st.armed; if (!K.keys.a && !K.ptr.down) st.armed = true;   /* the press that started the game does not count */
+        if (hold) { if (!st.charging) { st.charging = true; st.pw = 0; st.dir = 1; } st.pw += st.dir * 0.62 * dt; if (st.pw >= 1) { st.pw = 1; st.dir = -1; } else if (st.pw <= 0) { st.pw = 0; st.dir = 1; } if (Math.floor(st.t * 14) % 2) K.snd('tick', 0.6 + st.pw); }
+        else if (st.charging) { st.charging = false; st.shots++; duelFire(st, st.me, 250 + 650 * st.pw, st.el, st.az, true); }
+      } else if (st.turn === 'fly') {
+        const s = st.shot; s.vu -= G_DUEL * dt; s.ve += st.wind * 3 * dt; s.e += s.ve * dt; s.n += s.vn * dt; s.u += s.vu * dt; s.trail.push([s.e, s.n, s.u]); if (s.trail.length > 26) s.trail.shift();
+        if (s.u <= 0) {
+          st.booms.push({ e: s.e, n: s.n, t: 0 }); st.marks.push([s.e, s.n]); if (st.marks.length > 10) st.marks.shift(); if (s.mine) st.last = [s.e, s.n]; K.snd('boom'); K.shake(12);
+          const p = K.ll(st.v.lon, st.v.lat, s.e, s.n), q = K.at(p[0], p[1], 0); if (q) K.burst(q[0], q[1], ['#ffd84d', '#ff9f43', '#fff'], 26, 260);
+          const hurt = function (o, who) {
+            const d = Math.hypot(o.e - s.e, o.n - s.n); if (o.hp <= 0 || d > 130) return; const dmg = Math.round(70 * (1 - d / 130)) + (d < 36 ? 30 : 0); o.hp = Math.max(0, o.hp - dmg);
+            if (who && s.mine) { st.score += dmg * 5; if (o.hp <= 0) { st.score += 500; st.msg = 'RIVAL DOWN'; st.msgT = 1.4; K.snd('good'); } }
+          };
+          st.foes.forEach(function (f) { hurt(f, true); }); hurt(st.me, false);
+          const mine = s.mine; st.shot = null; st.turn = 'wait'; st.wait = 0.9; st.next = mine ? 'foe' : 'aim';
+          if (st.me.hp <= 0) { st.next = 'end'; st.msg = 'PAD LOST'; st.msgT = 2; }
+          else if (!st.foes.some(function (f) { return f.hp > 0; })) { st.next = 'end'; st.won = true; st.score += 1000 + st.me.hp * 10 + Math.max(0, 14 - st.shots) * 100; st.msg = 'SITE SECURED'; st.msgT = 2; K.tune([784, 988, 1175, 1568]); }
+        }
+      } else if (st.turn === 'wait' && st.wait <= 0) {
+        if (st.next === 'end') { st.dead = true; return; }
+        if (st.next === 'foe') {                       /* one rival answers, in turn; each of its shots is closer than its last */
+          const alive = st.foes.filter(function (f) { return f.hp > 0; }), f = alive[st.round % alive.length]; st.round++;
+          const a = rnd(0, 6.283), aim = duelAim(st.me.e + Math.cos(a) * f.err - f.e, st.me.n + Math.sin(a) * f.err - f.n, st.wind); f.err = Math.max(45, f.err * 0.72); duelFire(st, f, aim[0], aim[1], aim[2], false);
+        } else { st.turn = 'aim'; duelWind(st); }
+      }
+    },
+    draw: function (st) {
+      K.dim(0.2); const u = K.u, v = st.v, c = K.ctx, at = function (e, n, h) { const p = K.ll(v.lon, v.lat, e, n); return K.at(p[0], p[1], h || 0); };
+      const ring = function (e, n, r, col, w) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i <= 20; i++) { const a = i / 20 * 6.283, p = at(e + Math.cos(a) * r, n + Math.sin(a) * r); if (!p) return; if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); } c.stroke(); };
+      st.marks.forEach(function (m) { ring(m[0], m[1], 60, 'rgba(10,14,24,0.7)', u * 2); });
+      if (st.last) { const p = at(st.last[0], st.last[1]); if (p) { K.rect(p[0] - u * 3, p[1] - u / 2, u * 6, u, '#7fe0ff'); K.rect(p[0] - u / 2, p[1] - u * 3, u, u * 6, '#7fe0ff'); } }
+      const unit = function (o, spr, col) {
+        const p = at(o.e, o.n); if (!p) return; if (o.hp <= 0) { K.rect(p[0] - u * 4, p[1] - u, u * 8, u * 2, '#2a2f3a'); return; }
+        K.spr(spr, p[0], p[1] - (u + 1) * 4, u + 1); K.rect(p[0] - u * 7, p[1] - u * 15, u * 14, u * 2, '#0a1020'); K.rect(p[0] - u * 7, p[1] - u * 15, u * 14 * o.hp / 100, u * 2, col);
+      };
+      st.foes.forEach(function (f) { unit(f, RIVAL, '#ff6b6b'); }); unit(st.me, TRUCK, '#7dff9b');
+      if (st.turn === 'aim') {                         /* the first part of the arc, as far as the charge so far (or half a charge) would send it */
+        const v0 = 250 + 650 * (st.charging ? st.pw : 0.5); c.fillStyle = '#ffe7b5';
+        for (let i = 1; i <= 9; i++) { const t = i * 0.11, h = v0 * Math.cos(st.el * DEG) * t, p = at(h * Math.sin(st.az * DEG), h * Math.cos(st.az * DEG), 4 + v0 * Math.sin(st.el * DEG) * t - 0.5 * G_DUEL * t * t); if (p) c.fillRect(Math.round(p[0]), Math.round(p[1]), u, u); }
+        const bx = K.W / 2 - u * 30, by = K.H - u * 16; K.rect(bx, by, u * 60, u * 5, '#0a1020'); K.rect(bx + u, by + u, u * 58 * st.pw, u * 3, st.pw > 0.8 ? '#ff6b6b' : '#ffd84d'); K.frame(bx, by, u * 60, u * 5, '#ffe7b5', u);
+        K.text('AIM ' + (st.az >= 0 ? '+' : '') + Math.round(st.az) + '°  UP ' + Math.round(st.el) + '°', K.W / 2, by - u * 10, { a: 'c', s: u });
+      }
+      if (st.shot) {
+        const s = st.shot, g = at(s.e, s.n, 0), p = at(s.e, s.n, s.u); st.shot.trail.forEach(function (q, i) { const t = at(q[0], q[1], q[2]); if (t) K.rect(t[0], t[1], u, u, 'rgba(255,231,181,' + (i / 26 * 0.8).toFixed(2) + ')'); });
+        if (g) K.rect(g[0] - u, g[1], u * 2, u, 'rgba(0,0,0,0.6)'); if (p) { K.rect(p[0] - u, p[1] - u, u * 3, u * 3, s.mine ? '#7fe0ff' : '#ff6b6b'); K.rect(p[0], p[1], u, u, '#fff'); }
+      }
+      st.booms.forEach(function (b) { ring(b.e, b.n, 20 + b.t * 170, 'rgba(255,216,77,' + (1 - b.t / 0.7).toFixed(2) + ')', u * 2); });
+      const wx = K.W / 2, wy = K.top + 2 * u, n = Math.abs(st.wind); let bar = ''; for (let i = 0; i < Math.ceil(n / 2); i++) bar += st.wind < 0 ? '<' : '>'; K.text('WIND ' + (bar || '-') + ' ' + n, wx, wy, { a: 'c', s: u, c: '#7fe0ff' });
+      if (st.msgT > 0) K.text(st.msg, K.W / 2, K.H * 0.3, { a: 'c', s: u + 2, c: '#ffd76a' });
+      else if (st.turn === 'fly' && st.shot && !st.shot.mine) K.text('INCOMING', K.W / 2, K.H * 0.3, { a: 'c', s: u + 1, c: '#ff6b6b' });
+      K.hud(st.score, null, 'PAD ' + st.me.hp + '%  SHOTS ' + st.shots);
+    },
+    over: function (st) { return st.dead; }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () { globe.flatten(1); }
+  };
+
+  /* ================= GRID SUDOKU: the nine-by-nine puzzle laid on a street grid =================
+     The board lies on the ground, turned the way the streets run. Click a square and type a digit. A wrong digit costs a heart. */
+  function sudokuCount(g, limit) {                   /* how many ways the board can be finished, counted up to limit */
+    const rows = new Int16Array(9), cols = new Int16Array(9), boxes = new Int16Array(9), free = [];
+    for (let i = 0; i < 81; i++) { const d = g[i]; if (d) { const b = 1 << d, r = (i / 9) | 0, c = i % 9, k = ((r / 3) | 0) * 3 + ((c / 3) | 0); if ((rows[r] | cols[c] | boxes[k]) & b) return 0; rows[r] |= b; cols[c] |= b; boxes[k] |= b; } else free.push(i); }
+    let found = 0;
+    (function go() {
+      if (found >= limit) return; let best = -1, bm = 0, bn = 10;
+      for (let j = 0; j < free.length; j++) { const i = free[j]; if (g[i]) continue; const r = (i / 9) | 0, c = i % 9, m = ~(rows[r] | cols[c] | boxes[((r / 3) | 0) * 3 + ((c / 3) | 0)]) & 1022; let n = 0; for (let t = m; t; t &= t - 1) n++; if (n < bn) { bn = n; best = i; bm = m; if (!n) return; } }
+      if (best < 0) { found++; return; }
+      const r = (best / 9) | 0, c = best % 9, k = ((r / 3) | 0) * 3 + ((c / 3) | 0);
+      for (let d = 1; d <= 9 && found < limit; d++) if (bm & (1 << d)) { const b = 1 << d; g[best] = d; rows[r] |= b; cols[c] |= b; boxes[k] |= b; go(); g[best] = 0; rows[r] &= ~b; cols[c] &= ~b; boxes[k] &= ~b; }
+    })();
+    return found;
+  }
+  function sudokuMake(rand, clues) {                 /* a finished board shuffled from a pattern, then emptied in pairs while one answer remains */
+    const pick = function (n) { return Math.floor(rand() * n); }, shuffled = function (a) { for (let i = a.length - 1; i > 0; i--) { const j = pick(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+    const dig = shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9]), order = function () { const o = []; shuffled([0, 1, 2]).forEach(function (b) { shuffled([0, 1, 2]).forEach(function (r) { o.push(b * 3 + r); }); }); return o; }, ro = order(), co = order(), flip = rand() < 0.5, sol = new Int8Array(81);
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) { const R = ro[r], C = co[c], v = dig[(R * 3 + ((R / 3) | 0) + C) % 9]; sol[flip ? c * 9 + r : r * 9 + c] = v; }
+    const puz = Int8Array.from(sol), cells = shuffled(Array.from({ length: 41 }, function (_, i) { return i; })); let left = 81;
+    for (let n = 0; n < cells.length && left > clues; n++) {
+      const i = cells[n], j = 80 - i, a = puz[i], b = puz[j]; puz[i] = 0; puz[j] = 0;
+      if (sudokuCount(Int8Array.from(puz), 2) === 1) left -= i === j ? 1 : 2; else { puz[i] = a; puz[j] = b; }
+    }
+    return { sol: sol, puz: puz, left: left };
+  }
+  function sudokuNode(st, i, j) { const s = st.cell, u = (i - 4.5) * s, w = (4.5 - j) * s, c = Math.cos(st.ang * DEG), sn = Math.sin(st.ang * DEG), p = K.ll(st.v.lon, st.v.lat, u * c - w * sn, u * sn + w * c); return K.at(p[0], p[1], 0); }
+  games.sudoku = {
+    title: 'GRID SUDOKU', how: 'CLICK A SQUARE. TYPE 1 TO 9.', icon: 'sudoku', pads: '',
+    frame: function (v) {
+      let a = v.ang || 0; if (a > 45) a -= 90; const B = 540, d = Math.max(2.19 * B, 2.07 * B / (K.W / K.H)) * 1.06;
+      return { lon: v.lon, lat: v.lat, range: Math.max(0.000125, d / RE), tilt: 30, heading: -a };
+    },
+    start: function (v) {
+      let a = v.ang || 0; if (a > 45) a -= 90; const m = sudokuMake(Math.random, 36), st = { v: v, ang: a, cell: 60, sol: m.sol, g: Int8Array.from(m.puz), fixed: Array.from(m.puz, function (d) { return d > 0; }), cur: 40, lives: 5, time: 0, t: 0, bad: -1, badT: 0, badD: 0, dead: false, won: false, score: 0, left: 81 - m.left, pts: [] };
+      globe.flatten(0.04); return st;
+    },
+    update: function (st, dt) {
+      st.t += dt; if (!st.won) st.time += dt; st.badT -= dt; const r = (st.cur / 9) | 0, c = st.cur % 9;
+      if (K.hit('left') && c > 0) st.cur--; if (K.hit('right') && c < 8) st.cur++; if (K.hit('up') && r > 0) st.cur -= 9; if (K.hit('down') && r < 8) st.cur += 9;
+      let d = K.digit();
+      if (K.ptr.tap) {                               /* a click: a square of the board, or a digit of the row below it */
+        const x = K.ptr.x, y = K.ptr.y, P = st.pts; let hit = false;
+        if (st.pad) for (let k = 0; k < 10; k++) { const b = st.pad[k]; if (x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[2]) { d = (k + 1) % 10; hit = true; } }
+        if (!hit && P.length === 100) for (let j = 0; j < 9 && !hit; j++) for (let i = 0; i < 9; i++) {
+          const q = [P[j * 10 + i], P[j * 10 + i + 1], P[j * 10 + i + 11], P[j * 10 + i + 10]]; if (q.some(function (p) { return !p; })) continue; let inside = true;
+          for (let e = 0; e < 4; e++) { const a = q[e], b = q[(e + 1) % 4]; if ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) < 0) { inside = false; break; } }
+          if (inside) { st.cur = j * 9 + i; hit = true; K.snd('tick'); break; }
+        }
+      }
+      if (d >= 0 && !st.fixed[st.cur] && !st.won) {
+        if (d === 0) st.g[st.cur] = 0;
+        else if (d === st.sol[st.cur]) { if (st.g[st.cur] !== d) { st.g[st.cur] = d; st.left--; st.score += 40; K.snd('good', 0.8 + d * 0.06); if (!st.left) { st.won = true; st.score = Math.max(500, Math.round(6000 - 4 * st.time - 250 * (5 - st.lives))); K.tune([784, 988, 1175, 1568, 1976]); st.t = 0; } } }
+        else { st.bad = st.cur; st.badD = d; st.badT = 1.1; st.lives--; K.snd('bad'); K.shake(6); if (st.lives <= 0) { st.dead = true; st.score = Math.max(0, st.score); } }
+      }
+      if (st.won && st.t > 2.2) st.dead = true;
+    },
+    draw: function (st) {
+      K.dim(0.3); const u = K.u, c = K.ctx, P = st.pts; P.length = 0; for (let j = 0; j <= 9; j++) for (let i = 0; i <= 9; i++) P.push(sudokuNode(st, i, j));
+      if (P.some(function (p) { return !p; })) return;
+      const cr = (st.cur / 9) | 0, cc = st.cur % 9, cd = st.g[st.cur];
+      for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
+        const a = P[j * 10 + i], b = P[j * 10 + i + 1], d = P[j * 10 + i + 11], e = P[j * 10 + i + 10], k = j * 9 + i, box = (((j / 3) | 0) + ((i / 3) | 0)) & 1, v = st.g[k];
+        c.fillStyle = k === st.cur ? 'rgba(255,215,106,0.42)' : j === cr || i === cc ? 'rgba(40,70,120,0.78)' : v && v === cd ? 'rgba(30,110,120,0.8)' : box ? 'rgba(10,16,30,0.8)' : 'rgba(22,32,54,0.8)';
+        c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.closePath(); c.fill();
+        const mx = (a[0] + b[0] + d[0] + e[0]) / 4, my = (a[1] + b[1] + d[1] + e[1]) / 4, sz = clamp(Math.floor(Math.min(Math.abs(b[0] - a[0]), Math.abs(e[1] - a[1])) / 11), 2, 7);
+        if (k === st.bad && st.badT > 0) K.text(String(st.badD), mx - 2.5 * sz, my - 3.5 * sz, { s: sz, c: '#ff6b6b' }); else if (v) K.text(String(v), mx - 2.5 * sz, my - 3.5 * sz, { s: sz, c: st.fixed[k] ? '#eef3fa' : '#7fe0ff', sh: null });
+      }
+      for (let n = 0; n <= 9; n++) { const w = n % 3 ? 1 : u, col = n % 3 ? 'rgba(160,190,230,0.55)' : '#ffe7b5'; K.line(P[n][0], P[n][1], P[90 + n][0], P[90 + n][1], col, w); K.line(P[n * 10][0], P[n * 10][1], P[n * 10 + 9][0], P[n * 10 + 9][1], col, w); }
+      /* the digits to click, for those without keys */
+      const bs = clamp(Math.floor((K.W - 24) / 10.5), 26, 46), x0 = K.W / 2 - bs * 5.25, y0 = K.H - bs - 14; st.pad = [];
+      for (let k = 0; k < 10; k++) { const x = x0 + k * bs * 1.05; st.pad.push([x, y0, bs]); K.rect(x, y0, bs, bs, 'rgba(8,12,24,0.88)'); K.frame(x, y0, bs, bs, '#5d7396', 1); K.text(k === 9 ? 'X' : String(k + 1), x + bs / 2, y0 + bs / 2 - 3.5 * u, { a: 'c', s: u, c: k === 9 ? '#ff6b6b' : '#ffe7b5', sh: null }); }
+      const mm = Math.floor(st.time / 60), ss = Math.floor(st.time % 60); K.hud(st.score, st.lives, (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + '  LEFT ' + st.left);
+      if (st.won) K.text('SOLVED', K.W / 2, K.H * 0.4, { a: 'c', s: u + 3, c: '#7dff9b' });
+    },
+    over: function (st) { return st.dead; }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () { globe.flatten(1); }
+  };
+
+  /* ================= SKY PILOT: take off, fly the circuit through the rings, and land on the real runway =================
+     The camera follows from behind and above. Left and right bank, up climbs, down descends; hold the button to fly slowly for landing. */
+  const JET = { rows: ['.......w.......', '.......w.......', '......www......', '......wbw......', '.....wwwww.....', '...wwwwwwwww...', '.wwwwwwwwwwwww.', 'wwwww.www.wwwww', '......www......', '.....wwwww.....', '....ww.w.ww....'], pal: { w: '#eef3fa', b: '#4dd0ff' } };
+  const JETL = { rows: ['.......w.......', '.......w.......', '......www......', '......wbw......', '....wwwww......', '..wwwwwwwww....', 'wwwwwwwwwwwww..', '.www..www.wwww.', '......www...www', '.....wwwww.....', '....ww.w.ww....'], pal: JET.pal };
+  function pilotRings(L) {                           /* the circuit: along the runway (metres from its middle), to the right of it, height */
+    const h = L / 2; return [[h + 900, 0, 130], [h + 1700, 800, 260], [h * 0.4, 1500, 320], [-h - 900, 1400, 300], [-h - 1900, 500, 210], [-h - 800, 0, 75]];
+  }
+  games.pilot = {
+    title: 'SKY PILOT', how: 'UP TO CLIMB. FLY THE RINGS. LAND ON THE RUNWAY.', icon: 'pilot', pads: 'lruda', chase: true,
+    frame: function (v) { const b = v.brg * DEG, s = K.ll(v.lon, v.lat, -Math.sin(b) * (v.len / 2 - 700), -Math.cos(b) * (v.len / 2 - 700)); return { lon: s[0], lat: s[1], range: 0.0003, tilt: 68, heading: v.brg }; },
+    start: function (v) {
+      const L = v.len, st = { v: v, t: 0, a: -L / 2 + 60, r: 0, alt: 0, hdg: v.brg, spd: 0, vs: 0, bank: 0, air: false, rings: pilotRings(L).map(function (q) { return { a: q[0], r: q[1], h: q[2], done: false }; }), next: 0, time: Math.round(100 + L / 50), score: 0, dead: false, won: false, land: false, msg: 'UP = TAKE OFF', msgT: 4, camH: v.brg, puffs: [] };
+      globe.flatten(1); return st;
+    },
+    update: function (st, dt) {
+      st.t += dt; st.msgT -= dt; const v = st.v, b = v.brg * DEG, slow = K.keys.a;
+      if (st.land) { st.spd = Math.max(0, st.spd - 34 * dt); if (st.spd < 3 && !st.dead) { st.dead = true; st.won = true; } }
+      else {
+        st.time -= dt; const want = st.air ? (slow ? 72 : 140) : 150; st.spd += clamp(want - st.spd, -26 * dt, (st.air ? 22 : 30) * dt);
+        if (st.air) {
+          const tb = K.keys.left ? -1 : K.keys.right ? 1 : 0; st.bank += (tb - st.bank) * Math.min(1, dt * 3.5); st.hdg += st.bank * 30 * dt;
+          const tv = K.keys.up ? 16 : K.keys.down ? -16 : 0; st.vs += (tv - st.vs) * Math.min(1, dt * 2.6); st.alt += st.vs * dt; st.alt = Math.min(st.alt, 560);
+        } else if (K.keys.up && st.spd > 62) { st.air = true; st.vs = 9; st.alt = 1; K.snd('whoosh'); st.msg = 'FLY THROUGH THE RINGS'; st.msgT = 3; }
+        else if (K.keys.left) st.hdg -= 6 * dt; else if (K.keys.right) st.hdg += 6 * dt;
+      }
+      /* position in the runway's own frame: along it and to its right */
+      const rel = (st.hdg - v.brg) * DEG; st.a += st.spd * Math.cos(rel) * dt; st.r += st.spd * Math.sin(rel) * dt;
+      const R = st.rings[st.next];
+      if (R && st.air && Math.hypot(st.a - R.a, st.r - R.r) < 120 && Math.abs(st.alt - R.h) < 75) { R.done = true; st.next++; st.score += 400; K.snd('coin'); K.float('+400', K.W / 2, K.H * 0.4, '#ffd76a'); if (st.next === st.rings.length) { st.msg = 'NOW LAND'; st.msgT = 3; } }
+      if (st.air && st.alt <= 0) {                     /* the ground: the runway, straight and gently, or not */
+        const on = Math.abs(st.r) < 48 && Math.abs(st.a) < v.len / 2, off = Math.abs((((st.hdg - v.brg) % 180) + 270) % 180 - 90);
+        if (on && st.vs > -8.5 && off < 15) { st.air = false; st.land = true; st.alt = 0; const soft = Math.round(clamp((8.5 + st.vs) / 8.5, 0, 1) * 800), mid = Math.round(clamp(1 - Math.abs(st.r) / 48, 0, 1) * 400); st.score += 1200 + soft + mid + Math.round(Math.max(0, st.time) * 6); st.msg = soft > 600 ? 'SMOOTH LANDING' : 'LANDED'; st.msgT = 3; K.snd('thud'); K.tune([784, 988, 1175, 1568]); }
+        else { st.dead = true; st.alt = 0; st.msg = on ? 'TOO HARD' : 'CRASHED'; K.snd('boom'); K.shake(20); K.burst(K.W / 2, K.H * 0.6, ['#ff9f43', '#ffd84d', '#fff'], 40, 320); }
+      }
+      if (!st.air && !st.land && Math.abs(st.r) > 60 && st.spd > 30) { st.dead = true; st.msg = 'OFF THE RUNWAY'; K.snd('boom'); K.shake(14); }
+      if (!st.air && !st.land && st.a > v.len / 2 + 40) { st.dead = true; st.msg = 'END OF THE RUNWAY'; K.snd('boom'); K.shake(14); }
+      if (st.time <= 0 && !st.land) { st.dead = true; st.msg = 'OUT OF FUEL'; K.snd('lose'); }
+      /* the camera stays behind the aircraft and turns with it, a little late */
+      st.camH += (((st.hdg - st.camH) % 360 + 540) % 360 - 180) * Math.min(1, dt * 2.2);
+      const e = st.a * Math.sin(b) + st.r * Math.cos(b), n = st.a * Math.cos(b) - st.r * Math.sin(b), ch = st.camH * DEG, t = K.ll(v.lon, v.lat, e + Math.sin(ch) * 620, n + Math.cos(ch) * 620);
+      st.e = e; st.n = n; A.cam.lon = t[0]; A.cam.lat = t[1]; A.cam.heading = st.camH; A.cam.tilt = 68; A.cam.range = 0.0003;
+    },
+    draw: function (st) {
+      const u = K.u, v = st.v, b = v.brg * DEG, c = K.ctx, at = function (a, r, h) { const p = K.ll(v.lon, v.lat, a * Math.sin(b) + r * Math.cos(b), a * Math.cos(b) - r * Math.sin(b)); return K.at(p[0], p[1], h || 0); };
+      [[-v.len / 2, '#7dff9b'], [v.len / 2, '#ff6b6b']].forEach(function (e) { const p = at(e[0], -48), q = at(e[0], 48); if (p && q) K.line(p[0], p[1], q[0], q[1], e[1], u * 2); });
+      st.rings.forEach(function (R, i) {
+        if (R.done) return; const p = at(R.a, R.r, R.h), q = at(R.a, R.r + 110, R.h), g = at(R.a, R.r, 0); if (!p || !q) return; const rad = Math.max(6, Math.hypot(q[0] - p[0], q[1] - p[1])), now = i === st.next;
+        if (g) K.line(g[0], g[1], p[0], p[1], 'rgba(255,231,181,0.25)', 1);
+        c.strokeStyle = now ? (Math.floor(st.t * 5) % 2 ? '#ffd76a' : '#fff') : 'rgba(127,224,255,0.45)'; c.lineWidth = now ? u * 2 : u; c.beginPath(); c.ellipse(p[0], p[1], rad, rad * 0.9, 0, 0, 6.283); c.stroke();
+        if (now) K.text(String(i + 1), p[0], p[1] - 3.5 * u, { a: 'c', s: u, c: '#ffd76a' });
+      });
+      const g = at(st.a, st.r, 0), p = at(st.a, st.r, st.alt);
+      if (g) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.ellipse(g[0], g[1], u * 6, u * 2.5, 0, 0, 6.283); c.fill(); }
+      if (p && g && st.alt > 8) K.line(g[0], g[1], p[0], p[1], 'rgba(255,255,255,0.22)', 1);
+      if (p && !(st.dead && !st.won)) { const cv = K.ctx; cv.save(); cv.translate(Math.round(p[0]), Math.round(p[1])); cv.rotate((st.hdg - st.camH) * DEG); K.spr(Math.abs(st.bank) > 0.35 ? JETL : JET, 0, 0, u + 1, st.bank > 0); cv.restore(); if (st.air && Math.floor(st.t * 20) % 2) K.rect(p[0] - u, p[1] + (u + 1) * 6, u * 2, u * 2, '#ffd84d'); }
+      const R = st.rings[st.next];                     /* an arrow at the edge of the screen when the next ring is out of sight */
+      if (R && st.air) { const q = at(R.a, R.r, R.h); if (!q || q[0] < 20 || q[0] > K.W - 20 || q[1] < 60 || q[1] > K.H - 20) { const ang = Math.atan2(R.r - st.r, R.a - st.a) / DEG + v.brg - st.camH, s = Math.sin(ang * DEG), k = Math.cos(ang * DEG); K.text(s > 0.25 ? '▶' : s < -0.25 ? '◀' : k > 0 ? '▲' : '▼', K.W / 2 + clamp(s * 400, -K.W * 0.4, K.W * 0.4), K.H * 0.26, { a: 'c', s: u + 2, c: '#ffd76a' }); } }
+      const bx = 14, by = K.H - 26 * u; K.text('SPD ' + Math.round(st.spd * 3.6), bx, by, { s: u }); K.text('ALT ' + Math.round(st.alt), bx, by + 9 * u, { s: u, c: st.air && st.alt < 60 ? '#ff6b6b' : '#fff' });
+      K.text((st.vs > 2 ? '▲' : st.vs < -2 ? '▼' : '-') + ' ' + Math.abs(Math.round(st.vs)), bx, by + 18 * u, { s: u, c: st.vs < -8.5 ? '#ff6b6b' : '#9fb6d4' });
+      if (st.msgT > 0 || st.dead) K.text(st.msg, K.W / 2, K.H * 0.32, { a: 'c', s: u + 1, c: '#ffd76a' });
+      K.hud(st.score, null, 'RINGS ' + st.next + '/' + st.rings.length + '  FUEL ' + Math.max(0, Math.ceil(st.time)));
+    },
+    over: function (st) { return st.dead && (st.msgT < 1.2 || st.won); }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () {}
+  };
+
+  /* ================= where the games wait =================
+     Near the point in view: wide landmarks (the two paddle games take turns), and the places the other games bring with them. */
+  const finders = [];
+  finders.push(function (v, near, b, out) {
+    if (v.range > 0.0016 || !b || b.G < 0.6) return;
+    const seen = {};                                 /* several names can stand in one building: the best known gives the body its name */
+    globe.landmarks().forEach(function (m) {
+      if (!arcWide(m) || Math.hypot((m.clon - SPHERE.lon) * 90000, (m.clat - SPHERE.lat) * 111000) < 300) return; const d = near(m.clon, m.clat); if (d > 1800) return;   /* the Sphere has its own game */
+      const key = 'p' + m.tx + '/' + m.ty + '/' + m.grp; if (seen[key] && seen[key].score >= m.score) return; let hsh = 0; for (let i = 0; i < m.name.length; i++) hsh = (hsh * 31 + m.name.charCodeAt(i)) | 0;
+      seen[key] = { key: key, score: m.score, id: hsh & 1 ? 'invaders' : 'breaker', d: d - m.len, venue: { name: m.name, lon: m.clon, lat: m.clat, h: m.h, clon: m.clon, clat: m.clat, axis: m.axis, len: m.len, wid: m.wid, grp: m.grp, tx: m.tx, ty: m.ty } };
+    });
+    Object.keys(seen).forEach(function (k) { out.push(seen[k]); });
+  });
+  finders.push(function (v, near, b, out) { const d = near(SPHERE.lon, SPHERE.lat); if (d < 2500 && v.range < 0.003) out.push({ key: 'sphere', id: 'sphere', d: d - 400, venue: Object.assign({ h: 112 }, SPHERE) }); });
+  finders.push(function (v, near, b, out) { if (v.range > 0.004) return; PADS.forEach(function (p) { const d = near(p[1], p[2]); if (d < 4000) out.push({ key: 'pad' + p[0], id: 'duel', d: d - 300, venue: { name: p[0], lon: p[1], lat: p[2], h: 60 } }); }); });
+  finders.push(function (v, near, b, out) {              /* a street grid under the point in view */
+    if (v.range > 0.0012) return; const n = 16384, x = Math.floor(mercX(((v.lon + 180) % 360 + 360) % 360 - 180) * n), y = Math.floor(mercY(clamp(v.lat, -85, 85)) * n), T = globe.labelsAt(14, x, y); if (!T || !T.grid || T.grid[1] < 0.68 || T.grid[2] < 26000) return;
+    const lon = (x + 0.5) / n * 360 - 180, lat = mercLat((y + 0.5) / n), d = near(lon, lat); let nm = 'STREET GRID', bd = 1e9; T.place.forEach(function (q) { const k = near(q[0], q[1]); if (k < bd) { bd = k; nm = q[2]; } });
+    out.push({ key: 'grid' + x + '/' + y, id: 'sudoku', d: d, venue: { name: nm, lon: lon, lat: lat, h: 0, ang: T.grid[0] } });
+  });
+  finders.push(function (v, near, b, out) {              /* an airport: the longest runway near the point in view */
+    if (v.range > 0.006) return; const n = 2048, x = Math.floor(mercX(((v.lon + 180) % 360 + 360) % 360 - 180) * n), y = Math.floor(mercY(clamp(v.lat, -85, 85)) * n), T = globe.labelsAt(11, x, y); if (!T || !T.runways) return; let best = null;
+    T.runways.forEach(function (r) { const d = K.enu(r[0], r[1], r[2], r[3]), len = Math.hypot(d[0], d[1]), mlon = (r[0] + r[2]) / 2, mlat = (r[1] + r[3]) / 2, far = near(mlon, mlat); if (len >= 1500 && far < 7000 && (!best || len > best.len)) best = { lon: mlon, lat: mlat, len: Math.min(len, 4200), brg: Math.atan2(d[0], d[1]) / DEG, far: far }; });
+    if (!best) return; let nm = 'AIRPORT', bd = 9000; T.place.forEach(function (q) { if (q[3] !== 'airport') return; const k = near(q[0], q[1]); if (k < bd) { bd = k; nm = q[2]; } });
+    out.push({ key: 'air' + best.lon.toFixed(3) + best.lat.toFixed(3), id: 'pilot', d: best.far - 800, venue: { name: nm, lon: best.lon, lat: best.lat, h: 0, len: best.len, brg: best.brg } });
+  });
+  function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); return out; }
+  const featured = [
+    ['breaker', 'Seoul City Hall', 126.9779, 37.5663, 0.0005], ['invaders', 'National Museum of Korea, Seoul', 126.9811, 37.5239, 0.0005],
+    ['breaker', 'Buckingham Palace, London', -0.1426, 51.5007, 0.0005], ['invaders', 'Sydney Opera House', 151.2150, -33.8570, 0.0005],
+    ['sphere', 'Sphere, Las Vegas', SPHERE.lon, SPHERE.lat, 0.0005],
+    ['duel', 'Naro Space Center', PADS[0][1], PADS[0][2], 0.0008], ['duel', 'Kennedy LC-39A', PADS[1][1], PADS[1][2], 0.0008], ['duel', 'Baikonur', PADS[4][1], PADS[4][2], 0.0008],
+    ['sudoku', 'Manhattan, New York', -73.9857, 40.7549, 0.0006], ['sudoku', 'Eixample, Barcelona', 2.1620, 41.3917, 0.0006],
+    ['pilot', 'Incheon Airport', 126.4407, 37.4602, 0.002], ['pilot', 'Gimpo Airport', 126.7906, 37.5583, 0.002], ['pilot', 'Haneda, Tokyo', 139.7798, 35.5494, 0.002]
+  ];
+  return { games: games, venues: venues, featured: featured, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings };
 }
 
 /* ------------------------------------------------------------------ application */
@@ -3294,9 +4379,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       credKey = key; box.textContent = '';
       if (map) {
         const a = function (txt, href) { const e = el('a', null, txt); e.href = href; e.target = '_blank'; e.rel = 'noopener'; return e; };
-        box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'), ' · ');
+        box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'));
       }
-      credAlt = document.createTextNode(''); box.append('Imagery: ' + t + ' · altitude ', credAlt);
+      /* the imagery and the altitude are a part of their own: a game on the street map keeps the map's credit and leaves this part out */
+      const im2 = el('span', 'im', (map ? ' · ' : '') + 'Imagery: ' + t + ' · altitude '); credAlt = document.createTextNode(''); im2.append(credAlt); box.append(im2);
     }
     if (credAlt.nodeValue !== at) credAlt.nodeValue = at;
   }
@@ -3337,6 +4423,39 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (which === 'right' && open) { chT.drawBase(); chE.drawBase(); }
   }
   $('btn-left').addEventListener('click', function () { drawer('left'); }); $('btn-right').addEventListener('click', function () { drawer('right'); });
+
+  /* ---- a quiet screen: the panels, the layer switches and the captions wait behind one menu, as they do on a small screen ----
+     The rules written for narrow windows are made to hold at every width; "Show all panels" brings the wide layout back. */
+  const narrowRules = [];
+  Array.prototype.forEach.call(document.styleSheets, function (sh) { let rules; try { rules = sh.cssRules; } catch (e) { return; } Array.prototype.forEach.call(rules, function (r) { if (r.media && /max-width:\s*1080px/.test(r.media.mediaText) && /grid-template-columns/.test(r.cssText)) narrowRules.push(r); }); });
+  const menu = $('menu'), menuBtn = $('btn-menu');
+  function setQuiet(q, keep) {
+    document.body.classList.toggle('quiet', q); narrowRules.forEach(function (r) { r.media.mediaText = q ? 'all' : '(max-width:1080px)'; });
+    menu.querySelector('[data-act=full]').setAttribute('aria-pressed', String(!q)); $('left').classList.remove('open'); $('right').classList.remove('open');
+    if (keep) { try { localStorage.setItem('ccg.ui', q ? 'quiet' : 'full'); } catch (e) { /* fine */ } }
+    window.dispatchEvent(new Event('resize')); chT.drawBase(); chE.drawBase();
+  }
+  function showMenu(on) { menu.hidden = !on; menuBtn.setAttribute('aria-expanded', String(on)); if (on) { const f = menu.querySelector('button'); if (f) f.focus(); } }
+  menuBtn.addEventListener('click', function () { showMenu(menu.hidden); });
+  document.addEventListener('pointerdown', function (e) { if (!menu.hidden && !(e.target.closest && (e.target.closest('#menu') || e.target.closest('#btn-menu')))) showMenu(false); }, true);
+  menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { showMenu(false); menuBtn.focus(); } });
+  menu.addEventListener('click', function (e) {
+    const b = e.target.closest && e.target.closest('button'); if (!b) return; const act = b.getAttribute('data-act'), body = document.body;
+    if (act === 'left' || act === 'right') { showMenu(false); drawer(act); }
+    else if (act === 'layers') { b.setAttribute('aria-pressed', String(body.classList.toggle('show-layers'))); window.dispatchEvent(new Event('resize')); }
+    else if (act === 'here') { const on = body.classList.toggle('show-here'); b.setAttribute('aria-pressed', String(on)); if (on) $('here').open = true; }
+    else if (act === 'arcade') { showMenu(false); if (arcade) arcade.openMenu(); }
+    else if (act === 'methods') { showMenu(false); $('btn-methods').click(); }
+    else if (act === 'full') setQuiet(!body.classList.contains('quiet'), true);
+  });
+  let quiet0 = true; try { quiet0 = localStorage.getItem('ccg.ui') !== 'full'; } catch (e) { /* fine */ }
+  if (/[?&]ui=full/.test(location.search)) quiet0 = false; else if (/[?&]ui=quiet/.test(location.search)) quiet0 = true;
+  setQuiet(quiet0, false);
+  if (!place) menu.querySelector('[data-act=here]').hidden = true;
+
+  /* ---- the arcade: retro games on the map ---- */
+  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins') }) : null;
+  if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   document.addEventListener('pointerdown', function (e) { if (!(e.target.closest && e.target.closest('.tp'))) { hov.hidden = true; hoverAt = null; } }, true);
   function regionInfo(cx, cy) {
     const p = globe.pick(cx, cy); hoverAt = p ? [cx, cy] : null; if (!p) { hov.hidden = true; return; }
@@ -3366,7 +4485,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   fetch(AP + 'data/stars.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && globe.setStars) globe.setStars(j.stars); }).catch(function () {});
   setTimeout(showHint, reduce ? 600 : 5600);
   if (bigScreen && !reduce) setTimeout(function () { globe.loadSky(AP + 'img/sky_4k.jpg'); }, 7000);
-  window.__sim = { S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
+  window.__sim = { arcade: arcade, S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
   } catch (e) { fail('The page hit a problem while starting (' + (e && e.message ? e.message : e) + '). Reload to try again.'); throw e; }
 })();
 

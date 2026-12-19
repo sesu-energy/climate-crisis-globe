@@ -118,7 +118,7 @@ function streetKit() {
   function emptyTile(z, x, y) {
     return { z: z, x: x, y: y, u8: null, park: [], green: [], sand: [], ice: [], inst: [], water: [], ww: [[], []], apron: [], air: [[], []], ped: [], pier: [],
       bld: [[], [], [], []], road: [[], [], [], [], [], [], [], []], tun: [[], [], [], [], [], [], [], []], rail: [], tram: [], ferry: [], count: 0,
-      marks: [], labels: { place: [], road: [], poi: [], water: [], lm: [] } };
+      marks: [], labels: { place: [], road: [], poi: [], water: [], lm: [], runways: [], grid: null } };
   }
   function prepare(u8, z, x, y, lang) {
     const T = emptyTile(z, x, y); let L;
@@ -194,6 +194,26 @@ function streetKit() {
     /* the tile's landmarks, the best known first: [lon, lat, name, score, height of the roof to stand on, 1 for a railway or subway station] */
     const known = {}; T.marks.sort(function (a, b) { return b.score - a.score; });
     T.marks.forEach(function (m) { if (m.own && !known[m.name] && LB.lm.length < 40) { known[m.name] = 1; m.label = [m.lon, m.lat, m.name, m.score, 0, m.rail]; LB.lm.push(m.label); } });
+    /* for the arcade: the runways of the tile (two ends each), and whether its streets form a grid */
+    each('aeroway', function (lay, F, p) {
+      if (F.type !== 2 || p.class !== 'runway') return; const ln = polylines(u8, F.g)[0]; if (!ln || ln.length < 2) return;
+      const a = ln[0], b = ln[ln.length - 1]; LB.runways.push([lonOf(lay, a[0]), latOf(lay, a[1]), lonOf(lay, b[0]), latOf(lay, b[1])]);
+    });
+    if (z === 14) {                                 /* a grid: most of the road length runs along two directions at right angles */
+      const bins = new Float64Array(36), turn = new Float64Array(36); let total = 0, best = 0, at = 0;
+      each('transportation', function (lay, F, p) {
+        if (F.type !== 2 || !(ROAD[p.class] >= 2) || p.brunnel === 'tunnel') return; const L = polylines(u8, F.g);
+        for (let a = 0; a < L.length; a++) for (let b = 1; b < L[a].length; b++) {
+          const dx = L[a][b][0] - L[a][b - 1][0], dy = L[a][b][1] - L[a][b - 1][1], len = Math.hypot(dx, dy); if (len < 8) continue;
+          let ang = Math.atan2(-dy, dx) * 180 / PI % 90; if (ang < 0) ang += 90; const bi = Math.min(35, Math.floor(ang / 2.5)); bins[bi] += len; turn[bi] += ang * len; total += len;
+        }
+      });
+      for (let i = 0; i < 36; i++) { const w = bins[(i + 34) % 36] + bins[(i + 35) % 36] + bins[i] + bins[(i + 1) % 36] + bins[(i + 2) % 36]; if (w > best) { best = w; at = i; } }
+      if (total > 0) {                             /* direction (degrees from east, 0 to 90: the mean within the best window), share of the length, length in tile units */
+        let sa = 0; for (let j = at - 2; j <= at + 2; j++) { const jj = (j + 36) % 36; sa += turn[jj] + (j < 0 ? -90 : j > 35 ? 90 : 0) * bins[jj]; }
+        LB.grid = [Math.round(((sa / best) % 90 + 90) % 90 * 10) / 10, Math.round(best / total * 100) / 100, Math.round(total)];
+      }
+    }
     LB.water.length = Math.min(LB.water.length, 24);
     LB.road.sort(function (a, b) { return b[1] - a[1] || b[8] - a[8]; });
     const seen = {}; LB.road = LB.road.filter(function (r) { seen[r[0]] = (seen[r[0]] || 0) + 1; return seen[r[0]] <= 2; }).slice(0, 150);
@@ -411,20 +431,50 @@ function streetKit() {
           let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let k = 0; k < n; k += 2) { if (R[k] < x0) x0 = R[k]; if (R[k] > x1) x1 = R[k]; if (R[k + 1] < y0) y0 = R[k + 1]; if (R[k + 1] > y1) y1 = R[k + 1]; }
           const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
           if (Math.abs(a) < 12) { cur = null; continue; }
-          cur = { r: [R], n: n / 2, h: it.h, mh: Math.max(0, it.mh), col: it.col, e: it.e, x0: x0, y0: y0, x1: x1, y1: y1, cx: cx, cy: cy, lm: 0, tall: false,
+          cur = { r: [R], n: n / 2, h: it.h, mh: Math.max(0, it.mh), col: it.col, e: it.e, x0: x0, y0: y0, x1: x1, y1: y1, cx: cx, cy: cy, lm: 0, grp: 0, tall: false,
             own: cx >= 0 && cy >= 0 && cx < it.e && cy < it.e, cell: Math.max(0, Math.min(3, Math.floor(cy / it.e * 4))) * 4 + Math.max(0, Math.min(3, Math.floor(cx / it.e * 4))) };
           (it.hide ? hid : out).push(cur);                               /* an outline that its parts replace is kept only to know which parts belong together */
         } else if (cur) { cur.r.push(R); cur.n += n / 2; }
       }
     }
-    const n = Math.pow(2, T.z);
-    for (let i = 0; i < T.marks.length; i++) {                           /* landmarks: the building the point stands in, and every part of it */
-      const m = T.marks[i]; if (!m.build) continue; const x = m.x * e, y = m.y * e; let best = null;
-      for (let k = 0; k < out.length; k++) { const p = out[k]; if (inOuter(p, x, y)) { if (p.lm < m.fame) p.lm = m.fame; if (!best || p.h > best.h) best = p; } }
+    const n = Math.pow(2, T.z); let groups = 0;
+    /* landmarks: the building the point stands in, and every part of it. Named points that stand in the same building share it:
+       their parts are one body, with one number, so that the whole building moves when a game takes it up. */
+    const found = [], sets = [];
+    for (let i = 0; i < T.marks.length; i++) {
+      const m = T.marks[i]; found.push(null); if (!m.build) continue; const x = m.x * e, y = m.y * e, mine = [];
+      for (let k = 0; k < out.length; k++) if (inOuter(out[k], x, y)) mine.push(out[k]);
       for (let k = 0; k < hid.length; k++) {
         const o = hid[k]; if (!inOuter(o, x, y)) continue;
-        for (let j = 0; j < out.length; j++) { const p = out[j]; if (inOuter(o, p.cx, p.cy)) { if (p.lm < m.fame) p.lm = m.fame; if (!best || p.h > best.h) best = p; } }
+        for (let j = 0; j < out.length; j++) if (inOuter(o, out[j].cx, out[j].cy) && mine.indexOf(out[j]) < 0) mine.push(out[j]);
       }
+      if (!mine.length) continue; found[i] = mine;
+      let S = null;
+      for (let k = 0; k < mine.length; k++) { const q = mine[k].set; if (!q || q === S) continue; if (!S) S = q; else { for (let j = 0; j < q.parts.length; j++) { q.parts[j].set = S; S.parts.push(q.parts[j]); } for (let j = 0; j < q.marks.length; j++) S.marks.push(q.marks[j]); if (q.fame > S.fame) S.fame = q.fame; q.parts = []; q.marks = []; } }
+      if (!S) { S = { parts: [], marks: [], fame: 0 }; sets.push(S); }
+      for (let k = 0; k < mine.length; k++) if (mine[k].set !== S) { mine[k].set = S; S.parts.push(mine[k]); }
+      S.marks.push(i); if (m.fame > S.fame) S.fame = m.fame;
+    }
+    for (let si = 0; si < sets.length; si++) {                           /* each building as one body: its number in this tile, its middle, the direction and size of its long side */
+      const S = sets[si], mine = S.parts; if (!mine.length) continue;
+      for (let k = 0; k < mine.length; k++) { if (mine[k].lm < S.fame) mine[k].lm = S.fame; mine[k].set = null; }
+      if (groups >= 250) continue; groups++;
+      let sx = 0, sy = 0, cnt = 0, whole = 1, top = 0;
+      for (let k = 0; k < mine.length; k++) { mine[k].grp = groups; const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { sx += R[j]; sy += R[j + 1]; cnt++; } if (!mine[k].own) whole = 0; if (mine[k].h > top) top = mine[k].h; }
+      const mx = sx / cnt, my = sy / cnt, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + my / e) / n))), mpu = 40075016.686 * Math.cos(lat0) / (n * e);
+      let cxx = 0, cyy = 0, cxy = 0;
+      for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1]; cxx += dx * dx; cyy += dy * dy; cxy += dx * dy; } }
+      const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy), ux = Math.cos(th), uy = Math.sin(th); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (let k = 0; k < mine.length; k++) { const R = mine[k].r[0]; for (let j = 0; j < R.length; j += 2) { const dx = R[j] - mx, dy = my - R[j + 1], u = dx * ux + dy * uy, v = dy * ux - dx * uy; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; } }
+      const gx = mx + (u0 + u1) / 2 * ux - (v0 + v1) / 2 * uy, gy = my - ((u0 + u1) / 2 * uy + (v0 + v1) / 2 * ux);
+      for (let k = 0; k < S.marks.length; k++) {
+        const m = T.marks[S.marks[k]]; if (!m.label) continue; m.label.length = 6;
+        m.label.push(groups, (T.x + gx / e) / n * 360 - 180, Math.atan(Math.sinh(PI * (1 - 2 * (T.y + gy / e) / n))) * 180 / PI, Math.round(th * 1800 / PI) / 10, Math.round((u1 - u0) * mpu), Math.round((v1 - v0) * mpu), whole, Math.round(top));
+      }
+    }
+    for (let i = 0; i < T.marks.length; i++) {
+      const m = T.marks[i], mine = found[i]; if (!mine) continue; const x = m.x * e, y = m.y * e; let best = null;
+      for (let k = 0; k < mine.length; k++) if (!best || mine[k].h > best.h) best = mine[k];
       if (best && m.label) {                                             /* its name stands on the highest part */
         m.label[4] = Math.round(best.h); m.roofed = true;
         if (!inPoly(best, x, y)) { m.label[0] = (T.x + best.cx / e) / n * 360 - 180; m.label[1] = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + best.cy / e) / n))) * 180 / PI; }
@@ -451,7 +501,7 @@ function streetKit() {
     if (!P) return null;
     const RE = 6371008.8, n = Math.pow(2, T.z), lon0 = (T.x + 0.5) / n * 360 - 180, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + 0.5) / n)));
     const s0 = Math.sin(lat0), c0 = Math.cos(lat0);
-    const pos = new Float32Array(P * 18), nrm = new Int8Array(P * 24), top = new Uint16Array(P * 6), col = new Uint8Array(P * 24), idx = new Uint32Array(P * 6 + (P + 2 * H) * 6), lin = new Float32Array(P * 6);
+    const pos = new Float32Array(P * 18), nrm = new Int8Array(P * 24), top = new Uint16Array(P * 6), col = new Uint8Array(P * 24), grp = new Uint8Array(P * 6), idx = new Uint32Array(P * 6 + (P + 2 * H) * 6), lin = new Float32Array(P * 6);
     let v = 0, q = 0, lq = 0, maxH = 0;
     for (let li = 0; li < list.length; li++) {
       const p = list[li], np = p.n, flat = new Float64Array(np * 2), enu = new Float64Array(np * 3), holes = []; let k = 0;
@@ -464,7 +514,7 @@ function streetKit() {
       let cr = 0, cg = 0, cb = 0, ca = 0;
       if (p.col && /^#[0-9a-fA-F]{6}$/.test(p.col)) { cr = parseInt(p.col.slice(1, 3), 16); cg = parseInt(p.col.slice(3, 5), 16); cb = parseInt(p.col.slice(5, 7), 16); ca = 85; }
       if (p.lm) ca += 170;                                               /* the fourth value says what the colour is: 85 a mapped colour, 170 a landmark, 255 both */
-      const vert = function (j, z, nx, ny, nz, t) { pos[v * 3] = enu[j * 3]; pos[v * 3 + 1] = enu[j * 3 + 1]; pos[v * 3 + 2] = enu[j * 3 + 2] + z; nrm[v * 4] = nx; nrm[v * 4 + 1] = ny; nrm[v * 4 + 2] = nz; nrm[v * 4 + 3] = t; top[v] = dm; col[v * 4] = cr; col[v * 4 + 1] = cg; col[v * 4 + 2] = cb; col[v * 4 + 3] = ca; return v++; };
+      const vert = function (j, z, nx, ny, nz, t) { pos[v * 3] = enu[j * 3]; pos[v * 3 + 1] = enu[j * 3 + 1]; pos[v * 3 + 2] = enu[j * 3 + 2] + z; nrm[v * 4] = nx; nrm[v * 4 + 1] = ny; nrm[v * 4 + 2] = nz; nrm[v * 4 + 3] = t; top[v] = dm; col[v * 4] = cr; col[v * 4 + 1] = cg; col[v * 4 + 2] = cb; col[v * 4 + 3] = ca; grp[v] = p.grp; return v++; };
       let start = 0;
       for (let r = 0; r < p.r.length; r++) {                             /* walls: one rectangle per edge, facing away from the building */
         const cnt = p.r[r].length / 2;
@@ -485,7 +535,7 @@ function streetKit() {
         for (let j = 0; j + 2 < tri.length; j += 3) { idx[q++] = b0 + tri[j]; idx[q++] = b0 + tri[j + 1]; idx[q++] = b0 + tri[j + 2]; }
       }
     }
-    return { pos: pos.slice(0, v * 3), nrm: nrm.slice(0, v * 4), top: top.slice(0, v), col: col.slice(0, v * 4), idx: idx.slice(0, q), lin: lin.slice(0, lq), count: list.length, maxH: maxH, lon0: lon0, lat0: lat0 * 180 / PI };
+    return { pos: pos.slice(0, v * 3), nrm: nrm.slice(0, v * 4), top: top.slice(0, v), col: col.slice(0, v * 4), grp: grp.slice(0, v), idx: idx.slice(0, q), lin: lin.slice(0, lq), count: list.length, maxH: maxH, lon0: lon0, lat0: lat0 * 180 / PI };
   }
   return { readTile: readTile, props: props, box: box, polylines: polylines, prepare: prepare, emptyTile: emptyTile, render: render, earcut: earcut, footprints: footprints, skyline: skyline, mesh: mesh };
 }
@@ -534,8 +584,8 @@ function streetEngine(kit, post, makeCanvas) {
       if (job.t === 'mesh') {                                             /* buildings in three dimensions */
         const g = kit.mesh(T, job.kind, job.budget); keep(T);
         if (!g) post({ t: 'mesh', id: job.id, ok: true, empty: true });
-        else post({ t: 'mesh', id: job.id, ok: true, pos: g.pos.buffer, nrm: g.nrm.buffer, top: g.top.buffer, col: g.col.buffer, idx: g.idx.buffer, lin: g.lin.buffer, count: g.count, maxH: g.maxH, lon0: g.lon0, lat0: g.lat0, ms: clock() - t0 },
-          [g.pos.buffer, g.nrm.buffer, g.top.buffer, g.col.buffer, g.idx.buffer, g.lin.buffer]);
+        else post({ t: 'mesh', id: job.id, ok: true, pos: g.pos.buffer, nrm: g.nrm.buffer, top: g.top.buffer, col: g.col.buffer, grp: g.grp.buffer, idx: g.idx.buffer, lin: g.lin.buffer, count: g.count, maxH: g.maxH, lon0: g.lon0, lat0: g.lat0, ms: clock() - t0 },
+          [g.pos.buffer, g.nrm.buffer, g.top.buffer, g.col.buffer, g.grp.buffer, g.idx.buffer, g.lin.buffer]);
         return;
       }
       if (!cv) { cv = makeCanvas(512, 512); ctx = cv.getContext('2d', { willReadFrequently: true }); }

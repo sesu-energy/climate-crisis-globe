@@ -19,6 +19,7 @@ args = ap.parse_args()
 src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
 engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('globe.js'), src('levers.js'), src('app.js')
+arcade = src('arcade.js') + '\n' + src('games.js')    # the retro games played on the map
 if args.public:
     html = re.sub(r'<!--PUBLIC:(.*?):PUBLIC-->', lambda m: m.group(1), html, flags=re.S).replace('{{SITE_URL}}', args.site_url.rstrip('/') + '/')
     app = '\n'.join(l for l in app.split('\n') if '/*PRIVATE*/' not in l)
@@ -30,10 +31,10 @@ if args.preview:                                  # a page one folder down: noin
     assert app.count("const AP = '';") == 1
     app = app.replace("const AP = '';", "const AP = '../';")
     html = html.replace('<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"', 1).replace('src="img/', 'src="../img/').replace('content="{{SITE_URL}}og.png"', 'content="' + args.site_url.rstrip('/') + '/og.png"')
-for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('app', app)):
+for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('arcade', arcade), ('app', app)):
     assert '</script' not in code.lower(), name
 scripts = ('<script>\n' + engine + '\n</script>\n<script type="module">\n/* three.js (r187) comes from cdnjs; it is imported inside main() so the page can still show its charts if that fails */\nlet THREE = null;\nconst THREE_URL = \'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js\';\n'
-           + streets + '\n' + globe + '\n' + levers + '\n' + app + '\n</script>')
+           + streets + '\n' + globe + '\n' + levers + '\n' + arcade + '\n' + app + '\n</script>')
 assert '<!--SCRIPTS-->' in html
 html = html.replace('<!--SCRIPTS-->', scripts)
 D = os.path.join(H, args.out)

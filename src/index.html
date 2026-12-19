@@ -40,6 +40,49 @@ h1,h2,h3,p,dl{margin:0}
 #gl{display:block;touch-action:none;cursor:grab}
 #gl:active{cursor:grabbing}
 #markers{pointer-events:none;overflow:hidden}
+/* a quiet screen: panels, layers and captions wait behind the menu */
+.actions{position:relative}
+#btn-menu{font-size:16px;line-height:1;padding:7px 11px}
+#menu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;display:grid;gap:2px;min-width:200px;background:rgba(6,10,16,.97);border:1px solid var(--rule);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+#menu[hidden]{display:none}
+#menu button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 12px;border-radius:8px;font:500 13.5px var(--f-sans);color:var(--text);display:flex;justify-content:space-between;gap:16px}
+#menu button:hover,#menu button:focus-visible{background:rgba(111,211,255,.14)}
+#menu button[aria-pressed="true"]::after{content:'✓';color:var(--accent)}
+body.quiet .brand p,body.quiet #btn-left,body.quiet #btn-right,body.quiet #btn-methods{display:none!important}
+body.quiet:not(.show-layers) #layers,body.quiet:not(.show-layers) #flowkey,body.quiet:not(.show-layers) #templegend{display:none!important}
+body.quiet:not(.show-here) #here{display:none!important}
+body.quiet .tp span{display:none} body.quiet .tp:hover span,body.quiet .tp:focus span{display:inline}
+body.quiet .em{display:none!important} body.quiet .you span{display:none}
+/* with the subtitle gone the head is one line: above phone width the buttons stay on it, to the left of the logo */
+@media (min-width:641px){body.quiet .brand{flex-basis:auto;padding-right:0} body.quiet .actions{margin-left:auto;margin-right:128px}}
+/* the arcade: a pixel canvas over the map, coins where a game waits */
+#arc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;outline:none;image-rendering:pixelated}
+body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
+#coins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:6}
+.coin{all:unset;position:absolute;left:0;top:0;width:44px;height:44px;margin:-52px 0 0 -22px;cursor:pointer;pointer-events:auto;will-change:transform;image-rendering:pixelated;background:center/contain no-repeat;animation:coin 1.1s steps(4) infinite}
+.coin:focus-visible{outline:2px solid #ffd76a;outline-offset:2px;border-radius:6px}
+@keyframes coin{0%,100%{margin-top:-52px}50%{margin-top:-60px}}
+#arcui{position:absolute;inset:0;z-index:9;display:grid;place-items:center;pointer-events:none}
+#arcui[hidden]{display:none}
+#arcui>*{pointer-events:auto}
+.arc-x{all:unset;position:absolute;right:14px;top:12px;cursor:pointer;font:700 15px var(--f-mono);color:#ffe7b5;background:rgba(6,10,16,.8);border:2px solid #ffe7b5;padding:5px 9px;image-rendering:pixelated}
+.arc-name{display:flex;gap:8px;align-items:center;font:700 22px var(--f-mono);color:#ffe7b5;background:rgba(6,10,16,.92);border:3px solid #ffe7b5;padding:14px 18px;box-shadow:6px 6px 0 rgba(0,0,0,.6)}
+.arc-name input{all:unset;width:11ch;font:inherit;color:#fff;border-bottom:3px solid #7fe0ff;text-transform:none}
+.arc-list{background:rgba(6,10,16,.95);border:3px solid #ffe7b5;box-shadow:6px 6px 0 rgba(0,0,0,.6);padding:14px;max-width:min(440px,92vw);max-height:80vh;overflow:auto;font:600 13px var(--f-mono);color:#dfe9f7}
+.arc-list h2{font:700 16px var(--f-mono);letter-spacing:.12em;color:#ffe7b5;margin:0 0 10px;display:flex;justify-content:space-between;gap:12px}
+.arc-list button{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:14px;width:100%;cursor:pointer;padding:9px 8px;border-bottom:1px dashed rgba(255,231,181,.25)}
+.arc-list button:hover,.arc-list button:focus-visible{background:rgba(255,231,181,.12)}
+.arc-list b{color:#7fe0ff;font-weight:700}
+.arc-list .arc-btn{all:unset;box-sizing:border-box;display:inline-block;width:auto;cursor:pointer;margin-top:8px;font:700 11px var(--f-mono);color:#ffe7b5;border:2px solid #ffe7b5;padding:3px 9px}
+.arc-list .arc-btn:hover,.arc-list .arc-btn:focus-visible{background:rgba(255,231,181,.16)}
+.arc-list .arc-name{margin-top:8px;font-size:16px;padding:8px 10px;border-width:2px;box-shadow:none}
+body.arcade #top,body.arcade #time,body.arcade #mini,body.arcade #markers,body.arcade #here,body.arcade #story,body.arcade #coins,body.arcade #hint,body.arcade #flowkey,body.arcade #templegend,body.arcade aside{opacity:0!important;pointer-events:none!important;visibility:hidden}
+body.arcade #lbl{opacity:.0}
+/* in a game the map's credit moves to the bottom edge, one short line, out of the way of the play */
+body.arcade #legend{position:fixed;left:50%;bottom:1px;transform:translateX(-50%);width:auto;max-width:98vw;margin:0;padding:0 8px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;z-index:7;white-space:nowrap}
+body.arcade #imgcred{font-size:9.5px;color:rgba(190,206,222,.6)} body.arcade #imgcred .im{display:none}
+body.arcade #hint,body.arcade #flowkey,body.arcade #templegend{display:none!important}
+body.arcade #sesu{opacity:.55}
 .lbl{font:600 11px/1.2 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 </style>
@@ -60,6 +103,9 @@ body #top{padding-right:144px}
 <div id="app">
 <canvas id="gl" tabindex="0" role="application" aria-label="Interactive globe. Drag or use the arrow keys to move, scroll, pinch, double-click or press plus and minus to zoom down to satellite imagery and a street map with buildings in three dimensions, shift-drag or right-drag to tilt and turn, point at a place for its regional outlook."></canvas>
 <canvas id="lbl" aria-hidden="true"></canvas>
+<canvas id="arc" aria-hidden="true"></canvas>
+<div id="coins"></div>
+<div id="arcui" hidden></div>
 <div id="markers"></div>
 
 <style>
@@ -90,6 +136,16 @@ body #top{padding-right:144px}
     <button class="btn only-narrow" id="btn-right" aria-controls="right" aria-expanded="false">Readouts</button>
     <button class="btn tour" id="btn-tour" aria-pressed="false">▶ Tour</button>
     <button class="btn" id="btn-methods">Methods<span class="wide"> &amp; sources</span></button>
+    <button class="btn" id="btn-menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu">☰</button>
+    <div id="menu" hidden>
+      <button data-act="left">Pathway &amp; levers</button>
+      <button data-act="right">Readouts</button>
+      <button data-act="layers" aria-pressed="false">Map layers</button>
+      <button data-act="here" aria-pressed="false">Where you are</button>
+      <button data-act="arcade">Arcade</button>
+      <button data-act="methods">Methods &amp; sources</button>
+      <button data-act="full" aria-pressed="false">Show all panels</button>
+    </div>
   </div>
 </header>
 
@@ -444,7 +500,7 @@ window.addEventListener('error', function (e) {
     <h3>Satellite imagery, street map, sky and stories</h3>
     <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000, with some seams and colour fringes from its source scenes; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
     <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
-    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in your browser’s language where the data have them. First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and the ground itself is flat. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
+    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in your browser’s language where the data have them. First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and the ground itself is flat. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. Coins on the map and the Arcade entry of the menu open small retro games that are played on the map itself: a wide landmark becomes the paddle of a brick game or the gun of a shooting game, a street grid carries a Sudoku, an airport a flight around its runway, a launch pad an artillery duel, and the Sphere in Las Vegas a climb and a dive. The names and scores stay in your browser. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is the Milky Way background of NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio: the light of the Gaia DR2 stars, drawn by the studio without the brighter Hipparcos and Tycho stars. The stars brighter than magnitude 6 are drawn over it from the Yale Bright Star Catalogue, and the sky is turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
     <h3>Climate engine</h3>

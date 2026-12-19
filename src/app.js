@@ -648,9 +648,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       credKey = key; box.textContent = '';
       if (map) {
         const a = function (txt, href) { const e = el('a', null, txt); e.href = href; e.target = '_blank'; e.rel = 'noopener'; return e; };
-        box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'), ' · ');
+        box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'));
       }
-      credAlt = document.createTextNode(''); box.append('Imagery: ' + t + ' · altitude ', credAlt);
+      /* the imagery and the altitude are a part of their own: a game on the street map keeps the map's credit and leaves this part out */
+      const im2 = el('span', 'im', (map ? ' · ' : '') + 'Imagery: ' + t + ' · altitude '); credAlt = document.createTextNode(''); im2.append(credAlt); box.append(im2);
     }
     if (credAlt.nodeValue !== at) credAlt.nodeValue = at;
   }
@@ -691,6 +692,39 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (which === 'right' && open) { chT.drawBase(); chE.drawBase(); }
   }
   $('btn-left').addEventListener('click', function () { drawer('left'); }); $('btn-right').addEventListener('click', function () { drawer('right'); });
+
+  /* ---- a quiet screen: the panels, the layer switches and the captions wait behind one menu, as they do on a small screen ----
+     The rules written for narrow windows are made to hold at every width; "Show all panels" brings the wide layout back. */
+  const narrowRules = [];
+  Array.prototype.forEach.call(document.styleSheets, function (sh) { let rules; try { rules = sh.cssRules; } catch (e) { return; } Array.prototype.forEach.call(rules, function (r) { if (r.media && /max-width:\s*1080px/.test(r.media.mediaText) && /grid-template-columns/.test(r.cssText)) narrowRules.push(r); }); });
+  const menu = $('menu'), menuBtn = $('btn-menu');
+  function setQuiet(q, keep) {
+    document.body.classList.toggle('quiet', q); narrowRules.forEach(function (r) { r.media.mediaText = q ? 'all' : '(max-width:1080px)'; });
+    menu.querySelector('[data-act=full]').setAttribute('aria-pressed', String(!q)); $('left').classList.remove('open'); $('right').classList.remove('open');
+    if (keep) { try { localStorage.setItem('ccg.ui', q ? 'quiet' : 'full'); } catch (e) { /* fine */ } }
+    window.dispatchEvent(new Event('resize')); chT.drawBase(); chE.drawBase();
+  }
+  function showMenu(on) { menu.hidden = !on; menuBtn.setAttribute('aria-expanded', String(on)); if (on) { const f = menu.querySelector('button'); if (f) f.focus(); } }
+  menuBtn.addEventListener('click', function () { showMenu(menu.hidden); });
+  document.addEventListener('pointerdown', function (e) { if (!menu.hidden && !(e.target.closest && (e.target.closest('#menu') || e.target.closest('#btn-menu')))) showMenu(false); }, true);
+  menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { showMenu(false); menuBtn.focus(); } });
+  menu.addEventListener('click', function (e) {
+    const b = e.target.closest && e.target.closest('button'); if (!b) return; const act = b.getAttribute('data-act'), body = document.body;
+    if (act === 'left' || act === 'right') { showMenu(false); drawer(act); }
+    else if (act === 'layers') { b.setAttribute('aria-pressed', String(body.classList.toggle('show-layers'))); window.dispatchEvent(new Event('resize')); }
+    else if (act === 'here') { const on = body.classList.toggle('show-here'); b.setAttribute('aria-pressed', String(on)); if (on) $('here').open = true; }
+    else if (act === 'arcade') { showMenu(false); if (arcade) arcade.openMenu(); }
+    else if (act === 'methods') { showMenu(false); $('btn-methods').click(); }
+    else if (act === 'full') setQuiet(!body.classList.contains('quiet'), true);
+  });
+  let quiet0 = true; try { quiet0 = localStorage.getItem('ccg.ui') !== 'full'; } catch (e) { /* fine */ }
+  if (/[?&]ui=full/.test(location.search)) quiet0 = false; else if (/[?&]ui=quiet/.test(location.search)) quiet0 = true;
+  setQuiet(quiet0, false);
+  if (!place) menu.querySelector('[data-act=here]').hidden = true;
+
+  /* ---- the arcade: retro games on the map ---- */
+  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins') }) : null;
+  if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   document.addEventListener('pointerdown', function (e) { if (!(e.target.closest && e.target.closest('.tp'))) { hov.hidden = true; hoverAt = null; } }, true);
   function regionInfo(cx, cy) {
     const p = globe.pick(cx, cy); hoverAt = p ? [cx, cy] : null; if (!p) { hov.hidden = true; return; }
@@ -720,6 +754,6 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   fetch(AP + 'data/stars.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && globe.setStars) globe.setStars(j.stars); }).catch(function () {});
   setTimeout(showHint, reduce ? 600 : 5600);
   if (bigScreen && !reduce) setTimeout(function () { globe.loadSky(AP + 'img/sky_4k.jpg'); }, 7000);
-  window.__sim = { S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
+  window.__sim = { arcade: arcade, S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
   } catch (e) { fail('The page hit a problem while starting (' + (e && e.message ? e.message : e) + '). Reload to try again.'); throw e; }
 })();
