@@ -16,8 +16,10 @@ const RUDE = ['fuck', 'shit', 'bitch', 'asshole', 'cunt', 'pussy', 'whore', 'slu
 
 export function cleanName(s) { const m = String(s == null ? '' : s).normalize('NFC').replace(/^@+/, '').match(/[\p{L}\p{N}_.\-]/gu); return (m ? m.join('') : '').slice(0, 30); }
 export function cleanLine(s) { return Array.from(String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 60).join(''); }
-/* the most a ladder can have brought by stage g: a generous 6000 a stage, worth 3 in a hundred more with every stage */
-export function ceiling(g) { return Math.round(6000 * (g + 0.015 * g * (g - 1))); }
+/* the most a ladder can have brought by stage g: the page banks at most 8000 for a stage before its worth is reckoned in (ARC_CAP in
+   src/arcade.js), and a stage is worth a quarter more than the one before it. A ladder has ten to twenty stages */
+export const STAGES = 20;
+export function ceiling(g) { return Math.round(8000 * (g + 0.125 * g * (g - 1))); }
 export function rude(s, more) {
   const flat = String(s).toLowerCase().replace(/[0134578@$!]/g, function (c) { return { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '!': 'i' }[c]; }).replace(/[\s._\-*~^'"`,|/\\]+/g, '');
   return RUDE.concat(more || []).some(function (w) { return w && flat.indexOf(w) >= 0; });
@@ -48,7 +50,7 @@ export default {
       let j = null; try { const text = await req.text(); if (text.length <= 2000) j = JSON.parse(text); } catch (e) { /* not JSON */ }
       if (!j || typeof j !== 'object') return reply({ error: 'bad request' }, 400, origin);
       const n = cleanName(j.n), s = j.s, g = j.g, words = j.m == null ? null : cleanLine(j.m), key = typeof j.key === 'string' && /^[0-9a-f]{32}$/.test(j.key) ? j.key : '';
-      if (!n || n === 'PLAYER' || !key || !Number.isInteger(s) || !Number.isInteger(g) || g < 1 || g > 200 || s < 1 || s > ceiling(g)) return reply({ error: 'not a score' }, 422, origin);
+      if (!n || n === 'PLAYER' || !key || !Number.isInteger(s) || !Number.isInteger(g) || g < 1 || g > STAGES || s < 1 || s > ceiling(g)) return reply({ error: 'not a score' }, 422, origin);
       const more = String(env.BLOCK || '').toLowerCase().split(',').map(function (w) { return w.trim(); }).filter(Boolean);
       if (rude(n, more) || (words && rude(words, more))) return reply({ error: 'words' }, 422, origin);
       const kh = await sha(key), old = await DB.prepare('SELECT s, g, m, own FROM scores WHERE pid = ?1 AND name = ?2').bind(pid, n).first();

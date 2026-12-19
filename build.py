@@ -22,7 +22,7 @@ src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
 engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('globe.js'), src('levers.js'), src('app.js')
 facts = src('facts.js')                           # the cards about the climate of a place, shown by the arcade
-arcade = src('arcade.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map
+arcade = src('arcade.js') + '\n' + src('games3.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map
 if args.public:
     html = re.sub(r'<!--PUBLIC:(.*?):PUBLIC-->', lambda m: m.group(1), html, flags=re.S).replace('{{SITE_URL}}', args.site_url.rstrip('/') + '/')
     app = '\n'.join(l for l in app.split('\n') if '/*PRIVATE*/' not in l)

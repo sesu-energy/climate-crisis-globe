@@ -2,7 +2,7 @@
    The cards are written from figures the page already has; here the same function is given figures by hand. */
 const fs = require('fs');
 let bad = 0; function ok(c, m) { if (!c) { bad++; console.log('FAIL', m); } }
-const climateFacts = new Function(fs.readFileSync(__dirname + '/../src/facts.js', 'utf8') + '; return climateFacts;')();
+const F = new Function(fs.readFileSync(__dirname + '/../src/facts.js', 'utf8') + '; return { climateFacts: climateFacts, climateTag: climateTag };')(), climateFacts = F.climateFacts, climateTag = F.climateTag;
 const text = function (f) { return f.t.map(function (p) { return typeof p === 'string' ? p : p[0]; }).join(''); }, bold = function (f) { return f.t.filter(function (p) { return typeof p !== 'string'; }).map(function (p) { return p[0]; }); };
 const by = function (list, id) { return list.filter(function (f) { return f.id === id; })[0]; }, ids = function (list, g) { return list.filter(function (f) { return f.g === g; }).map(function (f) { return f.id; }).join(' '); };
 const base = { region: 'East Asia', fac: 1.21, T: 1.41, T2100t: 2.72, T2100p: 1.58, pr: 2.9, ag: 0.91, landShare: 0.95, reefKm: 1900, lat: 37.57, tip: { n: 'Mountain glaciers', b: 2.0, lo: 1.5, hi: 3.0 }, reef: { b: 1.2, lo: 1.0, hi: 1.5 },
@@ -36,5 +36,16 @@ ok(bold(by(climateFacts(with_({ pr: 0.1 })), 'rain'))[0] === 'little change' && 
 ok(/emitted 12 Mt of fossil CO₂ in 2024, 0\.03% of the world total/.test(text(by(climateFacts(with_({ country: { name: 'Iceland', mt: 12.4, share: 0.00033, year: 2024 } })), 'emit'))) && /emitted 3\.1 Mt .* under 0\.01% of/.test(text(by(climateFacts(with_({ country: { name: 'Tuvalu', mt: 3.1, share: 0.00004, year: 2024 } })), 'emit'))) && /emitted 12\.3 Gt .*, 32% of the world total/.test(text(by(climateFacts(with_({ country: { name: 'China', mt: 12289, share: 0.318, year: 2024 } })), 'emit'))), 'emissions: megatonnes for small emitters, gigatonnes for large ones');
 ok(!by(climateFacts(with_({ x15: { year: null, obs: 'around 2030', src: 'IGCC 2025' }, budget: { left: 130, rate: 0, from: 2026 } })), 'x15') && !by(climateFacts(with_({ budget: { left: 130, rate: 0, from: 2026 } })), 'budget'), 'a card whose figure is missing is left out');
 
-console.log((bad ? bad + ' problem(s)' : 'facts ok') + ' | ' + climateFacts(base).length + ' cards for an inland place');
+/* ---- the two lines under the player: the place and its warming, and the one thing the page opens on there ---- */
+let T = climateTag(with_({ focus: 'heat' }));
+ok(T.a === 'East Asia: +1.7 °C since 1850–1900' && T.b === 'By 2100 on the current trend: +3.3 °C', 'inland: the warming here now, and by 2100 on the trend: ' + T.a + ' | ' + T.b);
+T = climateTag(with_({ region: 'S.Pacific', focus: 'coast', fac: 0.8 }));
+ok(T.a === 'S.Pacific: +1.1 °C since 1850–1900' && T.b === 'Global sea level +23 cm; by 2100 +45 to +57 cm' && /^Global/.test(T.b), 'small islands and reef coasts: sea level, said to be the world\'s: ' + T.b);
+T = climateTag(with_({ focus: 'north' })); ok(T.b === 'Ice-free Arctic Septembers from 2071 on the trend', 'the far north: when the Arctic is ice-free in September: ' + T.b);
+ok(climateTag(with_({ focus: 'north', ice: { now: 4.6, y22: null, spared: false } })).b === 'Arctic sea ice in September: 4.6 M km² now', 'or, when that is not before 2100, how much ice there is now');
+T = climateTag(with_({ focus: 'dry', pr: -4.2 })); ok(T.b === 'Rainfall by 2100 on the current trend: −11%', 'where the land dries: the rain, with a true minus sign: ' + T.b);
+ok(climateTag(with_({ region: null, focus: 'heat' })).a === 'Open ocean: +1.7 °C since 1850–1900' && climateTag(with_({ fac: NaN })) === null && climateTag(null) === null && climateTag(with_({ focus: 'coast', sl: null })).b === 'By 2100 on the current trend: +3.3 °C', 'the open ocean has a name too; without figures there are no lines; a missing figure falls back on the heat to come');
+ok(['heat', 'coast', 'north', 'dry'].every(function (f) { const t = climateTag(with_({ focus: f, pr: -4.2 })); return t.a.length <= 48 && t.b.length <= 52 && !/NaN|undefined|null|Infinity/.test(t.a + t.b); }), 'both lines are short enough to stand under a player');
+
+console.log((bad ? bad + ' problem(s)' : 'facts ok') + ' | ' + climateFacts(base).length + ' cards for an inland place, and two lines for under the player');
 process.exit(bad ? 1 : 0);

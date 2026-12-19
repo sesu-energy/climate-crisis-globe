@@ -2,11 +2,15 @@
    frame(venue, K) where the camera stands, ready(venue, K), start(venue, K, lv) -> state, stage(state, lv) which lays another stage on a
    state (optional), update(state, dt, K), draw(state, K), over(state) when the stage has ended, won(state) when it was cleared,
    score(state) for this stage, end(state, K). K is the arcade's kit: drawing, sound, input and the map. lv is the stage (arcLevel): its number k
-   of n, how hard it is (p, from 0 to 1), whether it is a tenth one (boss), and a seed, so that a stage is laid out the same way each time. */
+   of n, how hard it is (p, from 0 to 1), whether it is a fifth one (boss), and a seed, so that a stage is laid out the same way each time.
+   focus(state, K) says where on the screen the thing the player steers stands (the arcade writes two lines about the climate under it).
+   In every game things lie about to be picked up for points (ARC_LOOT): more of them, and more often the better kinds, the higher the stage. */
 function arcadeGames(K, A) {
   const games = {}, globe = K.globe, DEG = Math.PI / 180, RE = 6371008.8, TAN15 = Math.tan(15 * DEG);
   const rnd = function (a, b) { return a + Math.random() * (b - a); }, clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
   const PAL = ['#ff5d5d', '#ff9f43', '#ffd84d', '#6be675', '#4dd0ff', '#b98cff'];
+  const LOOTSEED = 0x51f15e;                         /* what is to be picked up is laid out from chances of its own, so that the rest of a stage stays as it was */
+  const loot = function (kind, x, y, sc) { K.spr(ARC_LOOT[kind].spr, x, y, sc || K.u); };
 
   /* ================= the two paddle games: a wide landmark slides along the bottom of the screen =================
      The camera looks at the landmark's long side from the south, with the landmark low on the screen. The real building is taken
@@ -47,6 +51,7 @@ function arcadeGames(K, A) {
     if (label) K.text(label, x, st.by + u * 3, { a: 'c', s: Math.max(2, u - 1), c: '#ffe7b5' });
   }
   function paddleEnd(st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }
+  function paddleFocus(st) { return [st.bx + st.px, Math.max(st.foot, st.by + K.u * 9) + 4, 12]; }      /* under the foot of the landmark */
   function backdrop() {                              /* a dusk over the far city, so that the pieces read */
     const c = K.ctx, g = c.createLinearGradient(0, 0, 0, K.H); g.addColorStop(0, 'rgba(4,7,18,0.78)'); g.addColorStop(0.5, 'rgba(4,7,18,0.5)'); g.addColorStop(0.8, 'rgba(4,7,18,0.12)'); g.addColorStop(1, 'rgba(4,7,18,0.3)'); c.fillStyle = g; c.fillRect(0, 0, K.W, K.H);
   }
@@ -67,6 +72,8 @@ function arcadeGames(K, A) {
     const put = function (c, r, hp) { st.bricks.push({ x: st.x0 + c * (bw + gap), y: st.y0 + K.u * 10 + r * (bh + gap), w: bw, h: bh, hp: hp, row: r }); st.left++; };
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { let hp = lay(c, r, C, R); if (hp && rand() < hard) hp = 2; if (hp) put(c, r, hp); }
     if (st.left < 1.5 * C) { const have = {}; st.bricks.forEach(function (k) { have[k.row + '/' + Math.round((k.x - st.x0) / (bw + gap))] = 1; }); for (let r = 0; r < 2; r++) for (let c = 0; c < C; c++) if (!have[r + '/' + c]) put(c, r, 1); }   /* a shape that leaves few bricks on a low wall gets its two top rows filled */
+    const lr = arcRand(lv.seed ^ LOOTSEED), nl = Math.min(st.bricks.length, arcLootN(lv, 3));               /* some bricks hold something: it falls when the brick breaks, and the landmark can catch it */
+    for (let i = 0, guard = 0; i < nl && guard < 300; guard++) { const k = st.bricks[Math.floor(lr() * st.bricks.length)]; if (k.loot == null) { k.loot = arcLoot(lv, lr()); i++; } }
   }
   function breakerBall(st) { st.balls = [{ x: 0, y: 0, vx: 0, vy: 0, stuck: true }]; st.combo = 0; }
   games.breaker = {
@@ -92,7 +99,8 @@ function arcadeGames(K, A) {
             if (!k.hp) {
               const pts = Math.round((60 - k.row * 10) * (1 + Math.min(st.combo, 20) * 0.1)); st.score += pts; st.left--; K.burst(k.x + k.w / 2, k.y + k.h / 2, [PAL[k.row % 6], '#1b2333', '#fff'], 9, 190); K.snd('brick', 1 + Math.min(st.combo, 12) * 0.06);
               if (st.combo > 2) K.float('+' + pts, k.x + k.w / 2, k.y, '#ffd76a');
-              if (Math.random() < 0.2 - 0.1 * st.lv.p && st.drops.length < 3) st.drops.push({ x: k.x + k.w / 2, y: k.y + k.h, kind: 'WMS♥'[Math.random() < 0.08 ? 3 : Math.floor(Math.random() * 3)] });
+              if (k.loot != null) st.drops.push({ x: k.x + k.w / 2, y: k.y + k.h, kind: 'L', loot: k.loot });
+              else if (Math.random() < 0.2 - 0.1 * st.lv.p && st.drops.length < 3) st.drops.push({ x: k.x + k.w / 2, y: k.y + k.h, kind: 'WMS♥'[Math.random() < 0.08 ? 3 : Math.floor(Math.random() * 3)] });
             } else K.snd('hit', 1.6);
             break;
           }
@@ -109,25 +117,25 @@ function arcadeGames(K, A) {
       for (let i = st.drops.length - 1; i >= 0; i--) {
         const d = st.drops[i]; d.y += K.H * 0.2 * dt;
         if (d.y >= st.by - K.u * 2 && d.y <= st.by + K.u * 8 && Math.abs(d.x - cx) <= st.hw + K.u * 4) {
-          st.drops.splice(i, 1); K.snd('good'); st.score += 50;
+          st.drops.splice(i, 1); if (d.kind === 'L') { arcTake(K, st, d.loot, cx, st.by - 30); continue; } K.snd('good'); st.score += 50;
           if (d.kind === 'W') { st.wide = 12; K.float('WIDE', cx, st.by - 30, '#7dff9b'); } else if (d.kind === 'S') { st.slow = 9; K.float('SLOW', cx, st.by - 30, '#7dff9b'); } else if (d.kind === '♥') { st.lives = Math.min(5, st.lives + 1); K.float('1UP', cx, st.by - 30, '#ff6b6b'); }
           else { const src = st.balls.filter(function (q) { return !q.stuck; })[0]; if (src) for (let n = 0; n < 2; n++) { const a = rnd(-1, 1); st.balls.push({ x: src.x, y: src.y, vx: Math.sin(a) * sp, vy: -Math.abs(Math.cos(a) * sp), stuck: false }); } K.float('MULTI', cx, st.by - 30, '#7dff9b'); }
         } else if (d.y > st.foot + 40) st.drops.splice(i, 1);
       }
       if (!st.balls.length) { st.lives--; K.snd('lose'); K.shake(10); if (st.lives <= 0) st.dead = true; else breakerBall(st); }
-      if (!st.left && !st.dead) { st.cleared = true; st.score += 300 + st.lives * 150 + Math.round(Math.max(0, 90 - st.t) * 4); st.balls.length = 0; st.drops.length = 0; }
+      if (!st.left && !st.dead) { st.cleared = true; st.score += 300 + st.lives * 150 + Math.round(Math.max(0, 90 - st.t) * 4); st.balls.length = 0; st.drops.forEach(function (d) { if (d.kind === 'L') arcTake(K, st, d.loot, d.x, d.y); }); st.drops.length = 0; }   /* what is still in the air when the wall is down counts as caught */
     },
     draw: function (st) {
       backdrop(); const u = K.u;
       K.rect(st.x0 - u, st.y0 - u, u, st.foot - st.y0 + u * 14, 'rgba(127,224,255,0.5)'); K.rect(st.x1, st.y0 - u, u, st.foot - st.y0 + u * 14, 'rgba(127,224,255,0.5)'); K.rect(st.x0 - u, st.y0 - u, st.x1 - st.x0 + 2 * u, u, 'rgba(127,224,255,0.5)');
-      st.bricks.forEach(function (k) { if (!k.hp) return; const c = k.hp > 1 ? '#8e9bb0' : PAL[k.row % 6]; K.rect(k.x, k.y, k.w, k.h, c); K.rect(k.x, k.y, k.w, u, 'rgba(255,255,255,0.45)'); K.rect(k.x, k.y + k.h - u, k.w, u, 'rgba(0,0,0,0.35)'); if (k.hp > 1) K.rect(k.x + k.w / 2 - u, k.y + k.h / 2 - u, u * 2, u * 2, '#2a3344'); });
-      st.drops.forEach(function (d) { K.rect(d.x - u * 4, d.y - u * 4, u * 8, u * 9, '#0a1020'); K.frame(d.x - u * 4, d.y - u * 4, u * 8, u * 9, '#7dff9b', u); K.text(d.kind, d.x, d.y - u * 3 + u, { a: 'c', s: u, c: d.kind === '♥' ? '#ff6b6b' : '#7dff9b', sh: null }); });
+      st.bricks.forEach(function (k) { if (!k.hp) return; const c = k.hp > 1 ? '#8e9bb0' : PAL[k.row % 6]; K.rect(k.x, k.y, k.w, k.h, c); K.rect(k.x, k.y, k.w, u, 'rgba(255,255,255,0.45)'); K.rect(k.x, k.y + k.h - u, k.w, u, 'rgba(0,0,0,0.35)'); if (k.hp > 1) K.rect(k.x + k.w / 2 - u, k.y + k.h / 2 - u, u * 2, u * 2, '#2a3344'); if (k.loot != null) { const ls = k.h >= 16 ? 2 : 1; K.rect(k.x + k.w / 2 - 4.5 * ls, k.y + k.h / 2 - 4.5 * ls, 9 * ls, 9 * ls, 'rgba(10,16,32,0.7)'); loot(k.loot, k.x + k.w / 2, k.y + k.h / 2, ls); } });
+      st.drops.forEach(function (d) { if (d.kind === 'L') { loot(d.loot, d.x, d.y, u); return; } K.rect(d.x - u * 4, d.y - u * 4, u * 8, u * 9, '#0a1020'); K.frame(d.x - u * 4, d.y - u * 4, u * 8, u * 9, '#7dff9b', u); K.text(d.kind, d.x, d.y - u * 3 + u, { a: 'c', s: u, c: d.kind === '♥' ? '#ff6b6b' : '#7dff9b', sh: null }); });
       paddleDraw(st, st.wide > 0 ? 'WIDE ' + Math.ceil(st.wide) : null);
       st.balls.forEach(function (b) { K.rect(b.x - u * 1.5, b.y - u * 1.5, u * 3, u * 3, '#ffffff'); K.rect(b.x - u * 0.5, b.y - u * 0.5, u, u, '#ffd76a'); });
       if (st.balls.length === 1 && st.balls[0].stuck && Math.floor(st.t * 2.5) % 2) K.text(K.coarse ? 'TAP' : 'SPACE', st.bx + st.px, st.by - u * 16, { a: 'c', s: u, c: '#7fe0ff' });
       K.hud(st.score, st.lives, 'BRICKS ' + st.left);
     },
-    over: function (st) { return st.dead || st.cleared; }, won: function (st) { return !!st.cleared; }, score: function (st) { return st.score; }, end: paddleEnd
+    over: function (st) { return st.dead || st.cleared; }, won: function (st) { return !!st.cleared; }, score: function (st) { return st.score; }, end: paddleEnd, focus: paddleFocus
   };
 
   /* ---- SMOG INVADERS: the landmark shoots down what comes out of the sky ---- */
@@ -142,6 +150,8 @@ function arcadeGames(K, A) {
     const lv = st.lv, nar = K.W < 700, C = (nar ? 5 : 6) + Math.round((nar ? 2 : 3) * lv.p), R = Math.min(5, 2 + Math.round(2.2 * lv.p) + (lv.boss ? 1 : 0)), u = K.u; st.cw = Math.max(13 * u, K.W * 0.056); st.chh = 11.5 * u; st.cols = C; st.rows = R; st.inv = []; st.alive = C * R;
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) st.inv.push({ c: c, r: r, on: true, type: r === 0 ? 2 : r < R - 1 ? 1 : 0 });
     st.fx = st.x0 + 4; st.fy = st.y0 + u * 10 + Math.round(4 * lv.p) * u * 5; st.dir = 1; st.stepT = 0; st.frameB = false; st.shots = []; st.bombs = []; st.ufo = null; st.ufoT = rnd(9, 16);
+    const lr = arcRand(lv.seed ^ LOOTSEED), nl = Math.min(st.inv.length, arcLootN(lv, 2)); st.loots = [];      /* some of the fleet carry something: it falls when they are shot, and the landmark can catch it */
+    for (let i = 0, guard = 0; i < nl && guard < 300; guard++) { const e = st.inv[Math.floor(lr() * st.inv.length)]; if (e.loot == null) { e.loot = arcLoot(lv, lr()); i++; } }
   }
   function invShields(st) {                          /* fewer walls to hide behind as the ladder is climbed */
     st.shield = []; const u = K.u, n = Math.max(1, (K.W < 700 ? 3 : 4) - Math.round(2 * st.lv.p) - (st.lv.boss ? 1 : 0)), y = st.by - u * 26;
@@ -177,7 +187,7 @@ function arcadeGames(K, A) {
         if (!gone && st.ufo && Math.abs(s.x - st.ufo.x) < u * 8 && Math.abs(s.y - (st.y0 + u * 3)) < u * 4) { const p = 100 + 50 * Math.floor(Math.random() * 5); st.score += p; K.float('+' + p, st.ufo.x, st.y0 + u * 8, '#ffd76a'); K.burst(st.ufo.x, st.y0 + u * 3, ['#c44d6e', '#fff'], 16, 220); K.snd('boom', 1.4); st.ufo = null; gone = true; }
         if (!gone) for (let j = 0; j < st.inv.length; j++) {
           const e = st.inv[j]; if (!e.on) continue; const ex = st.fx + (e.c + 0.5) * st.cw, ey = st.fy + (e.r + 0.5) * st.chh;
-          if (Math.abs(s.x - ex) < u * 6 && Math.abs(s.y - ey) < u * 5) { e.on = false; st.alive--; st.score += FOE[e.type].pts; K.burst(ex, ey, [FOE[e.type].pal['#'], '#fff'], 10, 170); K.snd('hit', 1.2); gone = true; break; }
+          if (Math.abs(s.x - ex) < u * 6 && Math.abs(s.y - ey) < u * 5) { e.on = false; st.alive--; if (e.loot != null) st.loots.push({ x: ex, y: ey, kind: e.loot }); st.score += FOE[e.type].pts; K.burst(ex, ey, [FOE[e.type].pal['#'], '#fff'], 10, 170); K.snd('hit', 1.2); gone = true; break; }
         }
         if (gone) st.shots.splice(i, 1);
       }
@@ -188,14 +198,22 @@ function arcadeGames(K, A) {
         if (!gone && st.safe <= 0 && b.y >= st.by - u * 2 && b.y <= st.foot && Math.abs(b.x - cx) <= st.core) { gone = true; st.lives--; st.safe = 1.6; st.flash = 1; K.burst(cx, st.by, ['#ffe7b5', '#ff9f43', '#fff'], 26, 260); K.snd('boom'); K.shake(14); if (st.lives <= 0) st.dead = true; }
         if (gone) st.bombs.splice(i, 1);
       }
+      for (let i = st.loots.length - 1; i >= 0; i--) {
+        const d = st.loots[i]; d.y += K.H * 0.24 * dt;
+        if (d.y >= st.by - u * 2 && d.y <= st.foot && Math.abs(d.x - cx) <= st.hw + u * 3) { st.loots.splice(i, 1); arcTake(K, st, d.kind, cx, st.by - 30); } else if (d.y > st.foot + 20) st.loots.splice(i, 1);
+      }
       let lowest = 0; st.inv.forEach(function (e) { if (e.on) lowest = Math.max(lowest, st.fy + (e.r + 1) * st.chh); });
       if (st.alive > 0 && lowest >= st.by - u * 4) { st.dead = true; K.snd('boom'); K.shake(18); }
-      if (!st.alive && !st.dead) { st.cleared = true; st.score += 300 + st.lives * 150 + Math.round(Math.max(0, 60 - st.t) * 5); st.bombs.length = 0; }
+      if (!st.alive && !st.dead) { st.cleared = true; st.score += 300 + st.lives * 150 + Math.round(Math.max(0, 60 - st.t) * 5); st.bombs.length = 0; st.loots.forEach(function (d) { arcTake(K, st, d.kind, d.x, d.y); }); st.loots.length = 0; }
       if (st.body) st.body.show = st.safe <= 0 || Math.floor(st.t * 14) % 2 === 0;
     },
     draw: function (st) {
       backdrop(); const u = K.u;
-      st.inv.forEach(function (e) { if (e.on) K.spr(st.frameB ? FOE[e.type].b : FOE[e.type], st.fx + (e.c + 0.5) * st.cw, st.fy + (e.r + 0.5) * st.chh, u); });
+      st.inv.forEach(function (e) {
+        if (!e.on) return; const x = st.fx + (e.c + 0.5) * st.cw, y = st.fy + (e.r + 0.5) * st.chh; K.spr(st.frameB ? FOE[e.type].b : FOE[e.type], x, y, u);
+        if (e.loot != null) { const ls = Math.max(1, u - 1); K.rect(x - 4.5 * ls, y - 4.5 * ls, 9 * ls, 9 * ls, 'rgba(10,16,32,0.8)'); loot(e.loot, x, y, ls); }
+      });
+      st.loots.forEach(function (d) { loot(d.kind, d.x, d.y, u); });
       if (st.ufo) K.spr(TANKER, st.ufo.x, st.y0 + u * 3, u, st.ufo.d < 0);
       st.shield.forEach(function (s) { if (s.on) K.rect(s.x, s.y, u * 2, u * 2, '#6be675'); });
       st.shots.forEach(function (s) { K.rect(s.x - u / 2, s.y - u * 4, u, u * 5, '#7fe0ff'); });
@@ -204,7 +222,7 @@ function arcadeGames(K, A) {
       if (st.safe <= 0 || Math.floor(st.t * 14) % 2 === 0) { paddleDraw(st, null); const x = st.bx + st.px; K.rect(x - st.core, st.by - u * 3, st.core * 2, u * 2, '#ff6b6b'); K.rect(x - u, st.by - u * 7, u * 2, u * 4, '#7fe0ff'); }   /* the gun, and under it the part that can be hit */
       K.hud(st.score, st.lives, 'SMOG ' + st.alive);
     },
-    over: function (st) { return st.dead || st.cleared; }, won: function (st) { return !!st.cleared; }, score: function (st) { return st.score; }, end: paddleEnd
+    over: function (st) { return st.dead || st.cleared; }, won: function (st) { return !!st.cleared; }, score: function (st) { return st.score; }, end: paddleEnd, focus: paddleFocus
   };
 
   /* ================= SPHERE CLIMB & DIVE: up the face of the great ball, then down its side and into the pool =================
@@ -250,7 +268,9 @@ function arcadeGames(K, A) {
       return { lon: t[0], lat: t[1], range: R / RE, tilt: tilt, heading: -90 };
     },
     stage: function (st, lv) {                       /* the eye opens sooner and longer, more comes down the face, and the arms tire faster, the higher the stage */
-      Object.assign(st, { lv: lv, phase: 'climb', t: 0, x: 0, y: 0, lives: 3, score: 0, hits: 0, time: 0, stam: 1, stun: 0, eye: { s: 'shut', t: rnd(3, 4.5) * (1 - 0.25 * lv.p), lx: 0, ly: 0 }, limit: Math.round(120 - 50 * lv.p), haz: [], spawn: 1.2, step: 0, dead: false, done: false, won: false, climb: 0, dive: 0, msg: '', msgT: 0 });
+      Object.assign(st, { lv: lv, phase: 'climb', t: 0, x: 0, y: 0, lives: 3, score: 0, hits: 0, time: 0, stam: 1, stun: 0, eye: { s: 'shut', t: rnd(3, 4.5) * (1 - 0.25 * lv.p), lx: 0, ly: 0 }, limit: Math.round(120 - 50 * lv.p), haz: [], spawn: 1.2, step: 0, dead: false, done: false, won: false, climb: 0, dive: 0, msg: '', msgT: 0, loots: [], extra: 0 });
+      const lr = arcRand(lv.seed ^ LOOTSEED), nl = arcLootN(lv, 2);      /* things to pick up on the face, a little out of the straight way up */
+      for (let i = 0; i < nl; i++) st.loots.push({ x: -0.8 + 1.6 * lr(), y: 0.18 + 0.74 * (i + lr()) / nl, kind: arcLoot(lv, lr()) });
     },
     start: function (v, k, lv) {
       const st = { v: v }; games.sphere.stage(st, lv);
@@ -279,8 +299,9 @@ function arcadeGames(K, A) {
             if (st.stun <= 0 && Math.abs(q[0] - p[0]) < u * 5 && Math.abs(q[1] - p[1]) < u * 6) { st.haz.splice(i, 1); st.hits++; st.y = Math.max(0, st.y - 0.13); st.stun = 0.7; K.snd('thud'); K.shake(8); K.burst(p[0], p[1], ['#ffd84d', '#fff'], 12, 200); }
           }
         }
+        for (let i = st.loots.length - 1; i >= 0; i--) { const q = sphereXY(st, st.loots[i].x, st.loots[i].y); if (Math.abs(q[0] - p[0]) < u * 6 && Math.abs(q[1] - (p[1] - u * 4)) < u * 7) { st.extra += arcTake(K, st, st.loots[i].kind, q[0], q[1] - u * 6); st.loots.splice(i, 1); } }
         if (st.lives <= 0 || st.time > st.limit) { st.dead = true; st.score = 0; if (st.lives > 0) K.snd('lose'); return; }
-        if (st.y >= 1) { st.phase = 'top'; st.t = 0; st.climb = Math.round(300 + 700 * Math.max(0, 1 - st.time / st.limit) - st.hits * 20 + st.lives * 100); st.score = st.climb; K.tune([784, 988, 1175, 1568]); st.msg = 'TOP! +' + st.climb; st.msgT = 2.2; st.haz.length = 0; st.eye.s = 'shut'; }
+        if (st.y >= 1) { st.phase = 'top'; st.t = 0; st.climb = Math.round(300 + 700 * Math.max(0, 1 - st.time / st.limit) - st.hits * 20 + st.lives * 100); st.score = st.climb + st.extra; K.tune([784, 988, 1175, 1568]); st.msg = 'TOP! +' + st.climb; st.msgT = 2.2; st.haz.length = 0; st.eye.s = 'shut'; }
       } else if (st.phase === 'top') {
         if (st.t > 0.7 && (K.hit('a') || K.ptr.tap)) { st.phase = 'slide'; st.t = 0; st.phi = 0.06; st.om = 0.7; K.snd('whoosh'); }
       } else if (st.phase === 'slide') {               /* down the side: gravity does the work, and every push adds a little */
@@ -299,7 +320,7 @@ function arcadeGames(K, A) {
             K.burst(X, st.gy, ['#7fe0ff', '#fff', '#4d7cff'], err < 0.7 ? 14 : 46, err < 0.7 ? 170 : 330); K.snd(err < 0.7 ? 'good' : 'thud'); const j = err < 0.3 ? 9.5 : err < 0.7 ? 8 : err > 2.6 ? 6.5 : 3;
             [0, 1, 2].forEach(function (i) { K.float((Math.min(10, j + rnd(-0.5, 0.5))).toFixed(1), X - 60 + i * 60, st.gy - 60 - i * 8, '#ffd76a'); });
           } else { st.dive = 30; st.msg = 'MISSED THE POOL'; K.snd('boom'); K.shake(16); K.burst(X, st.gy, ['#9fb6d4', '#fff'], 22, 240); }
-          st.msgT = 3; st.score = st.climb + st.dive;
+          st.msgT = 3; st.score = st.climb + st.dive + st.extra;
         }
       } else if (st.phase === 'done') { if (st.t > 2.4) st.dead = true; }
     },
@@ -310,6 +331,7 @@ function arcadeGames(K, A) {
       const px0 = st.cx + st.pool[0] * R, pw = (st.pool[1] - st.pool[0]) * R; K.rect(px0 - u * 2, st.gy - u, pw + u * 4, u * 6, '#dfe9f7'); K.rect(px0, st.gy, pw, u * 4, '#2b7fff'); for (let i = 0; i < pw; i += u * 6) K.rect(px0 + i + (Math.floor(st.t * 3) % 2) * u * 3, st.gy + u, u * 3, u, '#8fd0ff');
       sphereDraw(st, side ? null : st.eye);
       if (!side) {
+        st.loots.forEach(function (l) { const q = sphereXY(st, l.x, l.y); loot(l.kind, q[0], q[1], u); });
         st.haz.forEach(function (h) { const q = sphereXY(st, h.x, h.y); if (h.bird) K.spr(BIRD, q[0], q[1], u, h.vx < 0); else { K.rect(q[0] - u * 2, q[1] - u * 2, u * 4, u * 4, '#ffd84d'); K.rect(q[0] - u, q[1] - u, u * 2, u * 2, '#fff'); } });
         const p = sphereXY(st, st.x, st.y); if (st.stun <= 0 || Math.floor(st.t * 14) % 2) K.spr(Math.floor(st.step) % 2 ? WALKER2 : WALKER, p[0], p[1] - u * 4, u);
         if (st.eye.s === 'warn') K.text('!', st.cx, st.cy - R - u * 12, { a: 'c', s: u + 2, c: '#ffd84d' });
@@ -327,7 +349,11 @@ function arcadeGames(K, A) {
       if (st.msgT > 0) K.text(st.msg, K.W / 2, K.H * 0.2, { a: 'c', s: u + 2, c: '#ffd76a' });
       K.hud(st.score, side ? null : st.lives, side ? 'DIVE' : 'CLIMB ' + Math.round(st.y * 100) + '%  TIME ' + Math.max(0, Math.ceil(st.limit - st.time)));
     },
-    over: function (st) { return st.dead; }, won: function (st) { return st.climb > 0; }, score: function (st) { return st.score; }, end: function (st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }   /* the stage is cleared at the top; the dive adds to it */
+    over: function (st) { return st.dead; }, won: function (st) { return st.climb > 0; }, score: function (st) { return st.score; }, end: function (st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); },   /* the stage is cleared at the top; the dive adds to it */
+    focus: function (st) {                           /* under the climber; near the ground, under the bar of strength instead of over it */
+      if (st.phase !== 'climb' && st.phase !== 'top') return null; const p = sphereXY(st, st.x, st.y), u = K.u; let y = p[1] + u * 2 + 3; if (y + 36 > st.gy + u * 5) y = st.gy + u * 11;
+      return [p[0], y, 9];
+    }
   };
 
   /* ================= LAUNCH DUEL: an artillery duel on a real launch site =================
@@ -357,6 +383,7 @@ function arcadeGames(K, A) {
       const side = Math.min(900, 0.62 * 3000 * TAN15 * (K.W / K.H)), hp = Math.round(60 + 40 * lv.p), spots = lv.p > 0.7 ? [-1, 0, 1] : lv.p > 0.3 ? [-1, 1] : [lv.seed & 1 ? 0.5 : -0.5];
       Object.assign(st, { lv: lv, t: 0, turn: 'aim', me: { e: 0, n: 0, hp: 100 }, foes: [], az: 0, el: 50, pw: 0, charging: false, armed: false, dir: 1, shot: null, booms: [], marks: [], last: null, shots: 0, score: 0, round: 0, dead: false, won: false, wait: 0, msg: '', msgT: 0, conv: 0.72 - 0.14 * lv.p });
       spots.forEach(function (k, i) { st.foes.push({ e: k * side * rnd(0.6, 1) + rnd(-80, 80), n: rnd(950, 1250) + (k === 0 ? 480 : 0) + i * 30, hp: hp, hp0: hp, err: 330 - 130 * lv.p }); });
+      st.crates = []; for (let i = arcLootN(lv, 1); i > 0; i--) st.crates.push({ e: rnd(-0.85, 0.85) * side, n: rnd(480, 1300), kind: arcLoot(lv, Math.random()) });   /* crates on the field: a shell of the player's that lands by one takes it */
       duelWind(st);
     },
     start: function (v, k, lv) { const st = { v: v }; games.duel.stage(st, lv); globe.flatten(0.5); return st; },
@@ -379,6 +406,7 @@ function arcadeGames(K, A) {
             if (who && s.mine) { st.score += dmg * 3; if (o.hp <= 0) { st.score += 200; st.msg = 'RIVAL DOWN'; st.msgT = 1.4; K.snd('good'); } }
           };
           st.foes.forEach(function (f) { hurt(f, true); }); hurt(st.me, false);
+          if (s.mine) for (let i = st.crates.length - 1; i >= 0; i--) { const c = st.crates[i]; if (Math.hypot(c.e - s.e, c.n - s.n) < 120) { const cp = K.ll(st.v.lon, st.v.lat, c.e, c.n), cq = K.at(cp[0], cp[1], 0) || [K.W / 2, K.H / 2]; arcTake(K, st, c.kind, cq[0], cq[1] - 24); st.crates.splice(i, 1); } }
           const mine = s.mine; st.shot = null; st.turn = 'wait'; st.wait = 0.9; st.next = mine ? 'foe' : 'aim';
           if (st.me.hp <= 0) { st.next = 'end'; st.msg = 'PAD LOST'; st.msgT = 2; }
           else if (!st.foes.some(function (f) { return f.hp > 0; })) { st.next = 'end'; st.won = true; st.score += 400 + st.me.hp * 4 + Math.max(0, 10 - st.shots) * 60; st.msg = 'SITE SECURED'; st.msgT = 2; }
@@ -395,6 +423,7 @@ function arcadeGames(K, A) {
       K.dim(0.2); const u = K.u, v = st.v, c = K.ctx, at = function (e, n, h) { const p = K.ll(v.lon, v.lat, e, n); return K.at(p[0], p[1], h || 0); };
       const ring = function (e, n, r, col, w) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i <= 20; i++) { const a = i / 20 * 6.283, p = at(e + Math.cos(a) * r, n + Math.sin(a) * r); if (!p) return; if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); } c.stroke(); };
       st.marks.forEach(function (m) { ring(m[0], m[1], 60, 'rgba(10,14,24,0.7)', u * 2); });
+      st.crates.forEach(function (k) { const p = at(k.e, k.n); if (!p) return; ring(k.e, k.n, 120, 'rgba(125,255,155,0.35)', u); loot(k.kind, p[0], p[1] - (u + 1) * 4, u + 1); });
       if (st.last) { const p = at(st.last[0], st.last[1]); if (p) { K.rect(p[0] - u * 3, p[1] - u / 2, u * 6, u, '#7fe0ff'); K.rect(p[0] - u / 2, p[1] - u * 3, u, u * 6, '#7fe0ff'); } }
       const unit = function (o, spr, col) {
         const p = at(o.e, o.n); if (!p) return; if (o.hp <= 0) { K.rect(p[0] - u * 4, p[1] - u, u * 8, u * 2, '#2a2f3a'); return; }
@@ -405,7 +434,8 @@ function arcadeGames(K, A) {
         const v0 = 250 + 650 * (st.charging ? st.pw : 0.5); c.fillStyle = '#ffe7b5';
         for (let i = 1; i <= 9; i++) { const t = i * 0.11, h = v0 * Math.cos(st.el * DEG) * t, p = at(h * Math.sin(st.az * DEG), h * Math.cos(st.az * DEG), 4 + v0 * Math.sin(st.el * DEG) * t - 0.5 * G_DUEL * t * t); if (p) c.fillRect(Math.round(p[0]), Math.round(p[1]), u, u); }
         const bx = K.W / 2 - u * 30, by = K.H - u * 16; K.rect(bx, by, u * 60, u * 5, '#0a1020'); K.rect(bx + u, by + u, u * 58 * st.pw, u * 3, st.pw > 0.8 ? '#ff6b6b' : '#ffd84d'); K.frame(bx, by, u * 60, u * 5, '#ffe7b5', u);
-        K.text('AIM ' + (st.az >= 0 ? '+' : '') + Math.round(st.az) + '°  UP ' + Math.round(st.el) + '°', K.W / 2, by - u * 10, { a: 'c', s: u });
+        const mp = at(st.me.e, st.me.n) || [K.W / 2, by - u * 14];      /* the aim is written beside the pad, so that the lines about the climate have the room under it */
+        K.text('AIM ' + (st.az >= 0 ? '+' : '') + Math.round(st.az) + '°', mp[0] - u * 10, mp[1] - u * 8, { a: 'r', s: u }); K.text('UP ' + Math.round(st.el) + '°', mp[0] + u * 10, mp[1] - u * 8, { s: u });
       }
       if (st.shot) {
         const s = st.shot, g = at(s.e, s.n, 0), p = at(s.e, s.n, s.u); st.shot.trail.forEach(function (q, i) { const t = at(q[0], q[1], q[2]); if (t) K.rect(t[0], t[1], u, u, 'rgba(255,231,181,' + (i / 26 * 0.8).toFixed(2) + ')'); });
@@ -417,7 +447,8 @@ function arcadeGames(K, A) {
       else if (st.turn === 'fly' && st.shot && !st.shot.mine) K.text('INCOMING', K.W / 2, K.H * 0.3, { a: 'c', s: u + 1, c: '#ff6b6b' });
       K.hud(st.score, null, 'PAD ' + st.me.hp + '%  SHOTS ' + st.shots);
     },
-    over: function (st) { return st.dead; }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () { globe.flatten(1); }
+    over: function (st) { return st.dead; }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () { globe.flatten(1); },
+    focus: function (st) { const p = K.ll(st.v.lon, st.v.lat, st.me.e, st.me.n), q = K.at(p[0], p[1], 0); return q ? [q[0], q[1] + 6] : null; }      /* under the player's own pad */
   };
 
   /* ================= GRID SUDOKU: the nine-by-nine puzzle laid on a street grid =================
@@ -446,6 +477,7 @@ function arcadeGames(K, A) {
     }
     return { sol: sol, puz: puz, left: left };
   }
+  function sudokuMid(st, k) { const P = st.pts, j = (k / 9) | 0, i = k % 9, a = P.length === 100 ? P[j * 10 + i] : null, d = a ? P[j * 10 + i + 11] : null; return a && d ? [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2] : [K.W / 2, K.H / 2]; }   /* the middle of a square on the screen */
   function sudokuNode(st, i, j) { const s = st.cell, u = (i - 4.5) * s, w = (4.5 - j) * s, c = Math.cos(st.ang * DEG), sn = Math.sin(st.ang * DEG), p = K.ll(st.v.lon, st.v.lat, u * c - w * sn, u * sn + w * c); return K.at(p[0], p[1], 0); }
   games.sudoku = {
     title: 'GRID SUDOKU', how: 'CLICK A SQUARE. TYPE 1 TO 9.', icon: 'sudoku', pads: '',
@@ -455,7 +487,9 @@ function arcadeGames(K, A) {
     },
     stage: function (st, lv) {                       /* a few empty squares at first, more with every stage, and fewer hearts in the upper half of the ladder */
       const blanks = 4 + Math.round(24 * lv.p) + (lv.boss ? 4 : 0), m = sudokuMake(arcRand(lv.seed), 81 - blanks); let first = 40; for (let i = 0; i < 81; i++) if (!m.puz[i]) { first = i; break; }
-      Object.assign(st, { lv: lv, sol: m.sol, g: Int8Array.from(m.puz), fixed: Array.from(m.puz, function (d) { return d > 0; }), cur: first, lives: lv.boss ? 3 : lv.p > 0.5 ? 4 : 5, time: 0, t: 0, bad: -1, badT: 0, badD: 0, dead: false, won: false, score: 0, left: 81 - m.left, n0: 81 - m.left });
+      Object.assign(st, { lv: lv, sol: m.sol, g: Int8Array.from(m.puz), fixed: Array.from(m.puz, function (d) { return d > 0; }), cur: first, lives: lv.boss ? 3 : lv.p > 0.5 ? 4 : 5, time: 0, t: 0, bad: -1, badT: 0, badD: 0, dead: false, won: false, score: 0, left: 81 - m.left, n0: 81 - m.left, gold: {} });
+      const lr = arcRand(lv.seed ^ LOOTSEED), blank = []; for (let i = 0; i < 81; i++) if (!m.puz[i]) blank.push(i);      /* some empty squares are golden: the right digit there takes what lies on it, and every wrong digit anywhere turns one of them dull */
+      for (let i = Math.min(blank.length, arcLootN(lv, 2)); i > 0; i--) st.gold[blank.splice(Math.floor(lr() * blank.length), 1)[0]] = arcLoot(lv, lr());
     },
     start: function (v, k, lv) { let a = v.ang || 0; if (a > 45) a -= 90; const st = { v: v, ang: a, cell: 60, pts: [] }; games.sudoku.stage(st, lv); globe.flatten(0.04); return st; },
     update: function (st, dt) {
@@ -473,8 +507,8 @@ function arcadeGames(K, A) {
       }
       if (d >= 0 && !st.fixed[st.cur] && !st.won) {
         if (d === 0) st.g[st.cur] = 0;
-        else if (d === st.sol[st.cur]) { if (st.g[st.cur] !== d) { st.g[st.cur] = d; st.left--; st.score += 30; K.snd('good', 0.8 + d * 0.06); if (!st.left) { st.won = true; st.score += Math.max(0, st.n0 * 45 - Math.round(st.time * 3)) + st.lives * 60; st.t = 0; } } }
-        else { st.bad = st.cur; st.badD = d; st.badT = 1.1; st.lives--; K.snd('bad'); K.shake(6); if (st.lives <= 0) st.dead = true; }
+        else if (d === st.sol[st.cur]) { if (st.g[st.cur] !== d) { st.g[st.cur] = d; st.left--; st.score += 30; K.snd('good', 0.8 + d * 0.06); if (st.gold[st.cur] != null) { const gm = sudokuMid(st, st.cur); arcTake(K, st, st.gold[st.cur], gm[0], gm[1] - 14); delete st.gold[st.cur]; } if (!st.left) { st.won = true; st.score += Math.max(0, st.n0 * 45 - Math.round(st.time * 3)) + st.lives * 60; st.t = 0; } } }
+        else { st.bad = st.cur; st.badD = d; st.badT = 1.1; st.lives--; K.snd('bad'); K.shake(6); if (st.lives <= 0) st.dead = true; const gk = Object.keys(st.gold); if (gk.length) { const gi = gk[Math.floor(Math.random() * gk.length)], gm = sudokuMid(st, +gi); delete st.gold[gi]; K.float('WENT DULL', gm[0], gm[1], '#9fb6d4'); } }
       }
       if (st.won && st.t > 1.2) st.dead = true;
     },
@@ -484,10 +518,10 @@ function arcadeGames(K, A) {
       const cr = (st.cur / 9) | 0, cc = st.cur % 9, cd = st.g[st.cur];
       for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
         const a = P[j * 10 + i], b = P[j * 10 + i + 1], d = P[j * 10 + i + 11], e = P[j * 10 + i + 10], k = j * 9 + i, box = (((j / 3) | 0) + ((i / 3) | 0)) & 1, v = st.g[k];
-        c.fillStyle = k === st.cur ? 'rgba(255,215,106,0.42)' : j === cr || i === cc ? 'rgba(40,70,120,0.78)' : v && v === cd ? 'rgba(30,110,120,0.8)' : box ? 'rgba(10,16,30,0.8)' : 'rgba(22,32,54,0.8)';
+        c.fillStyle = k === st.cur ? 'rgba(255,215,106,0.42)' : st.gold[k] != null ? 'rgba(120,96,20,0.85)' : j === cr || i === cc ? 'rgba(40,70,120,0.78)' : v && v === cd ? 'rgba(30,110,120,0.8)' : box ? 'rgba(10,16,30,0.8)' : 'rgba(22,32,54,0.8)';
         c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.closePath(); c.fill();
         const mx = (a[0] + b[0] + d[0] + e[0]) / 4, my = (a[1] + b[1] + d[1] + e[1]) / 4, sz = clamp(Math.floor(Math.min(Math.abs(b[0] - a[0]), Math.abs(e[1] - a[1])) / 11), 2, 7);
-        if (k === st.bad && st.badT > 0) K.text(String(st.badD), mx - 2.5 * sz, my - 3.5 * sz, { s: sz, c: '#ff6b6b' }); else if (v) K.text(String(v), mx - 2.5 * sz, my - 3.5 * sz, { s: sz, c: st.fixed[k] ? '#eef3fa' : '#7fe0ff', sh: null });
+        if (k === st.bad && st.badT > 0) K.text(String(st.badD), mx - 2.5 * sz, my - 3.5 * sz, { s: sz, c: '#ff6b6b' }); else if (v) K.text(String(v), mx - 2.5 * sz, my - 3.5 * sz, { s: sz, c: st.fixed[k] ? '#eef3fa' : '#7fe0ff', sh: null }); else if (st.gold[k] != null) loot(st.gold[k], mx, my, clamp(sz - 1, 1, 4));
       }
       for (let n = 0; n <= 9; n++) { const w = n % 3 ? 1 : u, col = n % 3 ? 'rgba(160,190,230,0.55)' : '#ffe7b5'; K.line(P[n][0], P[n][1], P[90 + n][0], P[90 + n][1], col, w); K.line(P[n * 10][0], P[n * 10][1], P[n * 10 + 9][0], P[n * 10 + 9][1], col, w); }
       /* the digits to click, for those without keys */
@@ -496,7 +530,11 @@ function arcadeGames(K, A) {
       const mm = Math.floor(st.time / 60), ss = Math.floor(st.time % 60); K.hud(st.score, st.lives, (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + '  LEFT ' + st.left);
       if (st.won) K.text('SOLVED', K.W / 2, K.H * 0.4, { a: 'c', s: u + 3, c: '#7dff9b' });
     },
-    over: function (st) { return st.dead; }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () { globe.flatten(1); }
+    over: function (st) { return st.dead; }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () { globe.flatten(1); },
+    focus: function (st) {                           /* under the board, below the column of the square in hand, and clear of the digits to click */
+      const P = st.pts, cc = st.cur % 9; if (P.length !== 100 || !P[90 + cc] || !P[91 + cc]) return null; let y = 0; for (let i = 90; i < 100; i++) if (P[i]) y = Math.max(y, P[i][1]);
+      return [(P[90 + cc][0] + P[91 + cc][0]) / 2, Math.min(y + 6, (st.pad && st.pad[0] ? st.pad[0][1] : K.H) - 40), 6];
+    }
   };
 
   /* ================= SKY PILOT: take off, fly the circuit through the rings, and land on the real runway =================
@@ -512,7 +550,12 @@ function arcadeGames(K, A) {
     start: function (v, k, lv) {                       /* two rings at first and six at the top of the ladder; the rings get tighter, the fuel shorter, the landing gentler, and a wind comes from the side */
       const L = v.len, all = pilotRings(L, 0.55 + 0.45 * lv.p), nr = 2 + Math.round(4 * lv.p), keep = [[0, 4], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5]][nr - 2];
       const st = { v: v, lv: lv, t: 0, a: -L / 2 + 60, r: 0, alt: 0, hdg: v.brg, spd: 0, vs: 0, bank: 0, air: false, rings: keep.map(function (i) { return { a: all[i][0], r: all[i][1], h: all[i][2], done: false }; }), next: 0, time: Math.round((100 + L / 50) * (1.25 - 0.3 * lv.p)), score: 0, dead: false, won: false, land: false, msg: 'UP = TAKE OFF', msgT: 4, camH: v.brg, puffs: [],
-        tol: 120 - 35 * lv.p, tolH: 75 - 25 * lv.p, hard: 8.5 - 2 * lv.p, xw: lv.p < 0.25 ? 0 : (lv.seed & 1 ? 1 : -1) * Math.round(8 * lv.p) };
+        tol: 120 - 35 * lv.p, tolH: 75 - 25 * lv.p, hard: 8.5 - 2 * lv.p, xw: lv.p < 0.25 ? 0 : (lv.seed & 1 ? 1 : -1) * Math.round(8 * lv.p), loots: [] };
+      const lr = arcRand(lv.seed ^ LOOTSEED), R = st.rings;      /* things in the air between the rings, a little off the straight way from one to the next */
+      for (let i = 0, nl = arcLootN(lv, 2); i < nl; i++) {
+        const seg = i % R.length, p0 = seg ? R[seg - 1] : { a: -L / 2 + 500, r: 0, h: 50 }, p1 = R[seg], t = 0.3 + 0.4 * lr(), off = (lr() < 0.5 ? -1 : 1) * (90 + 110 * lr());
+        st.loots.push({ a: p0.a + (p1.a - p0.a) * t, r: p0.r + (p1.r - p0.r) * t + off, h: Math.max(45, p0.h + (p1.h - p0.h) * t + (lr() - 0.5) * 70), kind: arcLoot(lv, lr()) });
+      }
       globe.flatten(1); return st;
     },
     update: function (st, dt) {
@@ -529,6 +572,7 @@ function arcadeGames(K, A) {
       /* position in the runway's own frame: along it and to its right */
       const rel = (st.hdg - v.brg) * DEG; st.a += st.spd * Math.cos(rel) * dt; st.r += st.spd * Math.sin(rel) * dt; if (st.air) st.r += st.xw * dt;
       const R = st.rings[st.next];
+      if (st.air) for (let i = st.loots.length - 1; i >= 0; i--) { const l = st.loots[i]; if (Math.hypot(st.a - l.a, st.r - l.r) < 95 && Math.abs(st.alt - l.h) < 55) { arcTake(K, st, l.kind, K.W / 2, K.H * 0.45); st.loots.splice(i, 1); } }
       if (R && st.air && Math.hypot(st.a - R.a, st.r - R.r) < st.tol && Math.abs(st.alt - R.h) < st.tolH) { R.done = true; st.next++; st.score += 150; K.snd('coin'); K.float('+150', K.W / 2, K.H * 0.4, '#ffd76a'); if (st.next === st.rings.length) { st.msg = 'NOW LAND'; st.msgT = 3; } }
       if (st.air && st.alt <= 0) {                     /* the ground: the runway, straight and gently, or not */
         const on = Math.abs(st.r) < 48 && Math.abs(st.a) < v.len / 2, off = Math.abs((((st.hdg - v.brg) % 180) + 270) % 180 - 90);
@@ -553,6 +597,7 @@ function arcadeGames(K, A) {
         c.strokeStyle = now ? (Math.floor(st.t * 5) % 2 ? '#ffd76a' : '#fff') : 'rgba(127,224,255,0.45)'; c.lineWidth = now ? u * 2 : u; c.beginPath(); c.ellipse(p[0], p[1], rad, rad * 0.9, 0, 0, 6.283); c.stroke();
         if (now) K.text(String(i + 1), p[0], p[1] - 3.5 * u, { a: 'c', s: u, c: '#ffd76a' });
       });
+      st.loots.forEach(function (l) { const lp = at(l.a, l.r, l.h), lg = at(l.a, l.r, 0); if (!lp) return; if (lg) K.line(lg[0], lg[1], lp[0], lp[1], 'rgba(125,255,155,0.3)', 1); loot(l.kind, lp[0], lp[1], u + 1); });
       const g = at(st.a, st.r, 0), p = at(st.a, st.r, st.alt);
       if (g) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.ellipse(g[0], g[1], u * 6, u * 2.5, 0, 0, 6.283); c.fill(); }
       if (p && g && st.alt > 8) K.line(g[0], g[1], p[0], p[1], 'rgba(255,255,255,0.22)', 1);
@@ -565,7 +610,8 @@ function arcadeGames(K, A) {
       if (st.msgT > 0 || st.dead) K.text(st.msg, K.W / 2, K.H * 0.32, { a: 'c', s: u + 1, c: '#ffd76a' });
       K.hud(st.score, null, 'RINGS ' + st.next + '/' + st.rings.length + '  FUEL ' + Math.max(0, Math.ceil(st.time)));
     },
-    over: function (st) { return st.dead && (st.msgT < 1.2 || st.won); }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () {}
+    over: function (st) { return st.dead && (st.msgT < 1.2 || st.won); }, won: function (st) { return st.won; }, score: function (st) { return st.score; }, end: function () {},
+    focus: function (st) { const v = st.v, b = v.brg * DEG, p = K.ll(v.lon, v.lat, st.a * Math.sin(b) + st.r * Math.cos(b), st.a * Math.cos(b) - st.r * Math.sin(b)), q = K.at(p[0], p[1], st.alt); return q ? [q[0], q[1] + (K.u + 1) * 7 + 6, 10] : null; }   /* under the aircraft */
   };
 
   /* ================= where the games wait =================
@@ -621,5 +667,6 @@ function arcadeGames(K, A) {
   }
   function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim); return out; }
   const more = typeof arcadeGames2 === 'function' ? arcadeGames2(K, A, games, places) : {};   /* the games that need nothing from the map (games2.js) */
+  if (more.kit && typeof arcadeGames3 === 'function') Object.assign(more, arcadeGames3(K, A, games, places, more.kit));   /* and the four that were asked for by name (games3.js) */
   return Object.assign(more, { games: games, venues: venues, places: places, claim: claim, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings });
 }

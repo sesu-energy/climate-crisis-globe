@@ -253,19 +253,21 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
   /* the figures of one place for the arcade's cards about the climate (src/facts.js writes the sentences): the same figures as the page's own readouts.
      A place of the arcade's list carries its country in its name (x-kr-...), which gives the card about emissions */
-  function arcadeFacts(pl) {
+  function arcadeFigures(pl) {
     const f = placeFacts(pl), tr = S.series.trend, pn = S.series.plan, iN = TODAY - Y0, iE = NALL - 1, T = tr.q50[iN], n = countries.years.length - 1;
     let y22 = null; for (let k = iN; k <= iE; k++) if (tr.q50[k] >= 2.2) { y22 = Y0 + k; break; }
     const m = /^[a-z]-([a-z]{2})-/.exec(pl.id || ''), cc = m ? m[1].toUpperCase() : null, a3 = cc && places.a3[cc], cn = a3 ? countries.countries.filter(function (k) { return k.iso === a3; })[0] : null;
     let cname = null; if (cn) { try { cname = new Intl.DisplayNames(['en'], { type: 'region' }).of(cc); } catch (e) { cname = null; } }
-    return climateFacts({
-      region: f.reg ? regionName(f.reg.n) : null, fac: f.fac, T: T, T2100t: tr.q50[iE], T2100p: pn.q50[iE], pr: f.pr, ag: f.ag, landShare: f.landShare, reefKm: f.reefKm, lat: pl.lat, tip: f.tip, reef: TIPS[2],
+    return {
+      region: f.reg ? regionName(f.reg.n) : null, fac: f.fac, T: T, T2100t: tr.q50[iE], T2100p: pn.q50[iE], pr: f.pr, ag: f.ag, landShare: f.landShare, reefKm: f.reefKm, lat: pl.lat, tip: f.tip, reef: TIPS[2], focus: f.focus,
       sl: { now: tr.sl[iN] / 10, lo: pn.sl[iE] / 10, hi: tr.sl[iE] / 10 }, ice: { now: tr.ice[iN], y22: y22, spared: pn.res.peak.q50 < 2.2 },
       x15: { year: tr.res.cross15 || null, obs: OBS.x15, src: OBS.x15Src }, co2: { obs: OBS.co2, label: OBS.co2Label, src: OBS.co2Src },
       heat: { now: pw(HEAT, T), end: pw(HEAT, tr.q50[iE]) }, budget: { left: BUDGET[15], rate: tr.net[iN], from: YN },
       country: cn && cname ? { name: cname, mt: cn.e[n], share: cn.e[n] / countries.world[n], year: countries.last } : null
-    });
+    };
   }
+  function arcadeFacts(pl) { return climateFacts(arcadeFigures(pl)); }
+  function arcadeTag(pl) { return climateTag(arcadeFigures(pl)); }      /* the two lines under the player while a stage is played */
   const place = findPlace(), pf = place ? placeFacts(place) : null;
   if (place) {
     try { place.name = place.cc ? new Intl.DisplayNames(['en'], { type: 'region' }).of(place.cc) : null; } catch (e) { place.name = place.cc; }
@@ -740,7 +742,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   /* ---- the arcade: retro games on the map ---- */
   let ARC_API = '';                               /* the address of the board service of the arcade, once there is one */
   /*PRIVATE*/ ARC_API = decodeURIComponent((/[?&]api=([^&#]+)/.exec(location.search) || ['', ''])[1]);
-  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts }) : null;
+  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag }) : null;
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
   if (playQ) setTimeout(function () { try { arcade.play(decodeURIComponent(playQ[1])); } catch (e) { /* an address that names no place */ } }, 2600);

@@ -1,14 +1,17 @@
 /* The arcade: small retro games played on the map itself. A game takes a real place (a wide landmark, a street grid, an airport, a launch pad,
    the Sphere in Las Vegas), holds the camera there and draws its own pixels over the map; where it can, it moves the real thing.
 
-   Every place has a ladder of its own: a hundred to two hundred stages, each harder than the one before. The stage reached and the total
-   are kept in the visitor's browser under the name they give, shown as @name; a place has a board of its own, and a card of the result
-   can be handed to the phone's share sheet.
+   Every place has a ladder of its own: ten to twenty stages, each harder than the one before and worth a quarter more. In every game
+   things lie about to be picked up for points, more of them and better ones the higher the stage; every cleared stage brings a souvenir,
+   and the last one the prize of the place. The stage reached and the total are kept in the visitor's browser under the name they give,
+   shown as @name; a place has a board of its own, and a card of the result can be handed to the phone's share sheet.
 
-   After a cleared stage the player can fly on to the nearest place of the list (a trip); on the way a card says one thing about the
-   climate of that place.
+   A cleared stage also shows a card that says one thing about the climate of the place, and from there the player can stay for the next
+   stage or fly on to the nearest place of the list (a trip). While a stage is played, two lines under what the player steers say where
+   this is and what the climate does here.
 
-   createArcade(globe, { canvas, ui, coins, api, facts }) returns { start, stop, openMenu, play, state, games, kit }. The games are in games.js and games2.js. */
+   createArcade(globe, { canvas, ui, coins, api, facts, tag }) returns { start, stop, openMenu, play, state, games, kit }. The games are in
+   games.js, games2.js and games3.js. */
 
 /* ---- pure parts, also used by the tests ---- */
 const ARC_FONT = (function () {                      /* 5 by 7 dots per sign, rows from the top */
@@ -55,14 +58,55 @@ function arcWide(m) { return !!m && m.grp > 0 && m.whole === 1 && !m.calm && m.l
 
 /* ---- the ladder of a place ---- */
 function arcCrc(s) { let c = ~0; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) & 255; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; }
-function arcStages(pid) { return 100 + arcCrc('s' + pid) % 101; }                  /* how many stages a place has, when its list does not say: 100 to 200 */
+function arcStages(pid) { return 10 + arcCrc('s' + pid) % 11; }                    /* how many stages a place has, when its list does not say: 10 to 20 */
+const ARC_CAP = 8000;                                /* the most one stage can bring before its worth is reckoned in; the board service counts on it (server/worker.js) */
 function arcRand(seed) { let s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-/* stage k of n at a place: p runs from 0 at the first to 1 at the last, every tenth and the last are marked, a stage is worth more the higher it is,
-   and rand is a sequence of chances of its own, so that a stage is laid out the same way each time it is tried */
+/* stage k of n at a place: p runs from 0 at the first to 1 at the last, every fifth and the last are marked, a stage is worth a quarter more
+   than the one before it, and rand is a sequence of chances of its own, so that a stage is laid out the same way each time it is tried */
 function arcLevel(k, n, pid) {
   k = Math.max(1, Math.min(n, Math.round(k) || 1)); const seed = arcCrc(pid + '#' + k);
-  return { k: k, n: n, p: n > 1 ? (k - 1) / (n - 1) : 1, boss: k % 10 === 0 || k === n, last: k === n, seed: seed, mul: Math.round((1 + (k - 1) * 0.03) * 100) / 100, rand: arcRand(seed) };
+  return { k: k, n: n, p: n > 1 ? (k - 1) / (n - 1) : 1, boss: k % 5 === 0 || k === n, last: k === n, seed: seed, mul: 1 + (k - 1) * 0.25, rand: arcRand(seed) };
 }
+/* ---- what lies about in a game to be picked up: three kinds. The higher the stage, the more of them there are and the more often the better kinds ---- */
+const ARC_LOOT = [
+  { name: 'SUN', pts: 50, c: '#ffd84d', spr: { rows: ['...y...', '.y.y.y.', '..yyy..', 'yyywyyy', '..yyy..', '.y.y.y.', '...y...'], pal: { y: '#ffd84d', w: '#fff6c9' } } },
+  { name: 'LEAF', pts: 150, c: '#7dff9b', spr: { rows: ['....ggg', '..ggggg', '.gggdgg', '.ggdggg', '.gdggg.', 'gdggg..', 'd......'], pal: { g: '#6be675', d: '#1f7a3a' } } },
+  { name: 'BATTERY', pts: 400, c: '#7fe0ff', spr: { rows: ['..www..', '.wwwww.', '.wgggw.', '.wgggw.', '.wgggw.', '.wgggw.', '.wwwww.'], pal: { w: '#eef3fa', g: '#7dff9b' } } }
+];
+function arcLoot(lv, r) { return r < 0.03 + 0.12 * lv.p ? 2 : r < 0.18 + 0.37 * lv.p ? 1 : 0; }      /* which kind a chance r brings at a stage */
+function arcLootN(lv, base) { return Math.round(base * (1 + 1.5 * lv.p)) + (lv.boss ? 1 : 0); }      /* how many of them a stage has, from how many the first stage has */
+function arcTake(K, st, kind, x, y) {                /* one is picked up: its points go to the stage, and the screen says so */
+  const L = ARC_LOOT[kind]; st.score += L.pts; st.loot = (st.loot || 0) + 1; K.float('+' + L.pts + ' ' + L.name, x, y, L.c); K.snd('coin', 1 + kind * 0.25); K.burst(x, y, [L.c, '#fff'], 6 + kind * 4, 150); return L.pts;
+}
+
+/* ---- the souvenirs: every cleared stage but the last brings one (the last brings the prize of the place). Each is eleven dots square.
+   A place hands them out in an order of its own, and none twice on one ladder ---- */
+const ARC_GIFTS = [
+  { name: 'SUNSCREEN SPF 5000', rows: ['....www....', '....www....', '...ooooo...', '..ooooooo..', '..ooyyyoo..', '..oyyyyyo..', '..ooyyyoo..', '..ooooooo..', '..owwwwwo..', '..ooooooo..', '...ooooo...'], pal: { w: '#f4f1e6', o: '#ff9f43', y: '#ffe36e' } },
+  { name: 'SNOW GLOBE (MELTED)', rows: ['...bbbbb...', '..b.....b..', '.b.......b.', '.b...w...b.', '.b..www..b.', '.b.wwwww.b.', '.bcccccccb.', '..bcccccb..', '.nnnnnnnnn.', '.nnnnnnnnn.', 'ccc.....ccc'], pal: { b: '#bfe9ff', w: '#ffffff', c: '#4dd0ff', n: '#8a5a2b' } },
+  { name: 'LEFT RAIN BOOT', rows: ['....yyyy...', '....ywyy...', '....ywyy...', '....yyyy...', '....yyyy...', '....yyyy...', '...yyyyy...', '.yyyyyyy...', 'yyyyyyyy...', 'yyyyyyyy...', 'kkkkkkkk...'], pal: { y: '#ffd84d', w: '#fff6c9', k: '#3a3020' } },
+  { name: 'POCKET SOLAR PANEL', rows: ['...........', '.wwwwwwwww.', '.wbbwbwbbw.', '.wbbwbwbbw.', '.wwwwwwwww.', '.wbbwbwbbw.', '.wbbwbwbbw.', '.wwwwwwwww.', '....g.g....', '...g...g...', '..ggg.ggg..'], pal: { w: '#cfd6e4', b: '#2b5fd9', g: '#7f8ba3' } },
+  { name: 'CARBON OFFSET (HANDWRITTEN)', rows: ['.wwwwwwww..', '.wwwwwwwww.', '.wkkkwkkww.', '.wwwwwwwww.', '.wkkwkkkww.', '.wwwwwwwww.', '.wkkkkwwgw.', '.wwwwwwgww.', '.wwgwwgwww.', '.wwwggwwww.', '.wwwwwwwww.'], pal: { w: '#f4f1e6', k: '#6b7890', g: '#1f9d55' } },
+  { name: 'UMBRELLA FOR HAIL', rows: ['....rrr....', '..rrrrrrr..', '.rr.rrr.rr.', 'rrrrr.rrrrr', 'r.rrrrrrr.r', '.....k.....', '.....k.....', '.....k.....', '.....k.....', '...k.k.....', '...kkk.....'], pal: { r: '#ff5d5d', k: '#cfd6e4' } },
+  { name: 'ICE CUBE (LUKEWARM)', rows: ['...........', '..ccccccc..', '..cwwcccc..', '..cwccccc..', '..ccccccc..', '..ccccccc..', '..ccccccc..', '..ccccccc..', '...c...c...', '...........', '.bbbbbbbbb.'], pal: { c: '#bfe9ff', w: '#ffffff', b: '#4dd0ff' } },
+  { name: 'ONE-WAY WIND TURBINE', rows: ['.....w.....', '.....w.....', '.....w.....', '.....w.....', '....wkw....', '...w.g.w...', '..w..g..w..', '.w...g...w.', '.....g.....', '.....g.....', '...ggggg...'], pal: { w: '#f4f1e6', k: '#ff5d5d', g: '#9fb0c8' } },
+  { name: 'SUNGLASSES FOR A PENGUIN', rows: ['...........', '...........', 'k.........k', 'kkkkkkkkkkk', '.kkkk.kkkk.', '.kwkk.kwkk.', '.kkkk.kkkk.', '..kk...kk..', '...........', '.....o.....', '....ooo....'], pal: { k: '#1c2233', w: '#7fe0ff', o: '#ff9f43' } },
+  { name: 'REUSABLE STRAW (BENT)', rows: ['.....ggwwgg', '....gg.....', '....ww.....', '....ww.....', '....gg.....', '....gg.....', '....ww.....', '....ww.....', '....gg.....', '....gg.....', '....ww.....'], pal: { g: '#6be675', w: '#f4f1e6' } },
+  { name: 'THERMOMETER (GAVE UP)', rows: ['..r..r..r..', '...r.r.r...', '....www....', '....wrw....', '....wrw....', '....wrw....', '....wrw....', '....wrw....', '...wrrrw...', '...wrrrw...', '....www....'], pal: { w: '#f4f1e6', r: '#ff5d5d' } },
+  { name: 'CACTUS IN A LIFE VEST', rows: ['.....g.....', '....ggg....', '.g..ggg....', '.g..ggg..g.', '.gggooo..g.', '....oooggg.', '....ooo....', '....ggg....', '....ggg....', '...nnnnn...', '....nnn....'], pal: { g: '#3fbf5f', o: '#ff9f43', n: '#b06a3b' } },
+  { name: 'FAN FOR A POLAR BEAR', rows: ['...........', '...ppppp...', '..ppwpwpp..', '.ppwpwpwpp.', '.pwpwpwpwp.', '..pwpwpwp..', '...pwpwp...', '....ppp....', '.....k.....', '.....k.....', '.....k.....'], pal: { p: '#ff8fa3', w: '#fff0f3', k: '#8a5a2b' } },
+  { name: 'BICYCLE BELL, NO BICYCLE', rows: ['...........', '....www....', '..wwwwwww..', '.wwwsswwww.', '.wwswwwwww.', '.wwwwwwwww.', '.wwwwwwwww.', '.kkkkkkkkk.', '....kk...kk', '...kkkk..k.', '...........'], pal: { w: '#cfd6e4', s: '#ffffff', k: '#5d6b85' } },
+  { name: 'RAIN GAUGE (OVERFLOWING)', rows: ['..b.....b..', '.bwbbbbbwb.', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '..wwwwwww..', '.b.......b.'], pal: { w: '#eef3fa', b: '#4d9bff' } },
+  { name: 'TREE IN A TEACUP', rows: ['....ggg....', '...ggggg...', '..ggggggg..', '...ggggg...', '.....n.....', '.....n.....', '.wwwwwwww..', '.wwwwwwwwww', '.wwwwwwww.w', '..wwwwwwww.', '...wwwwww..'], pal: { g: '#3fbf5f', n: '#8a5a2b', w: '#f4f1e6' } },
+  { name: 'COMPOST MEDAL', rows: ['..bb...bb..', '..bb...bb..', '...bb.bb...', '....bbb....', '...nnnnn...', '..nnngnnn..', '..nngggnn..', '..nnngnnn..', '..nnnnnnn..', '...nnnnn...', '...........'], pal: { b: '#4d9bff', n: '#9a6a3a', g: '#7dff9b' } },
+  { name: 'LED CANDLE', rows: ['.....c.....', '....ccc....', '....cwc....', '.....c.....', '...wwwww...', '...wwwww...', '...wwwww...', '...wwwww...', '...wwwkw...', '...wwwww...', '..nnnnnnn..'], pal: { c: '#7fe0ff', w: '#f4f1e6', k: '#ff5d5d', n: '#7f8ba3' } },
+  { name: 'HEAT PUMP KEYRING', rows: ['...kkk.....', '..k...k....', '..k...k....', '...kkk.....', '....k......', '.wwwwwwwww.', '.wkkkwwwww.', '.wkwkwsssw.', '.wkkkwwwww.', '.wwwwwsssw.', '.wwwwwwwww.'], pal: { k: '#7f8ba3', w: '#eef3fa', s: '#4d9bff' } },
+  { name: 'SECOND-HAND RAINBOW', rows: ['...rrrrr...', '..rooooor..', '.royyyyyor.', '.roygggyor.', 'royg...gyor', 'roy.....yor', 'ro.......or', 'r.........r', '........w..', '.......www.', '........w..'], pal: { r: '#ff5d5d', o: '#ff9f43', y: '#ffd84d', g: '#6be675', w: '#f4f1e6' } }
+];
+function arcGifts(pid) {                             /* the order in which a place hands its souvenirs out */
+  const rnd = arcRand(arcCrc('g' + pid)), o = ARC_GIFTS.map(function (g, i) { return i; }); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = o[i]; o[i] = o[j]; o[j] = t; } return o;
+}
+function arcGift(pid, k) { const o = arcGifts(pid); return o[(Math.max(1, k) - 1) % o.length]; }      /* which souvenir stage k of a place brings */
 /* what a place is called in the records: the list's own name for it, or one made from what the map says */
 function arcPlace(id, v, key) {
   let pid = v.pid;
@@ -120,7 +164,7 @@ function arcStore(j, old) {
 function createArcade(globe, O) {
   const cv = O.canvas, ctx = cv.getContext('2d'), ui = O.ui, coinBox = O.coins, RE = 6371008.8, DEG = Math.PI / 180;
   const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const A = { on: false, id: null, game: null, st: null, phase: 'idle', t: 0, venue: null, cam: null, mute: false, pending: null, tick: 0, shake: 0, dpr: 1, W: 1, H: 1, readyT: 0, best: 0, rank: -1, asked: false, to: null, next: null, fact: null, factOn: false, viaTrip: false };
+  const A = { on: false, id: null, game: null, st: null, phase: 'idle', t: 0, venue: null, cam: null, mute: false, pending: null, tick: 0, shake: 0, dpr: 1, W: 1, H: 1, readyT: 0, best: 0, rank: -1, asked: false, to: null, next: null, fact: null, factOn: false, viaTrip: false, gift: -1, tag: null, cap: null, factTop: null };
   const K = { u: 3, W: 1, H: 1, t: 0, keys: {}, hits: {}, ptr: { x: 0, y: 0, down: false, tap: false, id: -1 }, globe: globe, coarse: coarse };
 
   /* ---- drawing ---- */
@@ -268,7 +312,7 @@ function createArcade(globe, O) {
     const xb = ui.querySelector('.arc-x'); if (xb && lr) xb.style.top = Math.round(lr.bottom - r.top + 8) + 'px';
     if (A.on && A.game && A.game.resize && A.st) A.game.resize(A.st, K);
   }
-  window.addEventListener('resize', function () { if (A.on) resize(); });
+  window.addEventListener('resize', function () { if (A.on) { resize(); layout(); } });
   let lines = null;
   function scan() {                                  /* the lines of an old screen */
     if (!lines || lines.h !== cv.height) { lines = document.createElement('canvas'); lines.width = 4; lines.h = lines.height = cv.height; const x = lines.getContext('2d'); x.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < cv.height; y += 3 * A.dpr) x.fillRect(0, y, 4, A.dpr); }
@@ -276,7 +320,7 @@ function createArcade(globe, O) {
   }
   K.dim = function (a) { ctx.fillStyle = 'rgba(4,8,18,' + a + ')'; ctx.fillRect(0, 0, K.W, K.H); };
   K.hud = function (score, lives, mid) {
-    const u = K.u, pad = 12, small = Math.max(2, u - 1), lv = A.lv || { k: 1, n: 1, mul: 1 }, gain = A.phase === 'play' ? Math.round(Math.max(0, score) * lv.mul) : 0;   /* what this stage would add shows while it is played; once it is cleared it is in the total */
+    const u = K.u, pad = 12, small = Math.max(2, u - 1), lv = A.lv || { k: 1, n: 1, mul: 1 }, gain = A.phase === 'play' ? Math.round(Math.min(ARC_CAP, Math.max(0, score)) * lv.mul) : 0;   /* what this stage would add shows while it is played; once it is cleared it is in the total */
     const sc = 'SCORE ' + String(Math.round(A.prog ? A.prog.s : 0)).padStart(6, '0') + (gain ? ' +' + gain : ''), hi = (K.narrow ? 'ST ' : 'STAGE ') + lv.k + '/' + lv.n;
     let hearts = ''; if (lives != null) for (let i = 0; i < Math.min(lives, 6); i++) hearts += '♥';
     K.text(A.game.title, pad, 10, { c: '#ffe7b5', s: u });
@@ -312,7 +356,9 @@ function createArcade(globe, O) {
     A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.asked = false; A.panel = false; A.gain = 0; A.card = null; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null; A.to = null; A.next = null;
     A.place = Object.assign(arcPlace(id, venue, key), { gid: id, game: G.title, name: venue.label || venue.name || '', lon: venue.lon, lat: venue.lat, listed: !!venue.pid });
     A.prog = store.places[A.place.id] || { k: 1, s: 0, hs: 0, hg: 0, done: 0 };
+    if ((A.prog.hg || 0) > A.place.n) { A.prog.hs = 0; A.prog.hg = 0; A.prog.done = 0; A.prog.sent = 0; }   /* a record from the time of the long ladders does not stand on a short one */
     if (A.prog.k > A.place.n) { A.prog.k = 1; A.prog.s = 0; }              /* the ladder was finished: it starts again, and the best total stays on the board */
+    A.tag = null; A.cap = null; if (O.tag) { try { A.tag = O.tag(A.place); } catch (e) { A.tag = null; } }      /* the two lines under the player */
     A.lv = arcLevel(A.prog.k, A.place.n, A.place.id);
     document.body.classList.add('arcade'); ui.hidden = false; ui.textContent = '';
     const x = document.createElement('button'); x.className = 'arc-x'; x.textContent = '× ESC'; x.setAttribute('aria-label', 'Leave the game'); x.addEventListener('click', stop); ui.appendChild(x);
@@ -326,7 +372,7 @@ function createArcade(globe, O) {
   function leave() {                                  /* the game in hand is put away and the map given back */
     if (A.game && A.game.end && A.st) { try { A.game.end(A.st, K); } catch (e) { /* the map is restored below anyway */ } }
     if (A.place) push(A.place.id);
-    A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; A.asked = false; A.pending = null; A.next = null; pads.length = 0; if (globe.flatten) globe.flatten(1);
+    A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; A.asked = false; A.pending = null; A.next = null; A.cap = null; A.factTop = null; pads.length = 0; if (globe.flatten) globe.flatten(1);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); freeCamera();
   }
   function stop() {
@@ -336,8 +382,9 @@ function createArcade(globe, O) {
   }
 
   /* ---- the trip: after a cleared stage the player can stay for the next one or fly on to the nearest place that this trip has not been to.
-     On the way, and until the game there begins, a card says one thing about the climate of that place (O.facts gives the cards): a
-     different one at each visit, until all have been shown. What was chosen last, staying or flying, is what SPACE does the next time ---- */
+     At every cleared stage, on the way, and until the game at the next place begins, a card says one thing about the climate of the place
+     (O.facts gives the cards): a different one each time, until all have been shown. What was chosen last, staying or flying, is what
+     SPACE does the next time; at first that is staying, since a ladder is short and its last stages are worth the most ---- */
   const trip = { n: 0, km: 0, seen: {}, miss: 0, asked: false, said: {} };
   function factOf(pl) {
     if (!O.facts) return null; if (A.fact && A.fact.id === pl.id) return A.fact.f;
@@ -367,15 +414,21 @@ function createArcade(globe, O) {
     showFact(A.to.pl); go(nx.p, 45000); K.snd('coin'); return true;
   }
   function choice() {                                 /* a stage is cleared: stay for the next one, or fly on */
-    const nx = A.next; if (!nx) { bar(null); return; } const away = store.trip !== false;
+    const nx = A.next; if (!nx) { bar(null); layout(); return; } const away = store.trip === true;
     bar([['STAGE ' + (A.lv.k + 1) + ' HERE', function () { store.trip = false; saveStore(); stage(); }, !away],
       ['FLY ON ✈ ' + nx.p.name + ' · ' + fmt(nx.km) + ' KM', function () { store.trip = true; saveStore(); flyOn(A.place); }, away]]);
+    layout();
+  }
+  function layout() {                                 /* the card about the climate stands above the row of buttons; where its top is decides how much room the souvenir has */
+    const f = ui.querySelector('.arc-fact'), b = ui.querySelector('.arc-bar'); A.factTop = null; if (!f) return;
+    f.style.bottom = b ? Math.round(b.getBoundingClientRect().height + 28) + 'px' : '';
+    A.factTop = f.getBoundingClientRect().top - cv.getBoundingClientRect().top;
   }
   function stage() {                                  /* the stage that is due: laid on the state there is when the game can do that, or on a new one */
     A.lv = arcLevel(A.prog.k, A.place.n, A.place.id);
     if (A.st && A.game.stage) A.game.stage(A.st, A.lv, K);
     else { if (A.st && A.game.end) A.game.end(A.st, K); if (A.game.chase) A.cam = A.game.frame(A.venue, K); A.st = A.game.start(A.venue, K, A.lv); }
-    const fc = ui.querySelector('.arc-fact'); if (fc) fc.remove(); A.factOn = false; A.fact = null; A.next = null;
+    const fc = ui.querySelector('.arc-fact'); if (fc) fc.remove(); A.factOn = false; A.fact = null; A.next = null; A.cap = null; A.factTop = null; A.gift = -1;
     A.phase = 'play'; A.t = 0; A.intro = 1.5; A.gain = 0; bar(null); setPads(); K.snd('up');
   }
   function post(pid, msg) {                           /* the player's line on the board of a place: the best total and the stage it reached */
@@ -385,13 +438,14 @@ function createArcade(globe, O) {
   function finish() {
     const won = !!(A.game.won && A.game.won(A.st)); A.t = 0; A.gain = 0; pads.length = 0;
     if (won) {
-      A.gain = Math.round(Math.max(0, A.game.score(A.st)) * A.lv.mul); A.prog.s += A.gain; A.prog.k = A.lv.k + 1; A.prog.t = Date.now();
+      A.gain = Math.round(Math.min(ARC_CAP, Math.max(0, A.game.score(A.st))) * A.lv.mul); A.prog.s += A.gain; A.prog.k = A.lv.k + 1; A.prog.t = Date.now();
       if (A.prog.s >= (A.prog.hs || 0)) { A.prog.hs = A.prog.s; A.prog.hg = A.lv.k; }
       if (A.lv.last) A.prog.done = (A.prog.done || 0) + 1;
       store.places[A.place.id] = A.prog; saveStore(); post(A.place.id);
     }
     if (won && !A.lv.last) {
-      A.phase = 'clear'; K.tune([988, 1175, 1319, 1568]); A.next = nextStop(A.place);
+      A.phase = 'clear'; K.tune([988, 1175, 1319, 1568]); A.next = nextStop(A.place); A.gift = arcGift(A.place.id, A.lv.k);
+      showFact(A.place);                               /* one more thing about the climate of this place */
       if (!store.name && !trip.asked) { trip.asked = true; askName(function () { A.t = 0.6; choice(); }); } else choice();   /* a name for the boards: asked once at a cleared stage, and whenever a stage fails */
       return;
     }
@@ -401,7 +455,7 @@ function createArcade(globe, O) {
   function actions() {                                /* what can be done when a run has ended */
     const again = function () { if (A.phase === 'final') { A.prog.k = 1; A.prog.s = 0; saveStore(); } stage(); };
     const items = [[A.phase === 'final' ? 'PLAY AGAIN' : 'RETRY', again]]; A.next = nextStop(A.place);
-    if (A.next) items.push(['FLY ON ✈ ' + A.next.p.name, function () { flyOn(A.place); }]);
+    if (A.next) items.push(['FLY ON ✈ ' + A.next.p.name, function () { flyOn(A.place); }, A.phase === 'final']);
     items.push(['BOARD', function () { openBoard(A.place); }], ['SHARE', function () { share(A.place); }]); bar(items);
     if ((A.prog.hs || 0) > 0) makeCard(A.place);
     push(A.place.id);
@@ -440,13 +494,34 @@ function createArcade(globe, O) {
     return y0 + h + 8 * u;
   }
 
-  /* ---- the prize of a place: it shows from the ground up as the ladder is climbed, a step every ten stages, and is whole at the last ---- */
+  /* ---- the prize of a place: it shows from the ground up as the ladder is climbed, a step with every stage, and is whole at the last ---- */
   const PRIZE = { name: 'MYSTERY PRIZE', rows: ['....yyyyyyy....', '.yy.ywyyyyy.yy.', 'y.y.ywyyyyy.y.y', 'y.y.ywyyyyy.y.y', 'y.y.yyyyyyy.y.y', '.yy.yyyyyyy.yy.', '....yyyyyyy....', '.....yyyyy.....', '......yyy......', '.......y.......', '.......y.......', '......yyy......', '.....yyyyy.....', '....bbbbbbb....', '...bbbbbbbbb...', '...bbbbbbbbb...'], pal: { y: '#ffd84d', w: '#fff6c9', b: '#8a5a2b' } };
   function prizeOf(pl) { return (ARC.prizes && ARC.prizes[pl.id]) || PRIZE; }
-  function prizeShare(pl) { const p = store.places[pl.id]; if (!p) return 0; if (p.done) return 1; return Math.min(1, Math.floor(Math.max(0, p.k - 1) / 10) * 10 / pl.n); }
+  function prizeShare(pl) { const p = store.places[pl.id]; if (!p) return 0; if (p.done) return 1; return Math.min(1, Math.max(0, p.k - 1) / pl.n); }
+  function giftsOf(pl) { const p = store.places[pl.id]; return !p ? 0 : p.done ? pl.n - 1 : Math.max(0, Math.min(pl.n - 1, Math.max(p.k - 1, p.hg || 0))); }   /* how many souvenirs of a place the player has */
+  function shelf(pl, cx, y, sc, per) {               /* the souvenirs of a place in a row or two: those the player has in colour, the others as shadows */
+    const o = arcGifts(pl.id), n = pl.n - 1, have = giftsOf(pl), step = 12 * sc + Math.max(2, sc); per = Math.min(per || n, n);
+    for (let i = 0; i < n; i++) { const row = Math.floor(i / per), inRow = Math.min(per, n - row * per); drawPrize(ARC_GIFTS[o[i % o.length]], cx + (i % per - (inRow - 1) / 2) * step, y + row * step + 5.5 * sc, sc, i < have ? 1 : 0); }
+    return y + Math.ceil(n / per) * step;
+  }
   function drawPrize(def, cx, cy, sc, share) {
     const rows = def.rows, h = rows.length, w = rows[0].length, cut = Math.round(h * (1 - share));
     for (let r = 0; r < h; r++) for (let i = 0; i < w; i++) { const ch = rows[r][i]; if (ch !== '.' && ch !== ' ') K.rect(cx + (i - w / 2) * sc, cy + (r - h / 2) * sc, sc, sc, r >= cut ? (def.pal[ch] || '#fff') : '#1c2740'); }
+  }
+
+  /* ---- the two lines under the player: where this is, and the one thing that says most about the climate here (O.tag gives them). They stand
+     under what the game says the player steers (focus: a point on the screen, and how fast to follow it), come after it a little late so
+     that they can be read, and never leave the screen. They are set in the page's own type, which is smaller and plainer than the pixels ---- */
+  function caption(dt) {
+    const T = A.tag, g = A.game; if (!T || !g || !g.focus || !A.st) return; let f = null; try { f = g.focus(A.st, K); } catch (e) { f = null; }
+    if (!f || !isFinite(f[0]) || !isFinite(f[1])) { A.cap = null; return; }
+    const k = A.cap ? Math.min(1, dt * (f[2] || 7)) : 1; if (!A.cap) A.cap = [f[0], f[1]]; A.cap[0] += (f[0] - A.cap[0]) * k; A.cap[1] += (f[1] - A.cap[1]) * k;
+    const fs = K.narrow ? 10 : 11, lh = fs + 3; ctx.font = '600 ' + fs + 'px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    if (T.fs !== fs) { T.fs = fs; T.wa = ctx.measureText(T.a).width; T.wb = T.b ? ctx.measureText(T.b).width : 0; }
+    const w = Math.ceil(Math.max(T.wa, T.wb)) + 14, h = (T.b ? 2 : 1) * lh + 6, x = Math.round(Math.max(4, Math.min(K.W - w - 4, A.cap[0] - w / 2))), y = Math.round(Math.max(K.top, Math.min(K.H - h - 4, A.cap[1])));
+    ctx.fillStyle = 'rgba(4,8,18,0.68)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#7dff9b'; ctx.fillRect(x, y, 2, h);
+    ctx.fillText(T.a, x + 8, y + 4); if (T.b) { ctx.fillStyle = '#eaf2fb'; ctx.fillText(T.b, x + 8, y + 4 + lh); }
+    A.capBox = [x, y, w, h];                           /* where the lines stand, for whoever checks the screen */
   }
 
   function frame(dt) {
@@ -477,34 +552,44 @@ function createArcade(globe, O) {
       steer(dt, !!A.game.chase);
       if (K.hits.pause) A.paused = !A.paused;
       if (!A.paused) for (let n = 0; n < (A.fast || 1) && !A.game.over(A.st); n++) A.game.update(A.st, Math.min(dt, 0.05), K);
-      A.game.draw(A.st, K);
+      A.game.draw(A.st, K); caption(dt);
       if (A.intro > 0 && !A.paused) {                  /* which stage this is, for a moment */
         A.intro -= dt; const y = K.H * 0.24; K.text('STAGE ' + A.lv.k, K.W / 2, y, { a: 'c', s: u + 3, c: A.lv.boss ? '#ffd76a' : '#fff' });
         if (A.lv.boss) K.text(A.lv.last ? 'THE LAST ONE' : 'A HARD ONE', K.W / 2, y + 9 * (u + 3), { a: 'c', s: u, c: '#ffd76a' });
       }
       if (A.paused) card([['PAUSED', '#ffe7b5', u + 1], ['P TO GO ON', '#7fe0ff', u]]);
       if (A.game.over(A.st)) finish();
-    } else if (A.phase === 'clear') {                  /* a stage is cleared: what it brought, and on to the next */
-      steer(dt); A.game.draw(A.st, K); K.dim(0.45);
-      const nx = A.lv.k + 1, tenth = A.lv.k % 10 === 0, rows = [['STAGE ' + A.lv.k + ' CLEAR', '#7dff9b', u + 2], ['+' + fmt(A.gain) + (A.lv.mul > 1 ? '  (×' + A.lv.mul.toFixed(2) + ')' : ''), '#fff', u + 1], ['TOTAL ' + fmt(A.prog.s), '#ffd76a', u]];
-      if (tenth) rows.push(['PRIZE ' + Math.round(prizeShare(A.place) * 100) + '%', '#b98cff', u]);
-      const away = !!A.next && store.trip !== false;                      /* what SPACE does: fly on, or stay for the next stage */
+    } else if (A.phase === 'clear') {                  /* a stage is cleared: what it brought, the souvenir, a card about the climate here, and on to the next */
+      steer(dt); A.game.draw(A.st, K); K.dim(0.5);
+      const nx = A.lv.k + 1, gift = ARC_GIFTS[A.gift], rows = [['STAGE ' + A.lv.k + ' CLEAR', '#7dff9b', u + 2], ['+' + fmt(A.gain) + (A.lv.mul > 1 ? '  (×' + A.lv.mul.toFixed(2) + ')' : ''), '#fff', u + 1], ['TOTAL ' + fmt(A.prog.s), '#ffd76a', u]];
+      if (gift) rows.push(['SOUVENIR ' + A.lv.k + '/' + (A.lv.n - 1) + ': ' + gift.name, '#b98cff', small]);
+      const away = !!A.next && store.trip === true;                       /* what SPACE does: stay for the next stage, or fly on */
       rows.push(A.asked ? ['YOUR NAME FOR THE BOARDS?', '#7fe0ff', small] : [blink ? (coarse ? 'TAP: ' : 'SPACE: ') + (away ? 'FLY ON' : 'STAGE ' + nx) : ' ', '#7fe0ff', small]);
-      const yb = card(rows, K.H * 0.16);
-      if (tenth) { const def = prizeOf(A.place), ps = Math.max(u, Math.floor(Math.min(K.H - yb - 80, K.H * 0.3, K.W * 0.5) / def.rows.length)); drawPrize(def, K.W / 2, yb + 20 + def.rows.length * ps / 2, ps, prizeShare(A.place)); }
-      if (!A.asked && ((A.t > 0.5 && go) || A.t > (away ? 6 : tenth ? 5 : 3.5))) { if (away) flyOn(A.place); else stage(); }
+      const yb = card(rows, Math.max(K.top - 6 * u, K.H * 0.09));
+      if (gift && !A.asked) {                          /* the souvenir itself, as large as the room above the card about the climate allows */
+        const room = (A.factTop == null ? K.H - 80 : A.factTop) - yb - 22, ps = Math.min(u * 4, Math.floor(Math.min(room, K.W * 0.45) / 11));
+        if (ps >= 2) { const gy = yb + 12 + 5.5 * ps; drawPrize(gift, K.W / 2, gy, ps, 1); if (A.tick % 11 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * 13 * ps, gy + (Math.random() - 0.5) * 11 * ps, ['#b98cff', '#fff', '#ffd84d'], 2, 70); }
+      }
+      if (!A.asked && ((A.t > 0.5 && go) || A.t > 9)) { if (away) flyOn(A.place); else stage(); }
     } else {                                           /* over: the stage failed and can be tried again. final: the last stage is cleared */
       steer(dt); A.game.draw(A.st, K); K.dim(0.55);
       const fin = A.phase === 'final', t = boardOf(A.place.id), me = store.name || 'PLAYER';
       const rows = fin ? [['ALL ' + A.lv.n + ' STAGES CLEAR', '#ffd76a', u + 2], ['TOTAL ' + fmt(A.prog.s), '#fff', u + 1], ['YOU WON: ' + prizeOf(A.place).name, '#b98cff', u]] : [['STAGE ' + A.lv.k + ' FAILED', '#ff6b6b', u + 2], ['TOTAL ' + fmt(A.prog.s) + '   STAGE ' + A.lv.k + '/' + A.lv.n, '#fff', u]];
+      let onward = false;
       if (A.asked) rows.push(['YOUR NAME?', '#7fe0ff', u]);
       else {
         t.slice(0, fin ? 3 : 5).forEach(function (e, i) { rows.push([(i + 1) + '. @' + (K.narrow && e.n.length > 12 ? e.n.slice(0, 11) + '..' : e.n) + '  ' + fmt(e.s) + (K.narrow ? '' : '  ST ' + e.g), e.n === me ? '#ffd76a' : '#cfe0f5', small]); });
-        rows.push([blink ? (fin ? 'ESC: LEAVE' : coarse ? 'TAP: TRY AGAIN' : 'SPACE: TRY AGAIN   ESC: LEAVE') : ' ', '#7fe0ff', small]);
+        rows.push([blink ? (fin ? (A.next ? (coarse ? 'TAP: FLY ON' : 'SPACE: FLY ON   ESC: LEAVE') : 'ESC: LEAVE') : coarse ? 'TAP: TRY AGAIN' : 'SPACE: TRY AGAIN   ESC: LEAVE') : ' ', '#7fe0ff', small]);
         if (!fin && A.t > 0.8 && go) { stage(); K.hits = {}; K.ptr.tap = false; }
+        else if (fin && A.next && A.t > 1.5 && go) onward = true;        /* the ladder is done: on to the next place */
       }
-      const yb = A.phase === 'play' ? 0 : card(rows, K.H * (fin ? 0.1 : 0.14));
-      if (fin && A.phase === 'final') { const def = prizeOf(A.place), ps = Math.max(u, Math.floor(Math.min(K.H - yb - 90, K.W * 0.5) / def.rows.length)); drawPrize(def, K.W / 2, yb + 16 + def.rows.length * ps / 2, ps, 1); if (A.tick % 9 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * def.rows[0].length * ps, yb + 16 + Math.random() * def.rows.length * ps, ['#ffd84d', '#fff', '#b98cff'], 3, 90); }
+      const yb = A.phase === 'play' ? 0 : card(rows, K.H * (fin ? 0.08 : 0.14));
+      if (fin && A.phase === 'final') {                /* the prize of the place, and under it every souvenir of the ladder */
+        const def = prizeOf(A.place), ss = Math.max(1, Math.min(u, Math.floor((K.W - 40) / ((A.lv.n - 1) * 13)))), ps = Math.max(u, Math.floor(Math.min(K.H - yb - 100 - 16 * ss, K.W * 0.5) / def.rows.length)), py = yb + 14 + def.rows.length * ps / 2;
+        drawPrize(def, K.W / 2, py, ps, 1); if (K.H - yb > 150 + def.rows.length * ps) shelf(A.place, K.W / 2, yb + 24 + def.rows.length * ps, ss);
+        if (A.tick % 9 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * def.rows[0].length * ps, yb + 14 + Math.random() * def.rows.length * ps, ['#ffd84d', '#fff', '#b98cff'], 3, 90);
+      }
+      if (onward) { flyOn(A.place); return; }
     }
     drawParts(dt);
     if (pads.length) { pads.forEach(function (p) { ctx.globalAlpha = K.keys[p[0]] ? 0.75 : 0.4; ctx.fillStyle = '#0b1322'; ctx.beginPath(); ctx.arc(p[1], p[2], p[3], 0, 6.283); ctx.fill(); ctx.globalAlpha = 0.9; K.text(p[4], p[1], p[2] - 3.5 * (u + 1), { a: 'c', c: '#ffe7b5', s: u + 1, sh: null }); }); ctx.globalAlpha = 1; }
@@ -558,16 +643,18 @@ function createArcade(globe, O) {
       K.text('CLIMATE CRISIS GLOBE', W / 2, 96, { a: 'c', s: 5, c: '#9fb6d4' }); K.text('ARCADE', W / 2, 150, { a: 'c', s: 9, c: '#ffe7b5' });
       const nm = pl.name || 'SOMEWHERE ON EARTH', plain = arcPlain(nm.toUpperCase()); let sc = 12; while (sc > 4 && K.width(plain ? nm.toUpperCase() : nm, sc) > W - 180) sc--;
       K.text(nm, W / 2, 268, { a: 'c', s: sc, c: '#fff' }); K.text(pl.game, W / 2, 268 + sc * 9 + 26, { a: 'c', s: 6, c: '#7fe0ff' });
-      const ps = Math.floor(400 / Math.max(def.rows.length, def.rows[0].length)); drawPrize(def, W / 2, 676, ps, sh);
-      K.text(done ? def.name : 'PRIZE ' + Math.round(sh * 100) + '%', W / 2, 906, { a: 'c', s: 5, c: '#b98cff' });
-      K.text(done ? 'ALL ' + pl.n + ' STAGES CLEAR' : 'STAGE ' + (p.hg || 0) + ' OF ' + pl.n, W / 2, 972, { a: 'c', s: 8, c: done ? '#ffd76a' : '#7dff9b' });
-      K.text('SCORE ' + fmt(p.hs || 0), W / 2, 1058, { a: 'c', s: 10, c: '#fff' });
-      if (store.name) { let ns = 7; while (ns > 3 && K.width(arcPlain(('@' + store.name).toUpperCase()) ? ('@' + store.name).toUpperCase() : '@' + store.name, ns) > W - 180) ns--; K.text('@' + store.name, W / 2, 1158, { a: 'c', s: ns, c: '#ffd76a' }); }
+      const ps = Math.floor(272 / Math.max(def.rows.length, def.rows[0].length)); drawPrize(def, W / 2, 586, ps, sh);
+      K.text(done ? def.name : 'PRIZE ' + Math.round(sh * 100) + '%', W / 2, 738, { a: 'c', s: 4, c: '#b98cff' });
+      const yy = shelf(pl, W / 2, pl.n - 1 > 10 ? 786 : 822, 6, 10);                 /* the souvenirs of the ladder: those won in colour */
+      K.text('SOUVENIRS ' + giftsOf(pl) + '/' + (pl.n - 1), W / 2, pl.n - 1 > 10 ? 944 : 906, { a: 'c', s: 3, c: '#b98cff' });
+      K.text(done ? 'ALL ' + pl.n + ' STAGES CLEAR' : 'STAGE ' + (p.hg || 0) + ' OF ' + pl.n, W / 2, 984, { a: 'c', s: 7, c: done ? '#ffd76a' : '#7dff9b' });
+      K.text('SCORE ' + fmt(p.hs || 0), W / 2, 1052, { a: 'c', s: 10, c: '#fff' });
+      if (store.name) { let ns = 7; while (ns > 3 && K.width(arcPlain(('@' + store.name).toUpperCase()) ? ('@' + store.name).toUpperCase() : '@' + store.name, ns) > W - 180) ns--; K.text('@' + store.name, W / 2, 1146, { a: 'c', s: ns, c: '#ffd76a' }); }
       K.text('CLIMATE.SESU.AI', W / 2, 1218, { a: 'c', s: 5, c: '#9fb6d4' }); K.text('#' + pl.tag.toUpperCase(), W / 2, 1262, { a: 'c', s: 3, c: '#7f93b3' });
     } finally { pen = ctx; }
     return c;
   }
-  function cardKey(pl) { const p = store.places[pl.id] || {}; return pl.id + '|' + (p.hs || 0) + '|' + (p.hg || 0) + '|' + (p.done || 0) + '|' + store.name; }
+  function cardKey(pl) { const p = store.places[pl.id] || {}; return pl.id + '|' + (p.hs || 0) + '|' + (p.hg || 0) + '|' + (p.k || 0) + '|' + (p.done || 0) + '|' + store.name; }
   function makeCard(pl, then) {                       /* the card is made ahead of the press on SHARE, so that the share sheet can open at once */
     const key = cardKey(pl); if (A.card && A.card.key === key) { if (then) then(A.card); return; }
     const p = store.places[pl.id] || {}, cap = arcCaption({ done: !!p.done, k: p.hg || 0, n: pl.n, game: pl.game, place: pl.name, s: p.hs || 0, name: store.name, tag: pl.tag, url: SITE + '?play=' + encodeURIComponent(pl.listed === false ? pl.gid + '@' + pl.lon.toFixed(4) + ',' + pl.lat.toFixed(4) : pl.id) });
@@ -662,7 +749,7 @@ function createArcade(globe, O) {
       b.appendChild(el('span', null, pl.game + ' · ' + p.name)); b.appendChild(el('b', null, pr && pr.done && pr.k > pl.n ? 'ALL ' + pl.n : pr && pr.k > 1 ? 'ST ' + pr.k + '/' + pl.n : '▶'));
       b.addEventListener('click', function () { go(p); }); bd.setAttribute('aria-label', 'Board of ' + p.name); bd.addEventListener('click', function () { openBoard(pl); }); row.appendChild(b); row.appendChild(bd); box.appendChild(row);
     });
-    const note = el('p', 'arc-note', 'Every place has a ladder of 100 to 200 stages, each harder than the last; the stage you reached is kept in this browser. After a cleared stage you can stay for the next one or fly on to the nearest place, and a card says something about the climate there. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
+    const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and the prize of the place with the last. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
     if (store.name) {                                /* another name: the lines already on the boards of this browser go with it */
       const ch = el('button', 'arc-btn', 'Change name'); ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
     }
@@ -672,5 +759,5 @@ function createArcade(globe, O) {
 
   K.icons = ICON;                                    /* games2.js adds the coins of its games */
   const ARC = arcadeGames(K, A);
-  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, drawCard: drawCard, flyOn: flyOn, trip: trip };
+  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, drawCard: drawCard, flyOn: flyOn, trip: trip, giftsOf: giftsOf };
 }

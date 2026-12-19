@@ -7,10 +7,25 @@
    the other cards about the world. A card about the whole world says so in its kicker.
 
    climateFacts(d) takes those figures and returns [{ id, k, t, s, g }]: t is a list of strings and [bold] parts; g is the group of the
-   card: 0 about the place, 1 about the world but close to home here, 2 about the world. */
+   card: 0 about the place, 1 about the world but close to home here, 2 about the world.
+
+   climateTag(d) makes, from the same figures, the two short lines that stand under the player while a stage is played. */
+function factNum(v, n) { if (!isFinite(v)) return '–'; const s = Math.abs(v).toFixed(n == null ? 1 : n); return (v < 0 && +s !== 0 ? '−' : '') + s; }
+function factSigned(v, n) { const s = factNum(v, n); return v >= 0 || s.charAt(0) !== '−' ? '+' + s : s; }
+/* Two lines: where this is and how much it has warmed; and the one thing that says most about the climate of this place. Which thing that is,
+   the page has already decided for its own first view (d.focus): the sea for small islands and reef coasts, the sea ice for the far north,
+   the rain where the land dries, and everywhere else the heat to come. A line about the whole world or the Arctic says so. */
+function climateTag(d) {
+  if (!d || !isFinite(d.fac) || !isFinite(d.T)) return null;
+  const a = (d.region || 'Open ocean') + ': ' + factSigned(d.fac * d.T, 1) + ' °C since 1850–1900'; let b;
+  if (d.focus === 'coast' && d.sl) b = 'Global sea level +' + factNum(d.sl.now, 0) + ' cm; by 2100 +' + factNum(d.sl.lo, 0) + ' to +' + factNum(d.sl.hi, 0) + ' cm';
+  else if (d.focus === 'north' && d.ice) b = d.ice.y22 ? 'Ice-free Arctic Septembers from ' + d.ice.y22 + ' on the trend' : 'Arctic sea ice in September: ' + factNum(d.ice.now, 1) + ' M km² now';
+  else if (d.focus === 'dry' && isFinite(d.pr) && isFinite(d.T2100t)) b = 'Rainfall by 2100 on the current trend: ' + factSigned(d.pr * d.T2100t, 0) + '%';
+  else b = isFinite(d.T2100t) ? 'By 2100 on the current trend: ' + factSigned(d.fac * d.T2100t, 1) + ' °C' : '';
+  return { a: a, b: b };
+}
 function climateFacts(d) {
-  const num = function (v, n) { if (!isFinite(v)) return '–'; const s = Math.abs(v).toFixed(n == null ? 1 : n); return (v < 0 && +s !== 0 ? '−' : '') + s; };
-  const signed = function (v, n) { const s = num(v, n); return v >= 0 || s.charAt(0) !== '−' ? '+' + s : s; };
+  const num = factNum, signed = factSigned;
   const out = [], HERE = 'CLIMATE HERE · ' + (d.region ? String(d.region).toUpperCase() : 'OPEN OCEAN'), WORLD = 'CLIMATE · THE WHOLE WORLD';
   const add = function (id, k, t, s, g) { out.push({ id: id, k: k, t: t, s: s, g: g | 0 }); };
   const MODEL = 'CMIP6 regional pattern (IPCC WGI Atlas) × this site’s FaIR ensemble', T = d.T;
