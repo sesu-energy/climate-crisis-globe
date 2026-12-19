@@ -25,5 +25,6 @@ function findPlaces(q, places, cities, n, title) {
     if (out.some(function (r) { return r.id === p.id; }) || findKm(town.lon, town.lat, p.lon, p.lat) > 45) return; out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, s: town.s - 1 - findKm(town.lon, town.lat, p.lon, p.lat) / 100 });
   });
   out.sort(function (a, b) { return b.s - a.s || (a.name < b.name ? -1 : 1); });
+  if (out.length && out[0].s >= 58) return out.filter(function (r) { return r.s >= 45; }).slice(0, n);      /* where something answers well, what only holds the letters somewhere inside a word is left out */
   return out.slice(0, n);
 }
