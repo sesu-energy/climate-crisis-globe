@@ -4,6 +4,7 @@
   python3 build.py                      private working build into dist/
   python3 build.py --public --out docs --site-url https://climate.sesu.ai/
   python3 build.py --public --preview --out docs/next     preview page that loads its data and images from the live site's folders
+  ... --api https://ccg-arcade.jazzson.workers.dev        with the shared boards of the arcade (the service in server/)
 
 --copy-assets also copies docs/data and docs/img into the output folder, for a self-contained local build.
 
@@ -15,6 +16,7 @@ H = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
 ap.add_argument('--public', action='store_true'); ap.add_argument('--out', default='dist'); ap.add_argument('--site-url', default='https://climate.sesu.ai/')
 ap.add_argument('--preview', action='store_true'); ap.add_argument('--copy-assets', action='store_true')
+ap.add_argument('--api', default='')              # the address of the arcade's board service (server/); without it boards stay in the browser
 args = ap.parse_args()
 src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
@@ -27,6 +29,10 @@ else:
     html = re.sub(r'<!--PUBLIC:.*?:PUBLIC-->\n?', '', html, flags=re.S)
     app = app.replace('/*PRIVATE*/ ', '')
 assert 'PUBLIC:' not in html and '{{SITE_URL}}' not in html and '/*PRIVATE*/' not in app
+assert app.count("let ARC_API = '';") == 1
+if args.api:
+    assert re.match(r'^https://[A-Za-z0-9.-]+$', args.api), 'the board service is given as https://host, without a path'
+    app = app.replace("let ARC_API = '';", "let ARC_API = '" + args.api + "';")
 if args.preview:                                  # a page one folder down: noindex, and data and images from the folder above
     assert app.count("const AP = '';") == 1
     app = app.replace("const AP = '';", "const AP = '../';")

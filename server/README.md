@@ -3,8 +3,9 @@
 Without this service every place of the arcade has a board that lives in one browser. With it, the fifty best lines of a place
 are shared by everyone who plays: a name, a total, the stage reached and one line of words.
 
-It is one Cloudflare Worker (`worker.js`) over one D1 database (`schema.sql`). It is not deployed yet: deploying it needs the
-owner's own Cloudflare login.
+It is one Cloudflare Worker (`worker.js`) over one D1 database (`schema.sql`). Since 19 December 2026 it runs at
+`https://ccg-arcade.jazzson.workers.dev` (Worker `ccg-arcade` and database `ccg-arcade` in the owner's Cloudflare account). The
+preview page (`/next/`) uses it; the live page does not yet, and keeps its boards in the browser.
 
 ## What it does
 
@@ -32,23 +33,28 @@ carries some tens of thousands of new lines a day.
 
 ## Deploying it
 
-The database exists already (ccg-arcade, in the owner's Cloudflare account, with the tables of `schema.sql`; its id is in
-`wrangler.toml`). What is left is the Worker itself:
+The Worker was first put up through the Cloudflare dashboard: a Worker named `ccg-arcade`, the code of `worker.js` pasted into
+its editor, the database bound as `DB`, stored logs turned off. The code that runs was then read back from Cloudflare and
+compared with `worker.js` (commit 40f6e9c): the same, sign for sign. `wrangler.toml` states the same settings, so a later
+change can go up either way:
 
 ```sh
 npm install -g wrangler
 wrangler login                                   # the owner's own Cloudflare account
 cd server
-wrangler deploy                                  # prints the address, https://ccg-arcade.<account>.workers.dev
+wrangler deploy                                  # https://ccg-arcade.jazzson.workers.dev
 wrangler secret put SALT                         # a long random text; set it before the site sends visitors here
 wrangler secret put ADMIN_KEY                    # optional: a long random text, needed to take a line off a board
 ```
 
-The service runs without either secret. `SALT` only salts the daily counts and can be set or changed at any time; names on the
-boards do not depend on it. Without `ADMIN_KEY` nothing can be taken off through the service (the keeper can still delete a row
-in the database).
+The service runs without either secret (neither is set yet). `SALT` only salts the daily counts and can be set or changed at
+any time; names on the boards do not depend on it. Without `ADMIN_KEY` nothing can be taken off through the service (the keeper
+can still delete a row in the database).
 
-Then put that address in `src/app.js` (`ARC_API`), build and publish the site. A route such as `arcade.sesu.ai` can be set
+No logs are stored. Cloudflare's invocation logs keep the headers of every request, and with them visitors' addresses, so they
+are off; to look into a fault, the live log view of the dashboard shows requests as they come.
+
+The page takes the address at build time: `python3 build.py --public --api https://ccg-arcade.jazzson.workers.dev ...`. A route such as `arcade.sesu.ai` can be set
 in the Cloudflare dashboard instead of the workers.dev address. Since names and lines written by visitors are then shown to
 everyone, the site should say so where the board asks for them (it does) and in its notes on data.
 
