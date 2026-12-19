@@ -756,10 +756,15 @@ function streetKit() {
   /* ---- one pass over a data tile: sort its features into the groups the style draws, and collect its names ---- */
   const ROAD = { motorway: 7, trunk: 6, primary: 5, secondary: 4, tertiary: 3, minor: 2, busway: 2, raceway: 2, service: 1, track: 0, path: 0 };
   const GREEN = { wood: 1, grass: 1, wetland: 1 }, GREENUSE = { cemetery: 1, pitch: 1, playground: 1, zoo: 1 }, INST = { school: 1, university: 1, college: 1, hospital: 1, kindergarten: 1, library: 1 };
+  /* Landmarks: a point of interest whose name the map carries in many languages is a place the world knows. These kinds may be named
+     as landmarks; the second list may also lend their fame to the building they stand in, which is then drawn in a warmer colour. */
+  const LMARK = { attraction: 1, castle: 1, monument: 1, museum: 1, town_hall: 1, stadium: 1, zoo: 1, theme_park: 1, park: 1, place_of_worship: 1, theatre: 1, art_gallery: 1, college: 1, library: 1,
+    railway: 1, aerialway: 1, harbor: 1, cemetery: 1, cinema: 1, garden: 1, aquarium: 1, lodging: 1, hospital: 1 };
+  const LBUILD = { attraction: 1, castle: 1, monument: 1, museum: 1, town_hall: 1, stadium: 1, place_of_worship: 1, theatre: 1, art_gallery: 1, library: 1, cinema: 1, aquarium: 1, lodging: 1, railway: 1 };
   function emptyTile(z, x, y) {
     return { z: z, x: x, y: y, u8: null, park: [], green: [], sand: [], ice: [], inst: [], water: [], ww: [[], []], apron: [], air: [[], []], ped: [], pier: [],
       bld: [[], [], [], []], road: [[], [], [], [], [], [], [], []], tun: [[], [], [], [], [], [], [], []], rail: [], tram: [], ferry: [], count: 0,
-      labels: { place: [], road: [], poi: [], water: [] } };
+      marks: [], labels: { place: [], road: [], poi: [], water: [], lm: [] } };
   }
   function prepare(u8, z, x, y, lang) {
     const T = emptyTile(z, x, y); let L;
@@ -798,7 +803,15 @@ function streetKit() {
     const LB = T.labels;
     each('place', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.place.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), +p.rank || 99]); });
     each('aerodrome_label', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.place.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, 'airport', 2]); });
-    each('poi', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p), r = +p.rank || 99; if (s && r <= 60 && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, String(p.class || ''), r]); });
+    each('poi', function (lay, F, p) {
+      const q = F.type === 1 ? first(F) : null, s = name(p); if (!s || !q) return;
+      const r = +p.rank || 99, c = String(p.class || ''), sub = String(p.subclass || ''), own = inside(lay, q), fx = q[0] / lay.extent, fy = q[1] / lay.extent;
+      if (own && r <= 60) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s, c, r, 0, fx, fy]);   /* [5]: the height of the roof it stands under, known once the footprints are */
+      let fame = 0; for (const k in p) if (k.charCodeAt(4) === 58 && k.slice(0, 5) === 'name:' && k !== 'name:latin' && k !== 'name:nonlatin') fame++;
+      if (fame >= 3 && (LMARK[c] || (c === 'grocery' && sub === 'marketplace')) && fx > -0.02 && fy > -0.02 && fx < 1.02 && fy < 1.02)
+        T.marks.push({ x: fx, y: fy, own: own, name: s, fame: fame, lon: lonOf(lay, q[0]), lat: latOf(lay, q[1]), label: null,
+          build: fame >= 10 && !!LBUILD[c] && !(c === 'railway' && sub !== 'station') && !(c === 'art_gallery' && sub === 'artwork') });
+    });
     each('mountain_peak', function (lay, F, p) { const q = F.type === 1 ? first(F) : null, s = name(p); if (s && inside(lay, q)) LB.poi.push([lonOf(lay, q[0]), latOf(lay, q[1]), s + (p.ele ? ' ' + Math.round(+p.ele).toLocaleString('en-US') + ' m' : ''), 'peak', Math.min(5, +p.rank || 5)]); });
     each('water_name', function (lay, F, p) {
       const s = name(p); if (!s) return; let q = null;
@@ -823,6 +836,9 @@ function streetKit() {
     });
     LB.place.sort(function (a, b) { return a[4] - b[4]; }); LB.place.length = Math.min(LB.place.length, 70);
     LB.poi.sort(function (a, b) { return a[4] - b[4]; }); LB.poi.length = Math.min(LB.poi.length, 400);
+    /* the tile's landmarks, the best known first: [lon, lat, name, fame, height of the roof to stand on] */
+    const known = {}; T.marks.sort(function (a, b) { return b.fame - a.fame; });
+    T.marks.forEach(function (m) { if (m.own && !known[m.name] && LB.lm.length < 40) { known[m.name] = 1; m.label = [m.lon, m.lat, m.name, m.fame, 0]; LB.lm.push(m.label); } });
     LB.water.length = Math.min(LB.water.length, 24);
     LB.road.sort(function (a, b) { return b[1] - a[1] || b[8] - a[8]; });
     const seen = {}; LB.road = LB.road.filter(function (r) { seen[r[0]] = (seen[r[0]] || 0) + 1; return seen[r[0]] <= 2; }).slice(0, 150);
@@ -1005,14 +1021,22 @@ function streetKit() {
     }
     return out;
   }
+  function inRing(R, x, y) {                        /* is the point inside the ring (flat x, y) */
+    let c = false;
+    for (let i = 0, n = R.length, j = n - 2; i < n; j = i, i += 2) { const yi = R[i + 1], yj = R[j + 1]; if ((yi > y) !== (yj > y) && x < (R[j] - R[i]) * (y - yi) / (yj - yi) + R[i]) c = !c; }
+    return c;
+  }
+  function inOuter(p, x, y) { return x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1 && inRing(p.r[0], x, y); }
+  function inPoly(p, x, y) { if (!inOuter(p, x, y)) return false; for (let k = 1; k < p.r.length; k++) if (inRing(p.r[k], x, y)) return false; return true; }
   /* The building footprints of a data tile as polygons with holes, each with its heights. A building on the edge of two tiles
-     belongs to the one that holds its centre. The tallest ones, within a budget of points, form the tile's skyline. */
-  function footprints(T, budget) {
-    if (T.fp && T.fpBudget === budget) return T.fp;
-    const out = [];
+     belongs to the one that holds its centre (own). The buildings that hold a landmark are marked, with all their parts, and the
+     tile's names learn the height of the roof they stand under. */
+  function footprints(T) {
+    if (T.fp) return T.fp;
+    const out = [], hid = []; let e = 4096; T.skyBudget = 0;
     if (T.u8) for (let h = 0; h < 4; h++) for (let i = 0; i < T.bld[h].length; i++) {
-      const it = T.bld[h][i]; if (it.hide || !(it.h > it.mh) || it.h < 2) continue;
-      const rings = ringsOf(T.u8, it.g); let cur = null, s0 = 0;
+      const it = T.bld[h][i]; if (!it.hide && (!(it.h > it.mh) || it.h < 2)) continue;
+      const rings = ringsOf(T.u8, it.g); let cur = null, s0 = 0; e = it.e;
       for (let r = 0; r < rings.length; r++) {
         const R = rings[r]; let n = R.length; if (n >= 4 && R[0] === R[n - 2] && R[1] === R[n - 1]) { R.length = n - 2; n -= 2; }
         if (n < 6) continue;
@@ -1021,20 +1045,43 @@ function streetKit() {
         if ((a > 0 ? 1 : -1) === s0) {
           let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let k = 0; k < n; k += 2) { if (R[k] < x0) x0 = R[k]; if (R[k] > x1) x1 = R[k]; if (R[k + 1] < y0) y0 = R[k + 1]; if (R[k + 1] > y1) y1 = R[k + 1]; }
           const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-          if (Math.abs(a) < 12 || cx < 0 || cy < 0 || cx >= it.e || cy >= it.e) { cur = null; continue; }
-          cur = { r: [R], n: n / 2, h: it.h, mh: Math.max(0, it.mh), col: it.col, e: it.e, tall: false, cell: Math.min(3, Math.floor(cy / it.e * 4)) * 4 + Math.min(3, Math.floor(cx / it.e * 4)) };
-          out.push(cur);
+          if (Math.abs(a) < 12) { cur = null; continue; }
+          cur = { r: [R], n: n / 2, h: it.h, mh: Math.max(0, it.mh), col: it.col, e: it.e, x0: x0, y0: y0, x1: x1, y1: y1, cx: cx, cy: cy, lm: 0, tall: false,
+            own: cx >= 0 && cy >= 0 && cx < it.e && cy < it.e, cell: Math.max(0, Math.min(3, Math.floor(cy / it.e * 4))) * 4 + Math.max(0, Math.min(3, Math.floor(cx / it.e * 4))) };
+          (it.hide ? hid : out).push(cur);                               /* an outline that its parts replace is kept only to know which parts belong together */
         } else if (cur) { cur.r.push(R); cur.n += n / 2; }
       }
     }
-    const tall = out.filter(function (p) { return p.h >= 35; }).sort(function (a, b) { return b.h - a.h; });
+    const n = Math.pow(2, T.z);
+    for (let i = 0; i < T.marks.length; i++) {                           /* landmarks: the building the point stands in, and every part of it */
+      const m = T.marks[i]; if (!m.build) continue; const x = m.x * e, y = m.y * e; let best = null;
+      for (let k = 0; k < out.length; k++) { const p = out[k]; if (inOuter(p, x, y)) { if (p.lm < m.fame) p.lm = m.fame; if (!best || p.h > best.h) best = p; } }
+      for (let k = 0; k < hid.length; k++) {
+        const o = hid[k]; if (!inOuter(o, x, y)) continue;
+        for (let j = 0; j < out.length; j++) { const p = out[j]; if (inOuter(o, p.cx, p.cy)) { if (p.lm < m.fame) p.lm = m.fame; if (!best || p.h > best.h) best = p; } }
+      }
+      if (best && m.label) {                                             /* its name stands on the highest part */
+        m.label[4] = Math.round(best.h); m.roofed = true;
+        if (!inPoly(best, x, y)) { m.label[0] = (T.x + best.cx / e) / n * 360 - 180; m.label[1] = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + best.cy / e) / n))) * 180 / PI; }
+      }
+    }
+    const roof = function (fx, fy) { const x = fx * e, y = fy * e; let h = 0; for (let k = 0; k < out.length; k++) { const p = out[k]; if (p.h > h && inPoly(p, x, y)) h = p.h; } return Math.round(h); };
+    T.labels.poi.forEach(function (q) { if (q.length > 7) q[5] = roof(q[6], q[7]); });
+    T.marks.forEach(function (m) { if (m.label && !m.roofed) m.label[4] = roof(m.x, m.y); });
+    T.fp = out; return out;
+  }
+  /* The tile's skyline: its landmarks, then its tallest buildings, within a budget of points. */
+  function skyline(T, budget) {
+    const fp = footprints(T); if (T.skyBudget === budget) return fp;
+    const tall = []; for (let i = 0; i < fp.length; i++) { const p = fp[i]; p.tall = false; if (p.own && (p.lm || p.h >= 35)) tall.push(p); }
+    tall.sort(function (a, b) { return (b.lm ? 1e5 + b.lm : b.h) - (a.lm ? 1e5 + a.lm : a.h); });
     let used = 0; for (let i = 0; i < tall.length; i++) { used += tall[i].n * 5; if (used > budget) break; tall[i].tall = true; }
-    T.fp = out; T.fpBudget = budget; return out;
+    T.skyBudget = budget; return fp;
   }
   /* The triangles of one part of a tile: its skyline ('tall'), or every other building of one of its sixteen cells (0 to 15).
      Positions are east, north and up from the tile's centre, in Earth radii, so they stay exact in single precision. */
   function mesh(T, kind, budget) {
-    const list = footprints(T, budget).filter(function (p) { return kind === 'tall' ? p.tall : (!p.tall && p.cell === kind); });
+    const list = skyline(T, budget).filter(function (p) { return p.own && (kind === 'tall' ? p.tall : (!p.tall && p.cell === kind)); });
     let P = 0, H = 0; for (let i = 0; i < list.length; i++) { P += list[i].n; H += list[i].r.length - 1; }
     if (!P) return null;
     const RE = 6371008.8, n = Math.pow(2, T.z), lon0 = (T.x + 0.5) / n * 360 - 180, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + 0.5) / n)));
@@ -1050,7 +1097,8 @@ function streetKit() {
       }
       const zt = p.h / RE, zb = p.mh / RE, dm = Math.min(65535, Math.round(p.h * 10)); if (p.h > maxH) maxH = p.h;
       let cr = 0, cg = 0, cb = 0, ca = 0;
-      if (p.col && /^#[0-9a-fA-F]{6}$/.test(p.col)) { cr = parseInt(p.col.slice(1, 3), 16); cg = parseInt(p.col.slice(3, 5), 16); cb = parseInt(p.col.slice(5, 7), 16); ca = 255; }
+      if (p.col && /^#[0-9a-fA-F]{6}$/.test(p.col)) { cr = parseInt(p.col.slice(1, 3), 16); cg = parseInt(p.col.slice(3, 5), 16); cb = parseInt(p.col.slice(5, 7), 16); ca = 85; }
+      if (p.lm) ca += 170;                                               /* the fourth value says what the colour is: 85 a mapped colour, 170 a landmark, 255 both */
       const vert = function (j, z, nx, ny, nz, t) { pos[v * 3] = enu[j * 3]; pos[v * 3 + 1] = enu[j * 3 + 1]; pos[v * 3 + 2] = enu[j * 3 + 2] + z; nrm[v * 4] = nx; nrm[v * 4 + 1] = ny; nrm[v * 4 + 2] = nz; nrm[v * 4 + 3] = t; top[v] = dm; col[v * 4] = cr; col[v * 4 + 1] = cg; col[v * 4 + 2] = cb; col[v * 4 + 3] = ca; return v++; };
       let start = 0;
       for (let r = 0; r < p.r.length; r++) {                             /* walls: one rectangle per edge, facing away from the building */
@@ -1070,7 +1118,7 @@ function streetKit() {
     }
     return { pos: pos.slice(0, v * 3), nrm: nrm.slice(0, v * 4), top: top.slice(0, v), col: col.slice(0, v * 4), idx: idx.slice(0, q), lin: lin.slice(0, lq), count: list.length, maxH: maxH, lon0: lon0, lat0: lat0 * 180 / PI };
   }
-  return { readTile: readTile, props: props, box: box, polylines: polylines, prepare: prepare, emptyTile: emptyTile, render: render, earcut: earcut, footprints: footprints, mesh: mesh };
+  return { readTile: readTile, props: props, box: box, polylines: polylines, prepare: prepare, emptyTile: emptyTile, render: render, earcut: earcut, footprints: footprints, skyline: skyline, mesh: mesh };
 }
 
 /* The tile engine: fetches and keeps the data tiles, draws map tiles on request, and hands back their pixels and names.
@@ -1098,6 +1146,10 @@ function streetEngine(kit, post, makeCanvas) {
     }, function (e) { loading.delete(key); throw e; });
     loading.set(key, p); return p;
   }
+  function keep(T) {                                /* decoded footprints are large: only the latest tiles keep theirs */
+    const at = shaped.indexOf(T); if (at >= 0) shaped.splice(at, 1); shaped.push(T);
+    while (shaped.length > (cap > 20 ? 12 : 6)) shaped.shift().fp = null;
+  }
   function dataOf(zv, x, y) { const dz = Math.max(0, zv - 14), n = Math.pow(2, zv - dz), dx = Math.floor(x / Math.pow(2, dz)); return [zv - dz, ((dx % n) + n) % n, Math.floor(y / Math.pow(2, dz))]; }
   function need(j) { return j.t === 'mesh' ? [14, ((j.x % 16384) + 16384) % 16384, j.y] : dataOf(j.zv, j.x, j.y); }
   function pump() {
@@ -1111,9 +1163,7 @@ function streetEngine(kit, post, makeCanvas) {
       jobs.delete(job.id);
       const t0 = clock();
       if (job.t === 'mesh') {                                             /* buildings in three dimensions */
-        const g = kit.mesh(T, job.kind, job.budget);
-        const at = shaped.indexOf(T); if (at >= 0) shaped.splice(at, 1); shaped.push(T);
-        while (shaped.length > (cap > 20 ? 9 : 5)) shaped.shift().fp = null;   /* decoded footprints are large: only the latest tiles keep theirs */
+        const g = kit.mesh(T, job.kind, job.budget); keep(T);
         if (!g) post({ t: 'mesh', id: job.id, ok: true, empty: true });
         else post({ t: 'mesh', id: job.id, ok: true, pos: g.pos.buffer, nrm: g.nrm.buffer, top: g.top.buffer, col: g.col.buffer, idx: g.idx.buffer, lin: g.lin.buffer, count: g.count, maxH: g.maxH, lon0: g.lon0, lat0: g.lat0, ms: clock() - t0 },
           [g.pos.buffer, g.nrm.buffer, g.top.buffer, g.col.buffer, g.idx.buffer, g.lin.buffer]);
@@ -1140,7 +1190,10 @@ function streetEngine(kit, post, makeCanvas) {
     else if (m.t === 'cancel') jobs.delete(m.id);
     else if (m.t === 'labels') {
       if (!tpl) { post({ t: 'labels', key: m.key, ok: false }); return; }
-      getData(m.z, m.x, m.y).then(function (T) { post({ t: 'labels', key: m.key, ok: true, labels: T.labels }); }, function () { post({ t: 'labels', key: m.key, ok: false }); });
+      getData(m.z, m.x, m.y).then(function (T) {
+        if (T.z === 14 && T.u8) { try { kit.footprints(T); keep(T); } catch (e) {} }   /* names that stand on a roof need the buildings first */
+        post({ t: 'labels', key: m.key, ok: true, labels: T.labels });
+      }, function () { post({ t: 'labels', key: m.key, ok: false }); });
     }
   };
 }
@@ -2054,36 +2107,57 @@ function createGlobe(canvas, A, stageEl) {
   /* ---- names on the street map: places, roads and points of interest, drawn upright on a canvas over the globe ----
      The street engine hands over the names of each data tile; every frame the ones that fit the zoom are projected to the screen,
      the more important placed first, and the rest fade. Road names follow the road's direction on screen. */
-  const lab = { cv: A.labelCanvas || null, ctx: null, k: 1, tiles: new Map(), asked: new Set(), shown: new Map(), sprites: new Map(), cand: [], candKey: '', dirty: false, max: SMALL ? 22 : 46 };
+  const lab = { cv: A.labelCanvas || null, ctx: null, k: 1, tiles: new Map(), asked: new Set(), shown: new Map(), sprites: new Map(), cand: [], candKey: '', dirty: false, max: SMALL ? 22 : 46, lmMax: SMALL ? 8 : 16 };
   if (lab.cv) lab.ctx = lab.cv.getContext('2d');
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lab.sprites.clear(); });   /* names drawn before the page's font arrived are drawn again */
   const LFONT = '"IBM Plex Sans","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
-  const LSTYLE = { place1: ['600 15px ', '#f6f9ff'], place2: ['600 13px ', '#edf3ff'], road1: ['500 12px ', '#e3ecfa'], road2: ['500 11px ', '#b9c8de'], poi: ['500 11px ', '#a9c4e6'], water: ['italic 500 12px ', '#86b9ea'] };
+  const LSTYLE = { place1: ['600 15px ', '#f6f9ff'], place2: ['600 13px ', '#edf3ff'], road1: ['500 12px ', '#e3ecfa'], road2: ['500 11px ', '#b9c8de'], poi: ['500 11px ', '#a9c4e6'], water: ['italic 500 12px ', '#86b9ea'], lm: ['700 12.5px ', '#ffe7b5'] };
   const PLACE_Z = { city: [0, 13], town: [0, 14], suburb: [11, 15], quarter: [13, 16], neighbourhood: [15, 17], village: [12, 16], hamlet: [13, 16], isolated_dwelling: [14, 17], airport: [11, 15], island: [10, 15], islet: [13, 17] };
   const ROAD_Z = [17, 17, 15, 14, 13, 12, 12, 12];
-  function labelSprite(text, style, dot) {         /* a name is drawn once, with a dark halo, and then stamped */
+  function labelSprite(text, style, dot) {         /* a name is drawn once, with a dark halo, and then stamped. dot 1: a point above the name; dot 2: a landmark's pin below it */
     const key = style + '|' + text; let sp = lab.sprites.get(key); if (sp) return sp;
-    const st = LSTYLE[style], c = document.createElement('canvas'), x = c.getContext('2d'), k = lab.k;
-    x.font = st[0] + LFONT; const w = Math.ceil(x.measureText(text).width) + 10, h = dot ? 31 : 22, ty = dot ? 20 : 11;
+    const st = LSTYLE[style], c = document.createElement('canvas'), x = c.getContext('2d'), k = lab.k, pin = dot === 2;
+    x.font = st[0] + LFONT; const w = Math.ceil(x.measureText(text).width) + 10, h = pin ? 34 : dot ? 31 : 22, ty = pin ? 11 : dot ? 20 : 11;
     c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); x.scale(k, k); x.font = st[0] + LFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    if (dot) { x.beginPath(); x.arc(w / 2, 4.5, 2.4, 0, 6.2832); x.fillStyle = '#7fe0ff'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.stroke(); }
+    if (pin) {
+      x.lineCap = 'round'; x.beginPath(); x.moveTo(w / 2, 21); x.lineTo(w / 2, 28); x.lineWidth = 3.4; x.strokeStyle = 'rgba(6,11,20,0.85)'; x.stroke(); x.lineWidth = 1.4; x.strokeStyle = '#ffd98f'; x.stroke();
+      x.beginPath(); x.arc(w / 2, 29.5, 2.8, 0, 6.2832); x.fillStyle = '#ffcf70'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.stroke();
+    } else if (dot) { x.beginPath(); x.arc(w / 2, 4.5, 2.4, 0, 6.2832); x.fillStyle = '#7fe0ff'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.stroke(); }
     x.lineWidth = 3.2; x.strokeStyle = 'rgba(6,11,20,0.9)'; x.strokeText(text, w / 2, ty); x.fillStyle = st[1]; x.fillText(text, w / 2, ty);
-    sp = { c: c, w: w, h: h, ay: dot ? 4.5 : 11 }; lab.sprites.set(key, sp); if (lab.sprites.size > 500) lab.sprites.delete(lab.sprites.keys().next().value); return sp;
+    sp = { c: c, w: w, h: h, ay: pin ? 29.5 : dot ? 4.5 : 11 }; lab.sprites.set(key, sp); if (lab.sprites.size > 500) lab.sprites.delete(lab.sprites.keys().next().value); return sp;
+  }
+  function labelTile(z, x, y) {                    /* the names of a data tile, asked for once */
+    const k = z + '/' + x + '/' + y, T = lab.tiles.get(k); if (T) return T;
+    if (!lab.asked.has(k)) {
+      lab.asked.add(k);
+      street.svc.labels(z, x, y, function (L) { lab.asked.delete(k); if (L) { lab.tiles.set(k, L); if (lab.tiles.size > 60) lab.tiles.delete(lab.tiles.keys().next().value); } });
+    }
+    return null;
   }
   function labelCandidates(fine) {                 /* the names of the data tiles around the point in view that belong to this zoom, most important first */
-    const zd = Math.min(STREETS.dataZ, fine), n = Math.pow(2, zd), cx = Math.floor(mercX(((view.lon + 180) % 360 + 360) % 360 - 180) * n), cy = Math.floor(mercY(Math.max(-85, Math.min(85, view.lat))) * n);
-    const have = []; let key = fine + ':';
+    const zd = Math.min(STREETS.dataZ, fine), n = Math.pow(2, zd), wl = ((view.lon + 180) % 360 + 360) % 360 - 180, wy = mercY(Math.max(-85, Math.min(85, view.lat)));
+    const cx = Math.floor(mercX(wl) * n), cy = Math.floor(wy * n), have = []; let key = fine + ':';
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = wrapIdx(cx + dx, n), y = cy + dy; if (y < 0 || y >= n) continue;
-      const k = zd + '/' + x + '/' + y, T = lab.tiles.get(k);
-      if (T) { have.push(T); key += k + ' '; }
-      else if (!lab.asked.has(k)) {
-        lab.asked.add(k);
-        street.svc.labels(zd, x, y, function (L) { lab.asked.delete(k); if (L) { lab.tiles.set(k, L); if (lab.tiles.size > 60) lab.tiles.delete(lab.tiles.keys().next().value); } });
+      const T = labelTile(zd, x, y); if (T) { have.push(T); key += zd + '/' + x + '/' + y + ' '; }
+    }
+    /* landmarks come from the tiles the buildings come from, as soon as these stand: few from afar, more close by */
+    const marks = [], nL = fine <= 13 ? 3 : fine === 14 ? 5 : fine === 15 ? 9 : fine === 16 ? 16 : 30;
+    if (fine >= 13 && view.range < B3_ON && !A.noBuildings) {
+      const m = 16384, mx = Math.floor(mercX(wl) * m), my = Math.floor(wy * m); key += '|' + nL + ':';
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = wrapIdx(mx + dx, m), y = my + dy; if (y < 0 || y >= m) continue;
+        const T = labelTile(14, x, y); if (T && T.lm) { marks.push(T); key += x + '/' + y + ' '; }
       }
     }
     if (key === lab.candKey) return;
-    lab.candKey = key; const out = [];
+    lab.candKey = key; const out = [], named = {};
+    marks.forEach(function (T) {
+      for (let i = 0; i < T.lm.length && i < nL; i++) {
+        const q = T.lm[i]; named[q[2]] = 1;
+        out.push({ id: 'L' + q[2] + q[0].toFixed(4), text: q[2] + (q[4] >= 100 ? ' ' + q[4].toLocaleString('en-US') + ' m' : ''), name: q[2], style: 'lm', dot: 2, lm: true, lon: q[0], lat: q[1], h: q[4], tall: true, prio: -1 - q[3] * 0.001 });
+      }
+    });
     have.forEach(function (T) {
       T.place.forEach(function (q) { const zr = PLACE_Z[q[3]]; if (zr && fine >= zr[0] && fine <= zr[1]) out.push({ id: 'p' + q[2] + q[0].toFixed(4), text: q[2], style: q[3] === 'quarter' || q[3] === 'neighbourhood' || q[3] === 'hamlet' ? 'place2' : 'place1', lon: q[0], lat: q[1], prio: q[4] * 0.01 }); });
       T.water.forEach(function (q) { out.push({ id: 'w' + q[2] + q[0].toFixed(4), text: q[2], style: 'water', lon: q[0], lat: q[1], prio: 1.5 }); });
@@ -2092,13 +2166,16 @@ function createGlobe(canvas, A, stageEl) {
         const ab = Math.hypot((q[6] - q[4]) * Math.cos(q[3] * DEG), q[7] - q[5]) * 111195;
         out.push({ id: 'r' + q[0] + q[2].toFixed(4), text: q[0], style: q[1] >= 4 ? 'road1' : 'road2', lon: q[2], lat: q[3], prio: 1 + (7 - q[1]) * 0.1 - Math.min(0.09, q[8] / 1e5), road: [q[4], q[5], q[6], q[7], ab > 0 ? q[8] / ab : 1] });
       });
-      T.poi.forEach(function (q) { const pk = q[3] === 'peak'; if (pk ? fine >= 12 : (fine >= 15 && q[4] <= (fine === 15 ? 3 : fine === 16 ? 8 : 60))) out.push({ id: 'i' + q[2] + q[0].toFixed(4), text: q[2], style: 'poi', dot: true, lon: q[0], lat: q[1], prio: 2 + q[4] * 0.01 }); });
+      T.poi.forEach(function (q) {
+        const pk = q[3] === 'peak'; if (named[q[2]] || !(pk ? fine >= 12 : (fine >= 15 && q[4] <= (fine === 15 ? 3 : fine === 16 ? 8 : 60)))) return;
+        out.push({ id: 'i' + q[2] + q[0].toFixed(4), text: q[2], name: q[2], style: 'poi', dot: 1, lon: q[0], lat: q[1], h: q[5] || 0, tall: q[5] >= 35, prio: 2 + q[4] * 0.01 });
+      });
     });
     out.sort(function (a, b) { return a.prio - b.prio; }); lab.cand = out;
   }
   const lv = new THREE.Vector3(), lq = [0, 0];
-  function labelPoint(lon, lat, out) {              /* screen position of a point on the ground, false when it is over the horizon or off the canvas */
-    ll2v(lon, lat, 1, lv); if (lv.dot(camera.position) < 1) return false;
+  function labelPoint(lon, lat, out, r) {           /* screen position of a point on the ground (or, with r, above it), false when it is over the horizon or off the canvas */
+    ll2v(lon, lat, r || 1, lv); if (lv.dot(camera.position) < 1) return false;
     lv.project(camera); if (lv.z > 1 || lv.z < -1) return false;
     out[0] = (lv.x * 0.5 + 0.5) * width; out[1] = (-lv.y * 0.5 + 0.5) * height; return true;
   }
@@ -2109,9 +2186,11 @@ function createGlobe(canvas, A, stageEl) {
     lab.shown.forEach(function (e) { e.on = false; });
     if (on) {
       labelCandidates(fine);
-      const boxes = [], roadAt = {}; let count = 0;
+      const boxes = [], roadAt = {}, nameAt = {}; let count = 0, marks = 0;
       const place = function (c) {
-        if (count >= lab.max || !labelPoint(c.lon, c.lat, lq)) return;
+        if (count >= lab.max || (c.lm && marks >= lab.lmMax)) return;
+        /* a name that belongs to a building stands on its roof, and rises with it */
+        if (!labelPoint(c.lon, c.lat, lq, c.h ? 1 + c.h / 6371008.8 * roofRise(c.lon, c.lat, c.tall) : 1)) return;
         const x = lq[0], y = lq[1]; if (x < -40 || y < -20 || x > width + 40 || y > height + 20) return;
         const sp = labelSprite(c.text, c.style, c.dot); let ang = 0, hw = sp.w / 2, hh = 11;
         if (c.road) {
@@ -2122,10 +2201,12 @@ function createGlobe(canvas, A, stageEl) {
           const ca = Math.abs(Math.cos(ang)), sa = Math.abs(Math.sin(ang)); hw = ca * sp.w / 2 + sa * 11; hh = sa * sp.w / 2 + ca * 11;
           const prev = roadAt[c.text]; if (prev) for (let i = 0; i < prev.length; i += 2) if (Math.hypot(prev[i] - x, prev[i + 1] - y) < 260) return;
         }
-        const y0 = c.dot ? y - 6 : y - hh, y1 = c.dot ? y + 27 : y + hh;
+        if (c.name) { const prev = nameAt[c.name]; if (prev) for (let i = 0; i < prev.length; i += 2) if (Math.hypot(prev[i] - x, prev[i + 1] - y) < 320) return; }   /* one station, several lines: named once */
+        const y0 = c.dot === 2 ? y - 32 : c.dot ? y - 6 : y - hh, y1 = c.dot === 2 ? y + 4 : c.dot ? y + 27 : y + hh;
         for (let i = 0; i < boxes.length; i += 4) if (x - hw < boxes[i + 2] && x + hw > boxes[i] && y0 < boxes[i + 3] && y1 > boxes[i + 1]) return;
         boxes.push(x - hw - 3, y0 - 2, x + hw + 3, y1 + 2); count++;
         if (c.road) (roadAt[c.text] = roadAt[c.text] || []).push(x, y);
+        if (c.name) (nameAt[c.name] = nameAt[c.name] || []).push(x, y); if (c.lm) marks++;
         let e = lab.shown.get(c.id); if (!e) { e = { a: 0 }; lab.shown.set(c.id, e); }
         e.on = true; e.x = x; e.y = y; e.ang = ang; e.sp = sp;
       };
@@ -2150,20 +2231,23 @@ function createGlobe(canvas, A, stageEl) {
      triangles: the tile's skyline (its tallest buildings) for the tiles around the point in view, and, close to the ground, every
      other building of the cells near that point. A mesh is stored relative to the centre of its tile, like the ground patch, so
      it holds to millimetres; it rises from the map when it arrives and sinks back when the view pulls away. */
-  const B3_ON = 0.0021, B3_FULL = 0.0013, B3_NEAR = 0.0006;
-  const b3 = { items: new Map(), G: 0, tick: 0, jobs: 0, verts: 0, shown: 0 };
+  const B3_ON = 0.0021, B3_FULL = 0.0013, B3_NEAR = 0.00065, B3_JOBS = SMALL ? 2 : 4, B3_BUDGET = SMALL ? 16000 : 45000, B3_POINTS = SMALL ? 260000 : 1500000;
+  const b3 = { items: new Map(), G: 0, tick: 0, jobs: 0, verts: 0, shown: 0, queue: [], cellAvg: 9000, cells: 0 };
   const b3U = { uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() } };
   const b3Mat = new THREE.ShaderMaterial({
     uniforms: b3U, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     vertexShader: [
-      /* aN: the face normal (east, north, up) and 0 at the foot of a wall, 1 at its top; aTop: the building's height in decimetres; aCol: its mapped colour, if any */
+      /* aN: the face normal (east, north, up) and 0 at the foot of a wall, 1 at its top; aTop: the building's height in decimetres;
+         aCol: its mapped colour, and in the fourth value what it is: a third for a mapped colour, two thirds for a landmark, one for both */
       'attribute vec4 aN; attribute float aTop; attribute vec4 aCol; uniform vec3 uL; varying vec3 vC; varying float vD;',
       'void main(){',
       '  vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vD = length(mv.xyz);',
-      '  float top = aTop * 0.1, roof = step(0.5, aN.z);',
+      '  float top = aTop * 0.1, roof = step(0.5, aN.z), kind = aCol.a * 3.0, lm = step(1.5, kind), mapped = step(0.5, kind) * (1.0 - step(1.5, kind)) + step(2.5, kind);',
       '  vec3 base = mix(vec3(0.150, 0.215, 0.335), vec3(0.47, 0.63, 0.90), smoothstep(6.0, 170.0, top));',
-      '  if (aCol.a > 0.5) base = mix(base, aCol.rgb * 0.8 + 0.06, 0.5);',
-      '  float lit = mix(0.50 + 0.46 * max(dot(aN.xyz, uL), 0.0), 1.12, roof) * mix(mix(0.58, 1.0, aN.w), 1.0, roof);',
+      '  base = mix(base, aCol.rgb * 0.8 + 0.06, 0.5 * mapped);',
+      '  base = mix(base, vec3(1.0, 0.79, 0.50), 0.66 * lm) * (1.0 + 0.10 * lm);                     /* landmarks stand out in a warm light */',
+      '  float up = position.z * 6371008.8;                                                          /* metres above the ground: walls darken towards the street, upper parts do not */',
+      '  float lit = mix(0.50 + 0.46 * max(dot(aN.xyz, uL), 0.0), 1.12, roof) * mix(mix(0.58, 1.0, smoothstep(0.0, clamp(top * 0.6, 5.0, 48.0), up)), 1.0, roof);',
       '  vC = base * lit;',
       '}'].join('\n'),
     fragmentShader: ['uniform float uFog, uCamH; uniform vec3 uFogCol; varying vec3 vC; varying float vD;',
@@ -2187,57 +2271,74 @@ function createGlobe(canvas, A, stageEl) {
     const lo = m.lon0 * DEG, la = m.lat0 * DEG;                           /* axes east, north and up at the centre of the mesh's tile */
     it.C = ll2v(m.lon0, m.lat0, 1, new THREE.Vector3()); it.E = new THREE.Vector3(-Math.sin(lo), 0, -Math.cos(lo)); it.N = new THREE.Vector3(-Math.sin(la) * Math.cos(lo), Math.cos(la), Math.sin(la) * Math.sin(lo));
     it.mesh = mesh; it.line = line; it.verts = m.pos.byteLength / 12; it.maxH = m.maxH; b3.verts += it.verts; it.state = 2; it.grow = A.reduceMotion ? 1 : 0;
+    if (it.kind !== 'tall') { b3.cells++; b3.cellAvg += (it.verts - b3.cellAvg) / Math.min(b3.cells, 30); }
   }
   function dropBuilding(it) {
     if (it.job) { street.svc.cancel(it.job); it.job = 0; b3.jobs--; }
     if (it.mesh) { scene.remove(it.mesh); scene.remove(it.line); it.mesh.geometry.dispose(); it.line.geometry.dispose(); b3.verts -= it.verts; it.mesh = it.line = null; }
+    it.g = 0;
   }
   function requestBuilding(it) {
     it.state = 1; b3.jobs++;
-    it.job = street.svc.mesh(it.x, it.y, it.kind, SMALL ? 16000 : 45000, it.prio, function (m) {
+    it.job = street.svc.mesh(it.x, it.y, it.kind, B3_BUDGET, it.prio, function (m) {
       it.job = 0; b3.jobs--;
-      if (b3.items.get(it.key) !== it) return;                             /* forgotten while it was built */
-      if (!m) { it.fails = (it.fails || 0) + 1; it.state = it.fails >= 3 ? 3 : 0; it.retry = performance.now() + 8000 * it.fails; return; }   /* asked three times at most */
-      if (m.empty) { it.state = 3; return; }                               /* no buildings here */
-      addBuilding(it, m);
+      if (b3.items.get(it.key) === it) {                                   /* else: forgotten while it was built */
+        if (!m) { it.fails = (it.fails || 0) + 1; it.state = it.fails >= 3 ? 3 : 0; it.retry = performance.now() + 8000 * it.fails; }   /* asked three times at most */
+        else if (m.empty) it.state = 3;                                    /* no buildings here */
+        else addBuilding(it, m);
+      }
+      pumpBuildings();
     });
+  }
+  function pumpBuildings() {                        /* the nearest waiting part next, a few at a time */
+    const now = performance.now();
+    while (b3.jobs < B3_JOBS && b3.queue.length) { const it = b3.queue.shift(); if (it.state === 0 && now > it.retry && b3.items.get(it.key) === it) requestBuilding(it); }
   }
   const b3u = new THREE.Vector3();
   function updateBuildings(dt, now) {
     const svc = street.svc, on = !!svc && svc.ok && street.want && !street.down && !A.noBuildings;
     const goal = on ? smooth(B3_ON, B3_FULL, view.range) : 0; b3.tick++;
     b3.G = A.reduceMotion ? goal : b3.G + (goal - b3.G) * Math.min(1, dt * 7); if (Math.abs(goal - b3.G) < 0.002) b3.G = goal;   /* follows the distance; eases when the map is switched off or on */
-    if (b3.G > 0.001 && b3.tick % 6 === 0 && !(view.fly && view.fly.t < 0.82)) {
+    if (on && goal > 0 && b3.tick % 6 === 0 && !(view.fly && view.fly.t < 0.82)) {
       const n = 16384, ax = mercX(((view.lon + 180) % 360 + 360) % 360 - 180) * n, ay = mercY(Math.max(-85, Math.min(85, view.lat))) * n, tx = Math.floor(ax), ty = Math.floor(ay), want = [];
       /* skylines: the nine data tiles around the point in view (the four nearest on small screens) */
       const x0 = SMALL ? (ax - tx < 0.5 ? -1 : 0) : -1, x1 = SMALL ? x0 + 1 : 1, y0 = SMALL ? (ay - ty < 0.5 ? -1 : 0) : -1, y1 = SMALL ? y0 + 1 : 1;
       for (let dy = y0; dy <= y1; dy++) for (let dx = x0; dx <= x1; dx++) { const y = ty + dy; if (y >= 0 && y < n) want.push([wrapIdx(tx + dx, n), y, 'tall', 2 + Math.hypot(tx + dx + 0.5 - ax, y + 0.5 - ay)]); }
-      /* close to the ground: every other building, in the cells (a quarter of a tile across) within reach of the point in view */
+      /* close to the ground: every other building, cell by cell (a quarter of a tile across) outwards from the point in view,
+         as far as the reach and a budget of points allow; the reach stays inside the tiles of the skylines */
       if (view.range < B3_NEAR) {
-        const cellM = 2 * Math.PI * 6371008.8 * Math.cos(view.lat * DEG) / 65536, cx = ax * 4, cy = ay * 4;
-        const rad = Math.max(SMALL ? 300 : 420, Math.min(SMALL ? 520 : 900, view.range * 6371008.8 * 1.5)) * (0.55 + 0.45 * load) / cellM;
+        const cellM = 2 * Math.PI * 6371008.8 * Math.cos(view.lat * DEG) / 65536, cx = ax * 4, cy = ay * 4, cells = [];
+        const rad = SMALL ? Math.min(1.6, Math.max(300, Math.min(700, view.range * 6371008.8 * 1.5)) / cellM) : Math.min(4, Math.max(500, Math.min(2600, view.range * 6371008.8 * 2.4)) / cellM);
         for (let j = Math.floor(cy - rad); j <= Math.floor(cy + rad); j++) for (let i = Math.floor(cx - rad); i <= Math.floor(cx + rad); i++) {
           const d = Math.hypot(Math.max(i - cx, 0, cx - i - 1), Math.max(j - cy, 0, cy - j - 1)); if (j < 0 || j >= n * 4 || d > rad) continue;
-          want.push([wrapIdx(i >> 2, n), j >> 2, (j & 3) * 4 + (wrapIdx(i, n * 4) & 3), 2.6 + d]);
+          cells.push([wrapIdx(i >> 2, n), j >> 2, (j & 3) * 4 + (wrapIdx(i, n * 4) & 3), 2.6 + d]);
+        }
+        cells.sort(function (a, b) { return a[3] - b[3]; });
+        let sum = 0; const room = B3_POINTS * (0.45 + 0.55 * load);
+        for (let i = 0; i < cells.length; i++) {
+          const it = b3.items.get(cells[i][0] + '/' + cells[i][1] + '/' + cells[i][2]);
+          sum += it && it.mesh ? it.verts : it && it.state === 3 ? 0 : b3.cellAvg;                 /* a cell not built yet counts as an average one */
+          if (sum > room && i > 3) break; want.push(cells[i]);
         }
       }
-      want.sort(function (a, b) { return a[3] - b[3]; });
-      want.forEach(function (w) {
-        const key = w[0] + '/' + w[1] + '/' + w[2]; let it = b3.items.get(key);
-        if (!it) { it = { key: key, x: w[0], y: w[1], kind: w[2], state: 0, grow: 0, last: now, prio: w[3], mesh: null, line: null, verts: 0, job: 0, retry: 0 }; b3.items.set(key, it); }
+      want.sort(function (a, b) { return a[3] - b[3]; }); b3.queue.length = 0;
+      for (let i = 0; i < want.length; i++) {
+        const w = want[i], key = w[0] + '/' + w[1] + '/' + w[2]; let it = b3.items.get(key);
+        if (!it) { it = { key: key, x: w[0], y: w[1], kind: w[2], state: 0, grow: 0, g: 0, last: now, prio: w[3], mesh: null, line: null, verts: 0, job: 0, retry: 0 }; b3.items.set(key, it); }
         it.last = now; it.prio = w[3];
-        if (it.state === 0 && b3.jobs < (SMALL ? 1 : 2) && now > it.retry) requestBuilding(it);
-      });
+        if (it.state === 0) b3.queue.push(it);
+      }
+      pumpBuildings();
     }
     if (b3.tick % 30 === 0) {                        /* forget what has not been wanted for a while, sooner when much is held */
-      const keep = (b3.items.size > 70 || b3.verts > (SMALL ? 500000 : 2400000)) ? 8000 : 40000;
-      b3.items.forEach(function (it, key) { if (now - it.last > keep && it.state !== 1) { dropBuilding(it); b3.items.delete(key); } });
+      const keep = (b3.items.size > 110 || b3.verts > B3_POINTS * 1.6) ? 6000 : 40000;
+      b3.items.forEach(function (it, key) { if (now - it.last > keep) { dropBuilding(it); b3.items.delete(key); } });
     }
     let shown = 0;
     b3.items.forEach(function (it) {
       if (!it.mesh) return;
       it.grow = Math.max(0, Math.min(1, it.grow + (now - it.last < 1500 ? dt / 1.1 : -dt / 0.7)));
-      const g = b3.G * (1 - Math.pow(1 - it.grow, 3)), vis = g > 0.004;
+      const g = b3.G * (1 - Math.pow(1 - it.grow, 3)), vis = g > 0.004; it.g = g;
       if (it.mesh.visible !== vis) { it.mesh.visible = vis; it.line.visible = vis; }
       if (!vis) return; shown++;
       it.mesh.matrix.makeBasis(it.E, it.N, b3u.copy(it.C).multiplyScalar(g)).setPosition(it.C); it.mesh.matrixWorldNeedsUpdate = true;
@@ -2246,6 +2347,13 @@ function createGlobe(canvas, A, stageEl) {
     b3.shown = shown;
     b3U.uCamH.value = Math.max(camera.position.length() - 1, 1e-7);
     const k = (0.32 + 0.8 * Math.max(0, Math.min(1, T0.dot(U.uSun.value) * 0.6 + 0.45))) * 0.55; b3U.uFogCol.value.set(0.30 * k, 0.54 * k, k);
+  }
+  /* how far the building under a name has risen: 0 on the flat map, 1 when it stands; tall ones and landmarks are in the tile's skyline */
+  function roofRise(lon, lat, tall) {
+    const n = 16384, ax = mercX(((lon + 180) % 360 + 360) % 360 - 180) * n, ay = mercY(Math.max(-85, Math.min(85, lat))) * n, tx = Math.floor(ax), ty = Math.floor(ay);
+    let it = b3.items.get(tx + '/' + ty + '/tall'), g = tall && it ? it.g || 0 : 0;
+    if (g < 1) { it = b3.items.get(tx + '/' + ty + '/' + ((Math.floor(ay * 4) & 3) * 4 + (Math.floor(ax * 4) & 3))); if (it && it.g > g) g = it.g; }
+    return g;
   }
 
   /* ---- flights: along the great circle, rising when the hop is long, settling at the new distance ---- */
@@ -2418,7 +2526,8 @@ function createGlobe(canvas, A, stageEl) {
       let best = null; lenses.forEach(function (L) { if (L.level >= 0 && L.shown > 0.35 && (!best || L.level > best.level)) best = L; });
       return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight + street.jobs };
     },
-    buildings: function () { let ready = 0, tallest = 0; b3.items.forEach(function (it) { if (it.mesh) { ready++; tallest = Math.max(tallest, it.maxH || 0); } }); const v = street.svc; return { G: +b3.G.toFixed(3), items: b3.items.size, ready: ready, shown: b3.shown, points: b3.verts, jobs: b3.jobs, tallest: tallest, built: v ? v.meshes : 0, errors: v ? v.meshErrors : 0, ms: v ? +v.meshMs.toFixed(1) : 0, msMax: v ? +v.meshMsMax.toFixed(1) : 0 }; },
+    streetKit: streetKit,                           /* the map reader itself, for checks */
+    buildings: function () { let ready = 0, tallest = 0; b3.items.forEach(function (it) { if (it.mesh) { ready++; tallest = Math.max(tallest, it.maxH || 0); } }); const v = street.svc; return { G: +b3.G.toFixed(3), items: b3.items.size, ready: ready, shown: b3.shown, points: b3.verts, jobs: b3.jobs, waiting: b3.queue.length, tallest: tallest, names: lab.shown.size, built: v ? v.meshes : 0, errors: v ? v.meshErrors : 0, ms: v ? +v.meshMs.toFixed(1) : 0, msMax: v ? +v.meshMsMax.toFixed(1) : 0 }; },
     streets: function () { const v = street.svc; return { ok: !!(v && v.ok), on: street.vis > 0.02 && street.shown > 0, vis: street.vis, level: street.shown, want: street.level, worker: v ? v.worker : null, done: v ? v.done : 0, errors: v ? v.errors : 0, ms: v ? +v.ms.toFixed(1) : 0, msMax: v ? +v.msMax.toFixed(1) : 0, features: v ? v.features : 0, jobs: street.jobs, down: !!street.down, patch: patch.visible }; },
     start: function () { resize(); api.setLayers(); placeCamera(); last = performance.now(); requestAnimationFrame(frame); }
   };
