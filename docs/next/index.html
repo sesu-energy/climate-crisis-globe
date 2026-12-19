@@ -1041,9 +1041,11 @@ function streetKit() {
       for (let r = 0; r < rings.length; r++) {
         const R = rings[r]; let n = R.length; if (n >= 4 && R[0] === R[n - 2] && R[1] === R[n - 1]) { R.length = n - 2; n -= 2; }
         if (n < 6) continue;
-        const a = ecRingArea(R, 0, n); if (a === 0) continue;
+        let a = ecRingArea(R, 0, n); if (a === 0) continue;
         if (!s0) s0 = a > 0 ? 1 : -1;
-        if ((a > 0 ? 1 : -1) === s0) {
+        /* outlines run clockwise on the map and holes the other way; a tile that has it the other way round is turned, so that walls face out */
+        if (s0 < 0) { for (let i = 0, j = n - 2; i < j; i += 2, j -= 2) { const tx = R[i], ty = R[i + 1]; R[i] = R[j]; R[i + 1] = R[j + 1]; R[j] = tx; R[j + 1] = ty; } a = -a; }
+        if (a > 0) {
           let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let k = 0; k < n; k += 2) { if (R[k] < x0) x0 = R[k]; if (R[k] > x1) x1 = R[k]; if (R[k + 1] < y0) y0 = R[k + 1]; if (R[k + 1] > y1) y1 = R[k + 1]; }
           const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
           if (Math.abs(a) < 12) { cur = null; continue; }
@@ -1087,7 +1089,7 @@ function streetKit() {
     if (!P) return null;
     const RE = 6371008.8, n = Math.pow(2, T.z), lon0 = (T.x + 0.5) / n * 360 - 180, lat0 = Math.atan(Math.sinh(PI * (1 - 2 * (T.y + 0.5) / n)));
     const s0 = Math.sin(lat0), c0 = Math.cos(lat0);
-    const pos = new Float32Array(P * 15), nrm = new Int8Array(P * 20), top = new Uint16Array(P * 5), col = new Uint8Array(P * 20), idx = new Uint32Array(P * 6 + (P + 2 * H) * 3), lin = new Float32Array(P * 6);
+    const pos = new Float32Array(P * 18), nrm = new Int8Array(P * 24), top = new Uint16Array(P * 6), col = new Uint8Array(P * 24), idx = new Uint32Array(P * 6 + (P + 2 * H) * 6), lin = new Float32Array(P * 6);
     let v = 0, q = 0, lq = 0, maxH = 0;
     for (let li = 0; li < list.length; li++) {
       const p = list[li], np = p.n, flat = new Float64Array(np * 2), enu = new Float64Array(np * 3), holes = []; let k = 0;
@@ -1108,14 +1110,18 @@ function streetKit() {
           const a = start + j, b = start + (j + 1) % cnt, dx = flat[b * 2] - flat[a * 2], dy = flat[b * 2 + 1] - flat[a * 2 + 1], len = Math.hypot(dx, dy); if (!len) continue;
           const nx = Math.round(dy / len * 127), ny = Math.round(dx / len * 127);
           const v0 = vert(a, zb, nx, ny, 0, 0), v1 = vert(b, zb, nx, ny, 0, 0), v2 = vert(b, zt, nx, ny, 0, 127), v3 = vert(a, zt, nx, ny, 0, 127);
-          idx[q++] = v0; idx[q++] = v1; idx[q++] = v2; idx[q++] = v0; idx[q++] = v2; idx[q++] = v3;
+          idx[q++] = v0; idx[q++] = v2; idx[q++] = v1; idx[q++] = v0; idx[q++] = v3; idx[q++] = v2;   /* counter-clockwise seen from outside: only that side is drawn */
           lin[lq++] = enu[a * 3]; lin[lq++] = enu[a * 3 + 1]; lin[lq++] = enu[a * 3 + 2] + zt; lin[lq++] = enu[b * 3]; lin[lq++] = enu[b * 3 + 1]; lin[lq++] = enu[b * 3 + 2] + zt;
         }
         start += cnt;
       }
       const tri = earcut(flat, holes), r0 = v;                           /* the roof */
       for (let j = 0; j < np; j++) vert(j, zt, 0, 0, 127, 127);
-      for (let j = 0; j + 2 < tri.length; j += 3) { idx[q++] = r0 + tri[j]; idx[q++] = r0 + tri[j + 1]; idx[q++] = r0 + tri[j + 2]; }
+      for (let j = 0; j + 2 < tri.length; j += 3) { idx[q++] = r0 + tri[j]; idx[q++] = r0 + tri[j + 2]; idx[q++] = r0 + tri[j + 1]; }
+      if (p.mh > 0) {                                                    /* a part that starts above the ground is closed underneath */
+        const b0 = v; for (let j = 0; j < np; j++) vert(j, zb, 0, 0, -127, 0);
+        for (let j = 0; j + 2 < tri.length; j += 3) { idx[q++] = b0 + tri[j]; idx[q++] = b0 + tri[j + 1]; idx[q++] = b0 + tri[j + 2]; }
+      }
     }
     return { pos: pos.slice(0, v * 3), nrm: nrm.slice(0, v * 4), top: top.slice(0, v), col: col.slice(0, v * 4), idx: idx.slice(0, q), lin: lin.slice(0, lq), count: list.length, maxH: maxH, lon0: lon0, lat0: lat0 * 180 / PI };
   }
@@ -2108,7 +2114,7 @@ function createGlobe(canvas, A, stageEl) {
   /* ---- names on the street map: places, roads and points of interest, drawn upright on a canvas over the globe ----
      The street engine hands over the names of each data tile; every frame the ones that fit the zoom are projected to the screen,
      the more important placed first, and the rest fade. Road names follow the road's direction on screen. */
-  const lab = { cv: A.labelCanvas || null, ctx: null, k: 1, tiles: new Map(), asked: new Set(), shown: new Map(), sprites: new Map(), cand: [], candKey: '', dirty: false, max: SMALL ? 22 : 46, lmMax: SMALL ? 7 : 12, stMax: SMALL ? 4 : 7 };
+  const lab = { cv: A.labelCanvas || null, ctx: null, k: 1, tiles: new Map(), asked: new Set(), shown: new Map(), sprites: new Map(), cand: [], candKey: '', dirty: false, max: SMALL ? 22 : 46 };
   if (lab.cv) lab.ctx = lab.cv.getContext('2d');
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lab.sprites.clear(); });   /* names drawn before the page's font arrived are drawn again */
   const LFONT = '"IBM Plex Sans","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
@@ -2144,20 +2150,21 @@ function createGlobe(canvas, A, stageEl) {
       const T = labelTile(zd, x, y); if (T) { have.push(T); key += zd + '/' + x + '/' + y + ' '; }
     }
     /* landmarks come from the tiles the buildings come from, as soon as these stand: few from afar, more close by */
-    const marks = [], nL = fine <= 13 ? 3 : fine === 14 ? 5 : fine === 15 ? 9 : fine === 16 ? 16 : 30;
+    const marks = [], nL = fine <= 14 ? 12 : fine === 15 ? 20 : fine === 16 ? 30 : 40;
     if (fine >= 13 && view.range < B3_ON && !A.noBuildings) {
-      const m = 16384, mx = Math.floor(mercX(wl) * m), my = Math.floor(wy * m); key += '|' + nL + ':';
+      /* chosen again whenever the view has moved a few hundred metres or the distance has changed: near ones count for more */
+      const m = 16384, mx = Math.floor(mercX(wl) * m), my = Math.floor(wy * m); key += '|' + nL + ':' + Math.floor(mercX(wl) * m * 8) + ',' + Math.floor(wy * m * 8) + ':' + Math.round(Math.log(view.range) * 3) + ':';
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const x = wrapIdx(mx + dx, m), y = my + dy; if (y < 0 || y >= m) continue;
         const T = labelTile(14, x, y); if (T && T.lm) { marks.push(T); key += x + '/' + y + ' '; }
       }
     }
     if (key === lab.candKey) return;
-    lab.candKey = key; const out = [], named = {};
+    lab.candKey = key; const out = [], named = {}, reach = Math.max(700, view.range * 6371008.8 * 0.45), cl = Math.cos(view.lat * DEG);
     marks.forEach(function (T) {
       for (let i = 0; i < T.lm.length && i < nL; i++) {
-        const q = T.lm[i]; named[q[2]] = 1;
-        out.push({ id: 'L' + q[2] + q[0].toFixed(4), text: q[2] + (q[4] >= 100 ? ' ' + q[4].toLocaleString('en-US') + ' m' : ''), name: q[2], style: q[5] ? 'st' : 'lm', dot: q[5] ? 3 : 2, lm: !q[5], st: !!q[5], lon: q[0], lat: q[1], h: q[4], tall: true, prio: -1 - q[3] * 0.001 });
+        const q = T.lm[i], d = Math.hypot((((q[0] - view.lon) % 360 + 540) % 360 - 180) * cl, q[1] - view.lat) * 111195, near = q[3] / (1 + (d / reach) * (d / reach)); named[q[2]] = 1;
+        out.push({ id: 'L' + q[2] + q[0].toFixed(4), text: q[2], name: q[2], style: q[5] ? 'st' : 'lm', dot: q[5] ? 3 : 2, lm: !q[5], st: !!q[5], lon: q[0], lat: q[1], h: q[4], tall: true, prio: -1 - near * 0.001 });
       }
     });
     have.forEach(function (T) {
@@ -2189,8 +2196,9 @@ function createGlobe(canvas, A, stageEl) {
     if (on) {
       labelCandidates(fine);
       const boxes = [], roadAt = {}, nameAt = {}; let count = 0, marks = 0, stops = 0;
+      const few = SMALL ? 0.6 : 1, lmMax = Math.round((fine <= 13 ? 6 : fine === 14 ? 9 : fine === 15 ? 12 : 14) * few), stMax = Math.round((fine <= 13 ? 3 : fine === 14 ? 5 : 7) * few);   /* landmarks and stations at a time */
       const place = function (c) {
-        if (count >= lab.max || (c.lm && marks >= lab.lmMax) || (c.st && stops >= lab.stMax)) return;
+        if (count >= lab.max || (c.lm && marks >= lmMax) || (c.st && stops >= stMax)) return;
         /* a name that belongs to a building stands on its roof, and rises with it */
         if (!labelPoint(c.lon, c.lat, lq, c.h ? 1 + c.h / 6371008.8 * roofRise(c.lon, c.lat, c.tall) : 1)) return;
         const x = lq[0], y = lq[1]; if (x < -40 || y < -20 || x > width + 40 || y > height + 20) return;
@@ -2237,7 +2245,7 @@ function createGlobe(canvas, A, stageEl) {
   const b3 = { items: new Map(), G: 0, tick: 0, pass: 0, jobs: 0, verts: 0, shown: 0, queue: [], cellAvg: 9000, cells: 0 };
   const b3U = { uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() } };
   const b3Mat = new THREE.ShaderMaterial({
-    uniforms: b3U, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    uniforms: b3U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,   /* outer faces only: a building the camera stands in does not block the view */
     vertexShader: [
       /* aN: the face normal (east, north, up) and 0 at the foot of a wall, 1 at its top; aTop: the building's height in decimetres;
          aCol: its mapped colour, and in the fourth value what it is: a third for a mapped colour, two thirds for a landmark, one for both */
