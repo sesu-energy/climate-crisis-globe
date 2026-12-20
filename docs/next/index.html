@@ -122,7 +122,7 @@ body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
 .arc-list .arc-btn[hidden]{display:none}
 .arc-share{max-width:min(460px,94vw);max-height:88vh;max-height:88dvh}
 .paneled .arc-fact,.paneled .arc-bar,.paneled>.arc-x{visibility:hidden}
-.arc-shot{display:block;width:100%;max-height:44vh;object-fit:contain;background:#050914;border:2px solid #3a4c66;margin:10px 0 8px;min-height:120px}
+.arc-shot{display:block;width:100%;max-height:44vh;max-height:max(120px,min(44vh,calc(88vh - 384px)));max-height:max(120px,min(44dvh,calc(88dvh - 384px)));object-fit:contain;background:#050914;border:2px solid #3a4c66;margin:10px 0 8px;min-height:120px}
 @media (max-width:520px){.arc-shot{max-height:max(120px,min(44vh,calc(88vh - 432px)));max-height:max(120px,min(44dvh,calc(88dvh - 432px)))}}
 .arc-cap{box-sizing:border-box;display:block;width:100%;font:500 12px/1.45 var(--f-sans);color:#dfe9f7;background:#0b1322;border:1px solid #3a4c66;padding:6px 8px;resize:vertical}
 .arc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:52vh;overflow:auto;border-top:1px dashed rgba(255,231,181,.25);padding-top:8px}
@@ -3804,7 +3804,7 @@ function createArcade(globe, O) {
       const got = function (cd) {
         if (!box.isConnected || tok !== S.seq) return; if (!cd) { note.textContent = 'The picture could not be made here.'; return; }
         S.card = cd; if (box._url) URL.revokeObjectURL(box._url); box._url = URL.createObjectURL(cd.blob); img.src = box._url; ta.value = cd.cap; bD.disabled = bC.disabled = bL.disabled = false; const f = file(cd); bS.disabled = !f; bS.hidden = !f;
-        note.textContent = f ? (story() ? 'SHARE opens the share sheet of your phone: choose Instagram, then Story. The link is copied when you press it: add a Link sticker and paste it, so that friends can tap through to this place. ' : 'SHARE opens the share sheet of your phone: choose Instagram. The words are copied when you press it: paste them as the caption. ') + 'Nothing is posted for you, and nothing is sent anywhere before you choose.'
+        note.textContent = f ? (story() ? 'SHARE opens the share sheet of your device: choose Instagram, then Story. The link is copied when you press it: add a Link sticker and paste it, so that friends can tap through to this place. ' : 'SHARE opens the share sheet of your device: choose Instagram. The words are copied when you press it: paste them as the caption. ') + 'Nothing is posted for you, and nothing is sent anywhere before you choose.'
           : (story() ? 'Save the picture, then post it as a story on Instagram yourself; the link is copied with it, for a Link sticker. ' : 'Save the picture, then post it on Instagram yourself; the words are copied with it. ') + 'On a phone a SHARE button opens the share sheet instead. Nothing is posted for you.';
       };
       if (S.which === 'result') makeCard(pl, got, S.kind); else makeCabinet(got, S.kind);
