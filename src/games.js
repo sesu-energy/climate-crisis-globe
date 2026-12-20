@@ -680,13 +680,7 @@ function arcadeGames(K, A) {
     if (c.venue.pid) return; const ic = games[c.id].icon;
     for (let i = 0; i < places.length; i++) { const p = places[i]; if (!games[p.g] || games[p.g].icon !== ic) continue; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); if (Math.hypot(d[0], d[1]) > (REACH[ic] || 500)) continue; c.venue.pid = p.id; c.venue.n = p.n; c.venue.label = p.name; c.id = p.g; return; }
   }
-  /* a wide landmark that the map finds on the grounds of a university with a symbol is played as that symbol: a flat one (a gate, an animal)
-     in both games, one that stands up (a tower, a dome) in the shooting game only */
-  function crest(c) {
-    if (c.venue.sym || c.venue.tx == null || (c.id !== 'breaker' && c.id !== 'invaders') || typeof arcCrests !== 'function') return; const L = arcCrests();
-    for (let i = 0; i < L.length; i++) { const q = L[i], S = ARC_SYM[q.sym]; if (!S || (S.deck > 2 && c.id !== 'invaders')) continue; const d = K.enu(q.lon, q.lat, c.venue.lon, c.venue.lat); if (Math.hypot(d[0], d[1]) <= 600) { c.venue.sym = q.sym; return; } }
-  }
-  function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim); out.forEach(crest); return out; }
+  function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim); return out; }
   /* Two of the games above also stand at a place of the list where the map has no wide landmark and no street grid to offer: the place itself
      is then the venue. A building of pixels stands in for the landmark, or the symbol the place names, and the board lies square to the north.
      They are games of their own in the list (orbit, wall, quad, quadx), so that what the map finds nearby is not taken for them. */
@@ -700,5 +694,5 @@ function arcadeGames(K, A) {
   const more = typeof arcadeGames2 === 'function' ? arcadeGames2(K, A, games, places) : {};   /* the games that need nothing from the map (games2.js) */
   if (more.kit && typeof arcadeGames3 === 'function') Object.assign(more, arcadeGames3(K, A, games, places, more.kit));   /* the four that were asked for by name (games3.js) */
   if (more.kit && typeof arcadeGames4 === 'function') Object.assign(more, arcadeGames4(K, A, games, places, more.kit));   /* and the six for three campuses (games4.js) */
-  return Object.assign(more, { games: games, venues: venues, places: places, claim: claim, crest: crest, sudokuBlanks: sudokuBlanks, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings });
+  return Object.assign(more, { games: games, venues: venues, places: places, claim: claim, sudokuBlanks: sudokuBlanks, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings });
 }

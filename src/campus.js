@@ -6,8 +6,7 @@
                  hall of the university; each was looked up there in December 2026 and stands 100 m or more from every place of worship,
                  burial ground, tomb and war memorial that the map shows (a plaque, a bust or a statue of a person was not counted).
      ARC_CREST   a second game at some of them, where the landmark is the symbol of the university: id | game | symbol | name | longitude |
-                 latitude | other words. ARC_GROUNDS: symbol | longitude | latitude of the middle of those campuses; a wide landmark the
-                 map finds within 600 m is played as the symbol too (crest, in games.js).
+                 latitude | other words. A landmark that the map itself finds near a campus stays the building it is.
      ARC_SYM     the symbols, drawn here of pixels. They are plain shapes of their kind (a gate, a tower, a tiger), not the crest, the logo
                  or the mascot of a university and not a copy of a statue. deck: the row that lies on the line of the game. */
 const ARC_SYM = {
@@ -136,26 +135,9 @@ const ARC_CREST = [
   "u-hk-hku-main-building|orbit|clock|Main Building, University of Hong Kong|114.1379|22.2840|university of hong kong hku 홍콩대학교 본관 시계탑 hong kong china 홍콩 인베이더 invaders",
   "u-ca-ubc-ladner-clock-tower|orbit|clock|Ladner Clock Tower, UBC|-123.2537|49.2674|ubc university of british columbia vancouver 밴쿠버 브리티시컬럼비아 시계탑 canada 캐나다 인베이더 invaders"
 ];
-const ARC_GROUNDS = [
-  "hawk|127.0592|37.5830",
-  "tiger|127.0313|37.5878",
-  "eagle|126.9394|37.5678",
-  "lion|127.0471|37.5570",
-  "dome|-71.0966|42.3582",
-  "tower|-122.1694|37.4313",
-  "clock|-122.2600|37.8708",
-  "redgate|139.7637|35.7117",
-  "tower|-0.1756|51.4990",
-  "clock|135.7814|35.0271",
-  "clock|114.1379|22.2829",
-  "clock|-123.2550|49.2666",
-  "goose|127.3625|36.3696"
-];
 function arcCampus() {                               /* the places these lists make */
   const out = [];
   ARC_CAMPUS.forEach(function (row) { const f = row.split('|'), p = { id: 'u-' + f[0] + '-' + f[1], g: f[5] === '1' ? 'quadx' : 'quad', name: f[2], lon: +f[3], lat: +f[4], aka: f[6] }; if (f[5] === '1') p.n = 20; out.push(p); });
   ARC_CREST.forEach(function (row) { const f = row.split('|'); out.push({ id: f[0], g: f[1], sym: f[2], name: f[3], lon: +f[4], lat: +f[5], aka: f[6] }); });
   return out;
 }
-let arcCrestList = null;
-function arcCrests() { if (!arcCrestList) arcCrestList = ARC_GROUNDS.map(function (row) { const f = row.split('|'); return { sym: f[0], lon: +f[1], lat: +f[2] }; }); return arcCrestList; }
