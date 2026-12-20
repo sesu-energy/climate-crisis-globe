@@ -51,7 +51,7 @@ wrangler secret put ADMIN_KEY                    # optional: a long random text,
 ```
 
 The service runs without either secret. The owner set `SALT` on 19 December 2026 (in the dashboard; the repository cannot see
-whether a secret is there); `ADMIN_KEY` is not set. `SALT` only salts the daily counts and can be set or changed at any time;
+whether a secret is there); and `ADMIN_KEY` on 20 December 2026 (the dashboard lists both as secrets; only the owner knows their values). `SALT` only salts the daily counts and can be set or changed at any time;
 names on the boards do not depend on it. Without `ADMIN_KEY` nothing can be taken off through the service (the keeper
 can still delete a row in the database).
 
@@ -62,7 +62,8 @@ The page takes the address at build time: a public build carries the one written
 in the Cloudflare dashboard instead of the workers.dev address. Since names and lines written by visitors are then shown to
 everyone, the site should say so where the board asks for them (it does) and in its notes on data.
 
-Taking a line off a board:
+Taking a line off a board: open the page with `?keeper=1` (the keeper's view, `src/keeper.js`). It reads every board, lists every line, newest first, and
+takes off the ones chosen, with the key typed into it; a button tries the key without taking anything off. Or by hand:
 
 ```sh
 curl -X DELETE -H "x-admin: <ADMIN_KEY>" https://<address>/b/<place>/<name>
