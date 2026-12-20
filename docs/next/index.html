@@ -7308,6 +7308,18 @@ function kpRemove(api, pid, name, key, fetcher) {
     return r.json().then(function (j) { return j && j.removed === 0 ? 'none' : 'gone'; }, function () { return 'gone'; });
   }, function () { return 'fail'; });
 }
+/* every line of every board, newest first, for whoever has the key. A game can also be played at a place found on the map (a landmark, a grid
+   of streets): the board of such a place is in no list, so only the service can tell all the lines. Resolves with { rows }, with 'key' (the
+   key was not accepted), or with null when the service keeps no such list: the view then reads the boards of the listed places, one by one */
+function kpAll(api, key, fetcher, names) {
+  return Promise.resolve().then(function () { return fetcher(api + '/all', { headers: { 'x-admin': String(key) } }); }).then(function (r) {
+    if (r.status === 403) return 'key'; if (!r.ok) return null;
+    return r.json().then(function (j) {
+      if (!j || !Array.isArray(j.lines)) return null;
+      return { rows: kpSort(j.lines.map(function (e) { const pid = String(e.p); return { pid: pid, place: (names && names[pid]) || 'A place found on the map (' + pid + ')', n: String(e.n), s: Math.round(+e.s) || 0, g: Math.round(+e.g) || 0, m: String(e.m == null ? '' : e.m), t: +e.t || 0 }; })) };
+    }, function () { return null; });
+  }, function () { return null; });
+}
 function kpKey(v) { const k = String(v == null ? '' : v).trim(); return /^[\x21-\x7e]+$/.test(k) ? k : ''; }   /* the key as a header can carry it: no spaces, no letters beyond ASCII; '' if it cannot */
 const KP_NOBODY = 'keeper check!';                        /* a name no line can carry (a space, a mark): asking to take it off tries the key and takes nothing off */
 const KP_SHOWN = 300;                                     /* lines drawn at a time; the filter narrows the rest */
@@ -7318,14 +7330,14 @@ function createKeeper(O) {
   const css = E('style'); css.textContent = '.kp{position:fixed;inset:0;z-index:2147483000;background:#04070c;color:#e8eef5;overflow:auto;padding:16px 16px 48px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left}.kp h2{margin:0 0 6px;font-size:18px;letter-spacing:.04em;display:flex;justify-content:space-between;gap:12px;align-items:center}.kp p{margin:6px 0;color:#97a6b6;max-width:76ch}.kp-bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.kp input{font:inherit;color:inherit;background:#0e1520;border:1px solid #3a4c66;border-radius:4px;padding:8px 10px;min-width:0;flex:1 1 220px}.kp button{font:inherit;font-weight:600;color:#04070c;background:#ffe9a8;border:0;border-radius:4px;padding:8px 12px;cursor:pointer}.kp button[disabled]{opacity:.45;cursor:default}.kp button.kp-x{background:#f18a59}.kp button.kp-q{background:none;color:#97a6b6;border:1px solid #3a4c66;font-weight:400}.kp p.kp-say{color:#e8eef5;min-height:1.45em}.kp-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 0;border-top:1px solid rgba(150,185,220,.17)}.kp-main{flex:1 1 300px;min-width:0}.kp-main small{display:block;color:#97a6b6}.kp-words{display:block;word-break:break-word}.kp-acts{display:flex;flex-wrap:wrap;gap:8px}';
   const box = E('div', 'kp'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Keeper of the boards');
   const h = E('h2', null, 'KEEPER OF THE BOARDS'), x = E('button', 'kp-q', 'CLOSE'); h.appendChild(x);
-  const note = E('p', null, 'Every line on every board of the arcade, newest first. To take a line off, type the key of the board service (ADMIN_KEY). The key stays in this box while the page is open, is stored nowhere, and goes to the board service alone. A line taken off is gone for good; its writer can write another.');
+  const note = E('p', null, 'The lines on the boards of the arcade, newest first. To take a line off, type the key of the board service (ADMIN_KEY). The key stays in this box while the page is open, is stored nowhere, and goes to the board service alone. A line taken off is gone for good; its writer can write another.');
   const bar = E('div', 'kp-bar'), key = E('input'), bCheck = E('button', null, 'CHECK KEY'), bRead = E('button', null, 'READ ALL BOARDS'), find = E('input');
   key.type = 'password'; key.placeholder = 'ADMIN_KEY'; key.autocomplete = 'off'; key.spellcheck = false; key.setAttribute('aria-label', 'The key of the board service');
   find.type = 'search'; find.placeholder = 'Filter: a name, words, a place'; find.setAttribute('aria-label', 'Filter the lines');
   const say = E('p', 'kp-say'); say.setAttribute('aria-live', 'polite'); const list = E('div', 'kp-rows');
   bar.appendChild(key); bar.appendChild(bCheck); bar.appendChild(bRead); bar.appendChild(find);
   box.appendChild(css); box.appendChild(h); box.appendChild(note); box.appendChild(bar); box.appendChild(say); box.appendChild(list);
-  const S = { rows: [], busy: false, read: false };
+  const S = { rows: [], busy: false, read: false, whole: false }, names = {}; places.forEach(function (p) { names[p.id] = p.name; });
   const told = { key: 'The key was not accepted. Nothing was taken off.', fail: 'The board service did not answer. Nothing was taken off.' };
   const nokey = function () { return key.value.trim() ? 'This key cannot be sent: a key is made of letters, digits and marks, without spaces.' : 'Type the key first.'; };
   const sure = function (btn, label, act) {                /* a button that asks once more before it acts */
@@ -7339,7 +7351,7 @@ function createKeeper(O) {
       main.appendChild(top); if (r.m) main.appendChild(E('span', 'kp-words', '“' + r.m + '”')); main.appendChild(sub); acts.appendChild(one); acts.appendChild(all); row.appendChild(main); row.appendChild(acts); list.appendChild(row);
       sure(one, 'TAKE OFF', function () { off([r]); }); sure(all, 'ALL OF @' + r.n, function () { off(S.rows.filter(function (q) { return q.n === r.n; })); });
     });
-    if (S.read) say.textContent = S.rows.length + ' line' + (S.rows.length === 1 ? '' : 's') + ' on the boards' + (hit.length !== S.rows.length ? ', ' + hit.length + ' matching' : '') + (hit.length > KP_SHOWN ? '; the first ' + KP_SHOWN + ' are shown' : '') + '.';
+    if (S.read) say.textContent = S.rows.length + ' line' + (S.rows.length === 1 ? '' : 's') + ' on the boards' + (hit.length !== S.rows.length ? ', ' + hit.length + ' matching' : '') + (hit.length > KP_SHOWN ? '; the first ' + KP_SHOWN + ' are shown' : '') + '.' + (S.whole ? '' : ' These are the boards of the ' + places.length + ' listed places. A board of a place found on the map is not among them.');
   };
   const off = function (rows) {                            /* takes the given lines off, one after another */
     S.busy = true; let gone = 0, stop = ''; const todo = rows.slice();
@@ -7351,9 +7363,13 @@ function createKeeper(O) {
     next();
   };
   const read = function () {
-    if (S.busy) return Promise.resolve(); S.busy = true; bRead.disabled = true; say.textContent = 'Reading ' + places.length + ' boards…';
-    return kpScan(API, places, function (u) { return F(u, { cache: 'no-store' }); }, function (d, n) { say.textContent = 'Reading the boards: ' + d + ' of ' + n; }, 10).then(function (res) {
-      S.rows = res.rows; S.read = true; S.busy = false; bRead.disabled = false; draw(); if (res.bad.length) say.textContent += ' ' + res.bad.length + ' board' + (res.bad.length === 1 ? '' : 's') + ' did not answer: read again.'; return res; });
+    if (S.busy) return Promise.resolve(); S.busy = true; bRead.disabled = true; say.textContent = 'Reading the boards…'; const k = kpKey(key.value);
+    return (k ? kpAll(API, k, F, names) : Promise.resolve(null)).then(function (all) {
+      if (all && all !== 'key') { S.rows = all.rows; S.read = true; S.whole = true; S.busy = false; bRead.disabled = false; draw(); return all; }      /* the service told every line */
+      return kpScan(API, places, function (u) { return F(u, { cache: 'no-store' }); }, function (d, n) { say.textContent = 'Reading the boards: ' + d + ' of ' + n; }, 10).then(function (res) {
+        S.rows = res.rows; S.read = true; S.whole = false; S.busy = false; bRead.disabled = false; draw(); if (all === 'key') say.textContent += ' The key was not accepted.';
+        if (res.bad.length) say.textContent += ' ' + res.bad.length + ' board' + (res.bad.length === 1 ? '' : 's') + ' did not answer: read again.'; return res; });
+    });
   };
   bRead.addEventListener('click', read); find.addEventListener('input', draw);
   bCheck.addEventListener('click', function () {
