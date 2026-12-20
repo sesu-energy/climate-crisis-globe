@@ -1,0 +1,55 @@
+/* Checks for what keeps the site: where the page may start (src/guard.js) and the keeper's view of the boards (src/keeper.js).
+   The keeper's reading and taking off run against the board service's own code (server/worker.js) over SQLite, as in test_server.js.
+   node tests/test_guard.js */
+const { DatabaseSync } = require('node:sqlite'), fs = require('fs'), vm = require('vm');
+let bad = 0; function ok(c, m) { if (!c) { bad++; console.log('FAIL', m); } }
+const ctx = vm.createContext({ URL: URL, Promise: Promise, Math: Math, Date: Date, String: String, Array: Array, encodeURIComponent: encodeURIComponent, setTimeout: setTimeout });
+const G = vm.runInContext(fs.readFileSync(__dirname + '/../src/guard.js', 'utf8') + ';({ ccgAway, ccgAtHome, ccgKin, CCG_HOME, CCG_MORE })', ctx);
+const K = vm.runInContext(fs.readFileSync(__dirname + '/../src/keeper.js', 'utf8').split('function createKeeper')[0] + ';({ kpWhen, kpSort, kpMatch, kpScan, kpRemove, kpKey, KP_NOBODY })', ctx);
+
+/* ---- where the page may start ---- */
+const L = function (h, p) { return { hostname: h, protocol: p || 'https:' }; }, H = L('climate.sesu.ai');
+ok(G.ccgAway(H, false) === '' && G.ccgAway(L('CLIMATE.SESU.AI.'), false) === '' && G.ccgAway(L('sesu-energy.github.io'), false) === '' && G.ccgAway(L('climate-sesu-ai.translate.goog'), false) === '', 'at home: the site, however its name is written, the address GitHub serves it at, and Google\'s translating copy');
+ok(G.ccgAway(L('localhost', 'http:'), false) === '' && G.ccgAway(L('127.0.0.1', 'http:'), false) === '' && G.ccgAway(L('[::1]', 'http:'), false) === '' && G.ccgAway(L('', 'file:'), false) === '' && G.ccgAway(L('app.localhost', 'http:'), false) === '', 'a developer\'s own machine is at home');
+ok(['climate.sesu.ai.evil.example', 'evil-climate.sesu.ai.example', 'xclimate.sesu.ai', 'sesu.ai', 'www.sesu.ai', 'example.github.io', 'web.archive.org', 'localhost.example', ''].every(function (h) { return G.ccgAway(L(h), false) === 'copy'; }), 'a copy served elsewhere does not start, whatever its address borrows');
+ok(G.ccgAway(H, true, ['https://www.sesu.ai']) === '' && G.ccgAway(H, true, ['https://sesu.ai']) === '' && G.ccgAway(H, true, ['https://climate.sesu.ai']) === '' && G.ccgAway(H, true, [], 'https://www.sesu.ai/some/page') === '', 'SESU\'s own pages may show it in a frame');
+ok(G.ccgAway(H, true, ['https://games.example']) === 'frame' && G.ccgAway(H, true, ['https://www.sesu.ai', 'https://portal.example']) === 'frame' && G.ccgAway(H, true, [], 'https://notsesu.ai/') === 'frame' && G.ccgAway(H, true, ['https://sesu.ai.example']) === 'frame' && G.ccgAway(H, true, [], '') === 'frame' && G.ccgAway(H, true, ['not an address']) === 'frame', 'a stranger\'s frame does not get it, and neither does a frame that does not say whose it is');
+ok(G.ccgAway(L('localhost', 'http:'), true, ['http://localhost:3000']) === '' && G.ccgAway(L('games.example'), true, ['https://www.sesu.ai']) === 'copy', 'a frame on the same machine is the developer\'s own; a copy stays a copy inside any frame');
+ok(G.ccgAway(L('expo.example'), false, [], '', ['expo.example']) === '' && G.ccgAway(L('expo.example'), false) === 'copy' && G.CCG_MORE.length === 0 && G.CCG_HOME[0] === 'climate.sesu.ai', 'a build may name more hosts; the source names none');
+
+/* ---- the keeper's view: what it works out by itself ---- */
+ok(K.kpKey('  abc-DEF_123!  ') === 'abc-DEF_123!' && K.kpKey('two words') === '' && K.kpKey('\uc5f4\uc1e0') === '' && K.kpKey('') === '' && K.kpKey(null) === '', 'a key is sent trimmed, and not at all if a header cannot carry it');
+ok(K.kpSort([{ t: 1, pid: 'b', s: 1 }, { t: 3, pid: 'a', s: 1 }, { t: 3, pid: 'a', s: 9 }, { t: 2, pid: 'c', s: 1 }]).map(function (r) { return r.t + r.pid + r.s; }).join() === '3a9,3a1,2c1,1b1', 'lines are listed newest first');
+const row = { n: 'Jazzson.Park', m: 'Hello Seoul', place: 'N Seoul Tower, Seoul', pid: 'c-kr-n-seoul-tower' };
+ok(K.kpMatch(row, '') && K.kpMatch(row, ' JAZZ ') && K.kpMatch(row, 'seoul tower') && K.kpMatch(row, 'c-kr') && !K.kpMatch(row, 'busan'), 'the filter looks in the name, the words, the place and its id');
+ok(/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(K.kpWhen(1797727151880)) && K.kpWhen(0) === '', 'a time is written as a day and a minute');
+
+/* ---- the keeper's view against the board service ---- */
+const db = new DatabaseSync(':memory:'); db.exec(fs.readFileSync(__dirname + '/../server/schema.sql', 'utf8'));
+const DB = { prepare: function (sql) { const st = db.prepare(sql); let args = []; const api = { bind: function () { args = Array.from(arguments); return api; }, first: async function () { const r = st.all.apply(st, args); return r.length ? r[0] : null; }, all: async function () { return { results: st.all.apply(st, args) }; }, run: async function () { const r = st.run.apply(st, args); return { meta: { changes: Number(r.changes) } }; } }; return api; } };
+const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper' }, SITE = 'https://climate.sesu.ai', API = 'https://arcade.example';
+(async function () {
+  const W = await import('../server/worker.js'), app = W.default;
+  /* the page's fetch, as a browser at the site sends it */
+  const F = function (u, o) { o = o || {}; const h = Object.assign({ origin: SITE, 'cf-connecting-ip': '203.0.113.9' }, o.headers || {}); if (o.body) h['content-type'] = 'text/plain'; return app.fetch(new Request(u, { method: o.method || 'GET', headers: h, body: o.body }), env, null); };
+  const post = function (pid, n, s, g, m, key) { return F(API + '/b/' + pid, { method: 'POST', body: JSON.stringify({ n: n, s: s, g: g, m: m, key: key }) }); };
+  await post('x-us-sphere', 'ada', 5000, 3, 'first', 'a'.repeat(32)); await post('x-kr-kaist-library', 'ada', 700, 1, 'again', 'a'.repeat(32)); await post('x-kr-kaist-library', 'bob', 900, 2, 'words nobody wants here', 'b'.repeat(32)); await post('c-fr-eiffel-tower', 'cy', 100, 1, '', 'c'.repeat(32));
+  const places = [{ id: 'x-us-sphere', name: 'Sphere, Las Vegas' }, { id: 'x-kr-kaist-library', name: 'KAIST Library' }, { id: 'c-fr-eiffel-tower', name: 'Eiffel Tower, Paris' }, { id: 'u-empty', name: 'An empty board' }, { id: 'Bad Place!', name: 'A place the service does not know' }];
+  let ticks = 0, res = await K.kpScan(API, places, F, function () { ticks++; }, 2);
+  ok(res.rows.length === 4 && ticks === 5 && res.bad.join() === 'Bad Place!' && res.rows.every(function (r, i) { return !i || r.t <= res.rows[i - 1].t; }) && res.rows.filter(function (r) { return r.n === 'ada'; }).length === 2 && res.rows.filter(function (r) { return r.pid === 'x-kr-kaist-library' && r.place === 'KAIST Library'; }).length === 2 && res.rows.some(function (r) { return r.n === 'bob' && r.s === 900 && r.g === 2 && r.m === 'words nobody wants here' && r.t > 0; }),
+    'every board is read: ' + res.rows.length + ' lines from ' + places.length + ' places, newest first, and the board that did not answer is named');
+  ok(await K.kpRemove(API, 'x-kr-kaist-library', 'bob', 'a-guess', F) === 'key' && (await K.kpScan(API, places, F)).rows.length === 4, 'a wrong key takes nothing off');
+  ok(await K.kpRemove(API, places[0].id, K.KP_NOBODY, 'open-sesame', F) === 'none' && await K.kpRemove(API, places[0].id, K.KP_NOBODY, 'a-guess', F) === 'key' && W.cleanName(K.KP_NOBODY) !== K.KP_NOBODY && (await K.kpScan(API, places, F)).rows.length === 4, 'the key can be tried on a name no line can carry: right is told from wrong, and nothing is taken off');
+  ok(await K.kpRemove(API, 'x-kr-kaist-library', 'bob', 'open-sesame', F) === 'gone' && await K.kpRemove(API, 'x-kr-kaist-library', 'bob', 'open-sesame', F) === 'none', 'the right key takes the line off, once');
+  res = await K.kpScan(API, places, F); ok(res.rows.length === 3 && res.rows.every(function (r) { return r.n !== 'bob'; }), 'and the next reading no longer has it');
+  for (const r of res.rows.filter(function (q) { return q.n === 'ada'; })) ok(await K.kpRemove(API, r.pid, r.n, 'open-sesame', F) === 'gone', 'the lines of one name go from every board they stand on');
+  res = await K.kpScan(API, places, F); ok(res.rows.length === 1 && res.rows[0].n === 'cy', 'what is left is what was not chosen');
+  ok(await K.kpRemove(API, 'x-us-sphere', 'cy', 'open-sesame', function () { return Promise.reject(new Error('offline')); }) === 'fail' && await K.kpRemove(API, 'x-us-sphere', 'cy', 'open-sesame', function () { throw new Error('a header that cannot be sent'); }) === 'fail' && (await K.kpScan(API, places.slice(0, 2), function () { return Promise.reject(new Error('offline')); })).bad.length === 2, 'no answer is told as no answer');
+  { const keep = env.ADMIN_KEY; delete env.ADMIN_KEY; ok(await K.kpRemove(API, 'c-fr-eiffel-tower', 'cy', 'undefined', F) === 'key' && await K.kpRemove(API, 'c-fr-eiffel-tower', 'cy', '', F) === 'key', 'a service with no key set refuses every key'); env.ADMIN_KEY = keep; }
+  /* what a browser is allowed to ask */
+  const pre = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: SITE, 'access-control-request-method': 'DELETE', 'access-control-request-headers': 'x-admin' } }), env, null);
+  const pre2 = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: 'https://elsewhere.example', 'access-control-request-method': 'DELETE' } }), env, null);
+  ok(pre.status === 204 && pre.headers.get('access-control-allow-origin') === SITE && /DELETE/.test(pre.headers.get('access-control-allow-methods')) && /x-admin/.test(pre.headers.get('access-control-allow-headers')) && !pre2.headers.get('access-control-allow-origin'), 'a browser at the site is let through to ask for a removal; a browser on another site is not');
+  console.log((bad ? bad + ' problem(s)' : 'guard ok') + ' | the page starts at home and in SESU\'s frames only; the keeper reads every board and takes lines off with the key');
+  process.exit(bad ? 1 : 0);
+})().catch(function (e) { console.log('ERROR', e.stack || e); process.exit(1); });

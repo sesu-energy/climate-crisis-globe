@@ -57,6 +57,7 @@ node tests/test_arcade.js
 node tests/test_server.js
 node tests/test_facts.js
 node tests/test_search.js
+node tests/test_guard.js
 ```
 
 The first three test the climate model. The next two test the tile arithmetic of the imagery and the street map, the vector tile reader, the single-precision placement of the map near the ground, and the buildings: roof triangles, wall directions, landmarks and the meshes handed to the page. The sixth checks the arcade: the pixel font, names, ladders and boards, what can be picked up and the souvenirs, and each of the twenty-nine games played by a program at the first, a middle and the last stage of a ladder, against a stand-in screen and map (a careful player clears the stage, an absent one fails it, a stage asks more the higher it stands, every Sudoku has one answer, an autopilot flies the rings and lands, a shot at goal does what it was judged to do when it was struck); in every game it also checks that what lies about can be taken and that the game says where its player stands. The seventh runs the board service's own code against an SQLite database: what is written, what is refused, the fifty best, the daily limit, and that the service allows exactly what the page can bank by each stage. The eighth checks the cards about the climate of a place and the two lines for under the player: which cards a place gets, what they say for given figures, and that a card or a line about the whole world says so. The ninth checks the search box's finding: how what is typed is compared (case, accents, `St.` for `Saint`), that the places of the arcade are found by city, campus, landmark and game in English and in Korean, that a town brings the games around it, and the list of towns itself.
@@ -97,6 +98,15 @@ python3 build.py --public --preview --out docs/next
 ```
 
 A public build carries the address of the arcade's board service (`BOARDS` in `build.py`), so the shared boards do not fall away when the site is rebuilt. `--api none` builds a page whose boards stay in each browser, and `--api https://…` one that uses another service.
+
+## Keeping the site
+
+- **Visits are counted** with Cloudflare Web Analytics since 20 December 2026: one script from Cloudflare, and by Cloudflare's account no cookie, nothing kept in the browser and no address stored. A public build carries the site tag written in `build.py` (`COUNT`; `--analytics none` leaves it out); a private build carries none. The page says what is counted, under Methods.
+- **The keeper's view of the boards** opens with `?keeper=1` in the address. It reads the board of every place, lists every line, newest first, and takes a line off with the key of the board service (`ADMIN_KEY`, see `server/README.md`). The key is typed by the keeper, kept nowhere, and sent to the board service alone; without it the view changes nothing.
+- **Where the page runs.** A copy served from another address, or the page inside the frame of a site that is not SESU's, does not start and says where the original is (`src/guard.js`; `build.py --hosts` adds hosts, for a build made for an exhibition). This stops the mirror that copies a page whole and the portal that wraps it in a frame. It is not a lock: anyone who changes the code can take the check out.
+- **Crawlers.** `robots.txt` (written from `src/robots.txt`) lets search engines in and asks the crawlers that gather training data for AI models to stay out, by name and by a content signal; the page carries the same wish in its head. These are requests. A crawler that does not honour them is not stopped by them: stopping one takes a server in front of the site that refuses it, and GitHub Pages is not one.
+
+`node tests/test_guard.js` checks where the page may start, and the keeper's reading and taking off against the board service's own code.
 
 ## Rebuilding the data
 

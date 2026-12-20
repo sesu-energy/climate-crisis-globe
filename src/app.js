@@ -146,6 +146,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
 
 (async function main() {
   let cfg, ens, regions, countries, vector, fmeta, places, im;
+  { /* the page starts at home only (src/guard.js): not as a copy served from another address, and not inside a stranger's frame */
+    let framed = false; const parents = []; try { framed = window.top !== window.self; } catch (e) { framed = true; }
+    try { const a = location.ancestorOrigins; for (let i = 0; a && i < a.length; i++) parents.push(a[i]); } catch (e) { /* this browser does not say */ }
+    const away = ccgAway(location, framed, parents, document.referrer, CCG_MORE); if (away) { ccgNotice(away); return; } }
   const threeLoad = import(THREE_URL).then(function (m) { THREE = m; }).catch(function () { THREE = null; });
   /* the coarse satellite base comes straight from NASA GIBS while the rest of the page loads; ?tiles=local reads a local copy for tests */
   const TILE_BASE = (function () { try { return new URLSearchParams(location.search).get('tiles') === 'local' ? 'tiles/' : null; } catch (e) { return null; } })();
@@ -745,6 +749,8 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   /*PRIVATE*/ ARC_API = decodeURIComponent((/[?&]api=([^&#]+)/.exec(location.search) || ['', ''])[1]);
   const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag }) : null;
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
+  /* the keeper's view of the boards, for whoever opens the page with ?keeper=1: without the key of the board service it can change nothing */
+  if (arcade && ARC_API && /[?&]keeper=1(&|#|$)/.test(location.search) && typeof createKeeper === 'function') createKeeper({ api: ARC_API, places: arcade.places.map(function (p) { return { id: p.id, name: p.name }; }) });
   const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
   if (playQ) setTimeout(function () { try { arcade.play(decodeURIComponent(playQ[1])); } catch (e) { /* an address that names no place */ } }, 2600);
   /* ---- the search box: type the name of a city, a landmark, a stadium or a campus, and fly there. The places of the arcade are found at once

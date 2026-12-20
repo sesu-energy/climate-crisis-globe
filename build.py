@@ -6,9 +6,13 @@
   python3 build.py --public --preview --out docs/next     preview page that loads its data and images from the live site's folders
   ... --api https://another.address                       another board service for the arcade than the site's own
   ... --api none                                          no board service: the boards of the arcade stay in each browser
+  ... --analytics none                                    a public build that does not count its visits
+  ... --hosts expo.example,kiosk.example                  more hosts where the page is at home (src/guard.js names the site's own)
 
 A public build carries the address of the arcade's board service (BOARDS below; the service in server/), so that the shared boards do
 not fall away when the site is rebuilt. A private build has none, and takes one from ?api= in the address bar for trials.
+In the same way a public build carries the site tag of Cloudflare Web Analytics (COUNT below) and counts its visits; a private build does not.
+The live build also writes robots.txt (src/robots.txt) beside the page.
 
 --copy-assets also copies docs/data and docs/img into the output folder, for a self-contained local build.
 
@@ -22,14 +26,24 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--public', action='store_true'); ap.add_argument('--out', default='dist'); ap.add_argument('--site-url', default='https://climate.sesu.ai/')
 ap.add_argument('--preview', action='store_true'); ap.add_argument('--copy-assets', action='store_true')
 ap.add_argument('--api', default=None)            # the address of the arcade's board service, or 'none'; left out, a public build uses BOARDS
+ap.add_argument('--analytics', default=None)      # the site tag of Cloudflare Web Analytics, or 'none'; left out, a public build uses COUNT
+ap.add_argument('--hosts', default='')            # more hosts where the page is at home, comma-separated
 args = ap.parse_args()
 BOARDS = 'https://ccg-arcade.jazzson.workers.dev'  # the board service of the public site (server/README.md says where it runs)
 api = (BOARDS if args.public else '') if args.api is None else ('' if args.api.strip().lower() in ('', 'none', 'off') else args.api.strip())
+COUNT = '4c06c49fb60d42d7beb8021ba19e66ff'        # the site tag of Cloudflare Web Analytics for climate.sesu.ai; not a secret, every visitor's page carries it
+tag = (COUNT if args.public else '') if args.analytics is None else ('' if args.analytics.strip().lower() in ('', 'none', 'off') else args.analytics.strip())
 src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
 engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('globe.js'), src('levers.js'), src('app.js')
 facts = src('facts.js')                           # the cards about the climate of a place, shown by the arcade
 find = src('search.js')                           # finding a place by its name, for the search box
+guard = src('guard.js')                           # where the page may start: at the site, not as a copy elsewhere or in a stranger's frame
+keeper = src('keeper.js')                         # the keeper's view of the boards (?keeper=1): every line, and taking one off with the service's key
+more = [h.strip().lower() for h in args.hosts.split(',') if h.strip()]
+if more:
+    assert all(re.match(r'^[a-z0-9.-]+$', h) for h in more) and guard.count('const CCG_MORE = [];') == 1
+    guard = guard.replace('const CCG_MORE = [];', 'const CCG_MORE = [' + ', '.join("'" + h + "'" for h in more) + '];')
 arcade = src('arcade.js') + '\n' + src('games4.js') + '\n' + src('games3.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map
 if args.public:
     html = re.sub(r'<!--PUBLIC:(.*?):PUBLIC-->', lambda m: m.group(1), html, flags=re.S).replace('{{SITE_URL}}', args.site_url.rstrip('/') + '/')
@@ -45,14 +59,19 @@ if api:
 html = re.sub(r'<!--BOARDS:(.*?):BOARDS-->', (lambda m: m.group(1)) if api else '', html, flags=re.S)      # what the page says about shared boards
 html = re.sub(r'<!--LOCAL:(.*?):LOCAL-->', '' if api else (lambda m: m.group(1)), html, flags=re.S)        # and what it says where there are none
 assert 'BOARDS:' not in html and 'LOCAL:' not in html
+html = re.sub(r'<!--VISITS:(.*?):VISITS-->', (lambda m: m.group(1)) if tag else '', html, flags=re.S)      # what the page says about counting visits
+assert 'VISITS:' not in html
 if args.preview:                                  # a page one folder down: noindex, and data and images from the folder above
     assert app.count("const AP = '';") == 1
     app = app.replace("const AP = '';", "const AP = '../';")
     html = html.replace('<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"', 1).replace('src="img/', 'src="../img/').replace('content="{{SITE_URL}}og.png"', 'content="' + args.site_url.rstrip('/') + '/og.png"')
-for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('arcade', arcade), ('app', app)):
+for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('arcade', arcade), ('keeper', keeper), ('guard', guard), ('app', app)):
     assert '</script' not in code.lower(), name
 scripts = ('<script>\n' + engine + '\n</script>\n<script type="module">\n/* three.js (r187) comes from cdnjs; it is imported inside main() so the page can still show its charts if that fails */\nlet THREE = null;\nconst THREE_URL = \'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js\';\n'
-           + streets + '\n' + globe + '\n' + levers + '\n' + facts + '\n' + find + '\n' + arcade + '\n' + app + '\n</script>')
+           + streets + '\n' + globe + '\n' + levers + '\n' + facts + '\n' + find + '\n' + arcade + '\n' + keeper + '\n' + guard + '\n' + app + '\n</script>')
+if tag:                                           # the line Cloudflare gives for the site, as it gives it, before the end of the body
+    assert re.match(r'^[0-9a-f]{32}$', tag), 'the site tag of Cloudflare Web Analytics is 32 hex digits'
+    scripts += "\n<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"" + tag + "\"}'></script><!-- End Cloudflare Web Analytics -->"
 assert '<!--SCRIPTS-->' in html
 html = html.replace('<!--SCRIPTS-->', scripts)
 D = os.path.join(H, args.out)
@@ -61,6 +80,8 @@ open(os.path.join(D, 'index.html'), 'w', encoding='utf-8').write(html)
 host = re.sub(r'^https?://', '', args.site_url).split('/')[0]
 if args.public and not args.preview and not host.endswith('.github.io'):
     open(os.path.join(D, 'CNAME'), 'w', encoding='utf-8').write(host + '\n')   # the custom domain GitHub Pages serves this folder at
+if args.public and not args.preview:
+    shutil.copyfile(os.path.join(H, 'src', 'robots.txt'), os.path.join(D, 'robots.txt'))   # what crawlers are asked: search yes, training of AI models no
 for f in ('ensemble.json', 'engine.json'):
     s, d = os.path.join(H, 'data', f), os.path.join(D, 'data', f)
     if os.path.exists(s) and os.path.abspath(s) != os.path.abspath(d):
@@ -77,4 +98,4 @@ for root, _, files in os.walk(D):
     for f in sorted(files):
         p = os.path.join(root, f); s = os.path.getsize(p); tot += s
         print('%9d  %s' % (s, os.path.relpath(p, D)))
-print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, 'boards at ' + api if api else 'boards in the browser only'))
+print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, ('boards at ' + api if api else 'boards in the browser only') + (', visits counted' if tag else ', visits not counted')))
