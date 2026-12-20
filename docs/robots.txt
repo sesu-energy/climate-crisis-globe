@@ -1,0 +1,37 @@
+# robots.txt of https://climate.sesu.ai/ : Climate Crisis Globe, published by SESU Co., Ltd.
+#
+# Search engines may index this site and link to it.
+# Collecting this site to train or fine-tune AI models is not permitted.
+#
+# The lines below say so in the two ways crawlers read today: a content signal
+# (https://contentsignals.org/ : search, ai-input, ai-train) and the names of the
+# crawlers that gather training data. The signal ai-train=no is a reservation of
+# rights under Article 4 of Directive (EU) 2019/790.
+
+User-agent: *
+Content-Signal: search=yes, ai-train=no
+Allow: /
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
