@@ -813,7 +813,7 @@ function createArcade(globe, O) {
       const got = function (cd) {
         if (!box.isConnected || tok !== S.seq) return; if (!cd) { note.textContent = 'The picture could not be made here.'; return; }
         S.card = cd; if (box._url) URL.revokeObjectURL(box._url); box._url = URL.createObjectURL(cd.blob); img.src = box._url; ta.value = cd.cap; bD.disabled = bC.disabled = bL.disabled = false; const f = file(cd); bS.disabled = !f; bS.hidden = !f;
-        note.textContent = f ? (story() ? 'SHARE opens the share sheet of your phone: choose Instagram, then Story. The link is copied when you press it: add a Link sticker and paste it, so that friends can tap through to this place. ' : 'SHARE opens the share sheet of your phone: choose Instagram. The words are copied when you press it: paste them as the caption. ') + 'Nothing is posted for you, and nothing is sent anywhere before you choose.'
+        note.textContent = f ? (story() ? 'SHARE opens the share sheet of your device: choose Instagram, then Story. The link is copied when you press it: add a Link sticker and paste it, so that friends can tap through to this place. ' : 'SHARE opens the share sheet of your device: choose Instagram. The words are copied when you press it: paste them as the caption. ') + 'Nothing is posted for you, and nothing is sent anywhere before you choose.'
           : (story() ? 'Save the picture, then post it as a story on Instagram yourself; the link is copied with it, for a Link sticker. ' : 'Save the picture, then post it on Instagram yourself; the words are copied with it. ') + 'On a phone a SHARE button opens the share sheet instead. Nothing is posted for you.';
       };
       if (S.which === 'result') makeCard(pl, got, S.kind); else makeCabinet(got, S.kind);

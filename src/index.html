@@ -121,7 +121,7 @@ body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
 .arc-list .arc-btn[hidden]{display:none}
 .arc-share{max-width:min(460px,94vw);max-height:88vh;max-height:88dvh}
 .paneled .arc-fact,.paneled .arc-bar,.paneled>.arc-x{visibility:hidden}
-.arc-shot{display:block;width:100%;max-height:44vh;object-fit:contain;background:#050914;border:2px solid #3a4c66;margin:10px 0 8px;min-height:120px}
+.arc-shot{display:block;width:100%;max-height:44vh;max-height:max(120px,min(44vh,calc(88vh - 384px)));max-height:max(120px,min(44dvh,calc(88dvh - 384px)));object-fit:contain;background:#050914;border:2px solid #3a4c66;margin:10px 0 8px;min-height:120px}
 @media (max-width:520px){.arc-shot{max-height:max(120px,min(44vh,calc(88vh - 432px)));max-height:max(120px,min(44dvh,calc(88dvh - 432px)))}}
 .arc-cap{box-sizing:border-box;display:block;width:100%;font:500 12px/1.45 var(--f-sans);color:#dfe9f7;background:#0b1322;border:1px solid #3a4c66;padding:6px 8px;resize:vertical}
 .arc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:52vh;overflow:auto;border-top:1px dashed rgba(255,231,181,.25);padding-top:8px}
