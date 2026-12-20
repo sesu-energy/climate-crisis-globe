@@ -23,7 +23,7 @@ const ARC_WORLD = [
   "c-pk-islamabad-grid-sectors|quad||F-7 Sector Grid, Islamabad|73.06288|33.72463|계획도시 격자 구역 F-7 이슬라마바드 파키스탄 islamabad pakistan 수도쿠 스도쿠 sudoku",
   "c-bd-national-parliament-house|rally|court|National Parliament House, Dhaka|90.37855|23.76229|국회의사당 다카 방글라데시 dhaka bangladesh 랠리 공치기 rally",
   "c-lk-lotus-tower|climb|tower|Lotus Tower, Colombo|79.85831|6.92703|로터스 타워 콜롬보 스리랑카 colombo sri lanka 오르기 등반 climb",
-  "c-np-dharahara-tower|stack|tower|Ghantaghar Clock Tower, Kathmandu|85.31684|27.70747|간타가르 시계탑 카트만두 네팔 kathmandu nepal 쌓기 탑쌓기 stack",
+  "c-np-ghantaghar-clock-tower|stack|tower|Ghantaghar Clock Tower, Kathmandu|85.31684|27.70747|간타가르 시계탑 카트만두 네팔 kathmandu nepal 쌓기 탑쌓기 stack",
   "c-bt-thimphu-traffic-police-boot|hop|crossing|Traffic Police Booth, Thimphu|89.63887|27.47338|교통경찰 초소 교차로 팀푸 부탄 thimphu bhutan 길건너기 건너기 hop crossing",
   "c-mv-velana-international-airpor|strip|2611:179.9|Velana Airport, Male|73.53100|4.19690|벨라나 국제공항 말레 몰디브 male maldives 비행 조종 pilot airport 공항",
   "c-kz-baiterek-tower|climb|tower|Baiterek Tower, Astana|71.43046|51.12829|바이테렉 타워 아스타나 카자흐스탄 astana kazakhstan 오르기 등반 climb",

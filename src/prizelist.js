@@ -161,7 +161,7 @@ const ARC_PRIZE_OF = {
   "c-pk-islamabad-grid-sectors": "grid1.skater.13.5.g|ROLLER DISCO ISLAMABAD GRID SECTORS",
   "c-bd-national-parliament-house": "hall2.detective.11.3.g|DETECTIVE NATIONAL PARLIAMENT HOUSE",
   "c-lk-lotus-tower": "tower1.party.5.2.g|BIRTHDAY LOTUS TOWER",
-  "c-np-dharahara-tower": "tower5.hero.14.3.g|SUPER GHANTAGHAR CLOCK TOWER",
+  "c-np-ghantaghar-clock-tower": "tower5.hero.6.4.g|SUPER GHANTAGHAR CLOCK TOWER",
   "c-bt-thimphu-traffic-police-boot": "crossing1.vacation.10.1.g|THIMPHU TRAFFIC POLICE BOOTH ON VACATION",
   "c-mv-velana-international-airpor": "plane1.bath.1.0.g|VELANA INTERNATIONAL AIRPORT AT BATH TIME",
   "c-kz-baiterek-tower": "tower1.gym.5.0.g|BAITEREK TOWER AT THE GYM",
