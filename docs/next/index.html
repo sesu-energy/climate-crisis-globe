@@ -4251,7 +4251,7 @@ const ARC_PRIZE_OF = {
   "c-pk-islamabad-grid-sectors": "grid1.skater.13.5.g|ROLLER DISCO ISLAMABAD GRID SECTORS",
   "c-bd-national-parliament-house": "hall2.detective.11.3.g|DETECTIVE NATIONAL PARLIAMENT HOUSE",
   "c-lk-lotus-tower": "tower1.party.5.2.g|BIRTHDAY LOTUS TOWER",
-  "c-np-dharahara-tower": "tower5.hero.14.3.g|SUPER GHANTAGHAR CLOCK TOWER",
+  "c-np-ghantaghar-clock-tower": "tower5.hero.6.4.g|SUPER GHANTAGHAR CLOCK TOWER",
   "c-bt-thimphu-traffic-police-boot": "crossing1.vacation.10.1.g|THIMPHU TRAFFIC POLICE BOOTH ON VACATION",
   "c-mv-velana-international-airpor": "plane1.bath.1.0.g|VELANA INTERNATIONAL AIRPORT AT BATH TIME",
   "c-kz-baiterek-tower": "tower1.gym.5.0.g|BAITEREK TOWER AT THE GYM",
@@ -4651,7 +4651,7 @@ const ARC_WORLD = [
   "c-pk-islamabad-grid-sectors|quad||F-7 Sector Grid, Islamabad|73.06288|33.72463|계획도시 격자 구역 F-7 이슬라마바드 파키스탄 islamabad pakistan 수도쿠 스도쿠 sudoku",
   "c-bd-national-parliament-house|rally|court|National Parliament House, Dhaka|90.37855|23.76229|국회의사당 다카 방글라데시 dhaka bangladesh 랠리 공치기 rally",
   "c-lk-lotus-tower|climb|tower|Lotus Tower, Colombo|79.85831|6.92703|로터스 타워 콜롬보 스리랑카 colombo sri lanka 오르기 등반 climb",
-  "c-np-dharahara-tower|stack|tower|Ghantaghar Clock Tower, Kathmandu|85.31684|27.70747|간타가르 시계탑 카트만두 네팔 kathmandu nepal 쌓기 탑쌓기 stack",
+  "c-np-ghantaghar-clock-tower|stack|tower|Ghantaghar Clock Tower, Kathmandu|85.31684|27.70747|간타가르 시계탑 카트만두 네팔 kathmandu nepal 쌓기 탑쌓기 stack",
   "c-bt-thimphu-traffic-police-boot|hop|crossing|Traffic Police Booth, Thimphu|89.63887|27.47338|교통경찰 초소 교차로 팀푸 부탄 thimphu bhutan 길건너기 건너기 hop crossing",
   "c-mv-velana-international-airpor|strip|2611:179.9|Velana Airport, Male|73.53100|4.19690|벨라나 국제공항 말레 몰디브 male maldives 비행 조종 pilot airport 공항",
   "c-kz-baiterek-tower|climb|tower|Baiterek Tower, Astana|71.43046|51.12829|바이테렉 타워 아스타나 카자흐스탄 astana kazakhstan 오르기 등반 climb",
@@ -8012,7 +8012,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
 
   /* ---- the arcade: retro games on the map ---- */
   let ARC_API = 'https://ccg-arcade.jazzson.workers.dev';                               /* the address of the board service of the arcade, once there is one */
-  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag }) : null;
+  const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag, site: /\/next\/(index\.html)?$/.test(location.pathname) ? location.origin + location.pathname.replace(/index\.html$/, '') : null }) : null;   /* a card made on the preview page leads back to the preview, where its place is known */
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
   if (playQ) setTimeout(function () { try { const vs = /[?&]vs=([^&#]+)/.exec(location.search); arcade.play(decodeURIComponent(playQ[1]), vs ? decodeURIComponent(vs[1]) : null); } catch (e) { /* an address that names no place */ } }, 2600);
