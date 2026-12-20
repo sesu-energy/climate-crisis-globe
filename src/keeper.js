@@ -71,7 +71,7 @@ function createKeeper(O) {
   };
   const read = function () {
     if (S.busy) return Promise.resolve(); S.busy = true; bRead.disabled = true; say.textContent = 'Reading ' + places.length + ' boards…';
-    return kpScan(API, places, function (u) { return F(u, { cache: 'no-store' }); }, function (d, n) { say.textContent = 'Reading the boards: ' + d + ' of ' + n; }).then(function (res) {
+    return kpScan(API, places, function (u) { return F(u, { cache: 'no-store' }); }, function (d, n) { say.textContent = 'Reading the boards: ' + d + ' of ' + n; }, 10).then(function (res) {
       S.rows = res.rows; S.read = true; S.busy = false; bRead.disabled = false; draw(); if (res.bad.length) say.textContent += ' ' + res.bad.length + ' board' + (res.bad.length === 1 ? '' : 's') + ' did not answer: read again.'; return res; });
   };
   bRead.addEventListener('click', read); find.addEventListener('input', draw);
