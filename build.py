@@ -30,7 +30,7 @@ html = src('index.html')
 engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('globe.js'), src('levers.js'), src('app.js')
 facts = src('facts.js')                           # the cards about the climate of a place, shown by the arcade
 find = src('search.js')                           # finding a place by its name, for the search box
-arcade = src('arcade.js') + '\n' + src('campus.js') + '\n' + src('games4.js') + '\n' + src('games3.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map
+arcade = src('arcade.js') + '\n' + src('prizes.js') + '\n' + src('prizelist.js') + '\n' + src('campus.js') + '\n' + src('world.js') + '\n' + src('games4.js') + '\n' + src('games3.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map, their lists of places (campus.js, world.js) and the trophies (prizes.js, prizelist.js)
 if args.public:
     html = re.sub(r'<!--PUBLIC:(.*?):PUBLIC-->', lambda m: m.group(1), html, flags=re.S).replace('{{SITE_URL}}', args.site_url.rstrip('/') + '/')
     app = '\n'.join(l for l in app.split('\n') if '/*PRIVATE*/' not in l)

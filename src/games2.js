@@ -1,5 +1,5 @@
 /* The games that need nothing from the map. Each stands at a place of the list, holds the camera over it and plays on a field of its own,
-   drawn over the dimmed map. Eight kinds: SKY STACK, ARCH FLIGHT, STREET HOP, GREAT RALLY, METRO LINE, POWER GRID, FORMULA RUSH, RHYTHM ROW.
+   drawn over the dimmed map. Nine kinds: SKY STACK, ARCH FLIGHT, STREET HOP, TOWER CLIMB, GREAT RALLY, METRO LINE, POWER GRID, FORMULA RUSH, RHYTHM ROW.
    A kind has skins, so that it can wear what suits its place (a city, a battery, a salmon run, a school's cheer).
    The interface is that of games.js: stage(state, lv) lays stage lv on a state; over, won and score speak of that one stage; focus says
    where the thing the player steers stands (under the field where two lines over it would hide what the player has to see). */
@@ -202,6 +202,80 @@ function arcadeGames2(K, A, games, places) {
       K.hud(st.score, st.lives, 'ACROSS ' + st.home + '/' + st.need);
     },
     focus: function (st) { return [st.bx + (st.col + 0.5) * st.cs, st.by + (st.L + 2) * st.cs + K.u + 4, 6]; }      /* below the field, under the hopper's column */
+  });
+
+  /* ================= TOWER CLIMB: up the face of a landmark, square by square, past closed shutters, while things come down it and the water comes up ================= */
+  const CLIMB_SKIN = {
+    tower: { wall: '#27324c', rib: '#35446a', win: '#141c33', lit: '#ffd84d', shut: '#3d4d74', top: '#ff5d5d' },
+    stairs: { wall: '#3f3a31', rib: '#5d5547', win: '#2a261f', lit: '#e9c46a', shut: '#6b6252', top: '#7dff9b' },
+    dome: { wall: '#1c444b', rib: '#2c6670', win: '#102c35', lit: '#7dfff2', shut: '#33737e', top: '#ffd84d' }
+  };
+  const CLIMBER = { rows: ['..yyy..', 'r.yyy.r', 'rrbbbrr', '..bbb..', '..bbb..', '.b...b.', 'kk...kk'], pal: { y: '#ffd9a8', r: '#ff5d5d', b: '#4d7cff', k: '#1c2233' } };
+  const POT = { rows: ['.g.g.g.', '..ggg..', 'ppppppp', '.ppppp.', '.ppppp.', '..ppp..'], pal: { g: '#6be675', p: '#c8553d' } };
+  function climbGeom(st) { field(st, 0.62); st.cs = Math.floor(Math.min(st.fw / st.C, st.fh / st.V)); st.bx = Math.round(st.fx + (st.fw - st.C * st.cs) / 2); st.by = Math.round(st.fy + (st.fh - st.V * st.cs) / 2); }
+  function climbOpen(st, col, row) { return col >= 0 && col < st.C && row >= 0 && (row >= st.H || row === 0 || (st.open[row] >> col & 1) === 1); }   /* the ground and the top are open all along; in between, the squares the stage left open */
+  function climbStep(st, dc, dr) {                   /* one square sideways, up or down, when that square is open; what lies on it is taken */
+    const nc = st.col + dc, nr = Math.min(st.H, st.row + dr); if (!climbOpen(st, nc, nr) || nr < 0 || (nc === st.col && nr === st.row)) { if (dc || dr) K.snd('tick', 0.6); return false; }
+    st.col = nc; st.row = nr; st.stepT = 0.09; K.snd('step', 1.4 + (nr % 12) * 0.05); if (nr > st.top) { st.top = nr; st.score += 10; }
+    for (let i = st.loots.length - 1; i >= 0; i--) if (st.loots[i].row === nr && st.loots[i].col === nc) { arcTake(K, st, st.loots[i].kind, st.bx + (nc + 0.5) * st.cs, st.by + (st.V - 1 - (nr - st.cam)) * st.cs); st.loots.splice(i, 1); }
+    return true;
+  }
+  games.climb = game({
+    title: 'TOWER CLIMB', how: 'CLIMB TO THE TOP AHEAD OF THE WATER. STEP ASIDE FROM WHAT FALLS.', icon: 'climb', pads: 'lrud',
+    stage: function (st, lv) {                         /* a taller face with fewer open squares, more things falling faster, and water that rises sooner, the higher the stage */
+      const rand = arcRand(lv.seed), C = 5, H = 16 + Math.round(26 * lv.p) + (lv.boss ? 4 : 0), loots = [], open = [31], free = 0.75 - 0.5 * lv.p; let c0 = 2;
+      for (let r = 1; r < H; r++) {                      /* a way up is always left: it goes up one column, and now and then a step or two aside on a floor */
+        let c1 = c0; if (rand() < 0.35 + 0.35 * lv.p) c1 = clamp(c0 + (rand() < 0.5 ? -1 : 1) * (rand() < 0.3 * lv.p ? 2 : 1), 0, C - 1);
+        let m = 0; for (let i = 0; i < C; i++) if ((i >= Math.min(c0, c1) && i <= Math.max(c0, c1)) || rand() < free) m |= 1 << i; open.push(m); c0 = c1;
+      }
+      for (let i = arcLootN(lv, 3), guard = 0; i > 0 && guard < 400; guard++) { const row = 3 + Math.floor(rand() * (H - 4)), col = Math.floor(rand() * C); if (!(open[row] >> col & 1) || loots.some(function (q) { return q.row === row && q.col === col; })) continue; loots.push({ row: row, col: col, kind: arcLoot(lv, rand()) }); i--; }
+      Object.assign(st, { lv: lv, t: 0, time: 0, C: C, H: H, V: 11, open: open, row: 0, col: 2, top: 0, cam: 0, pots: [], next: 1.4, rate: 0.5 + 1.1 * lv.p, fall: 2.6 + 2.4 * lv.p, sea: -3.5, rise: 0.5 + 0.6 * lv.p + (lv.boss ? 0.08 : 0), loots: loots, lives: 3, score: 0, dead: false, cleared: false, safe: 0, stepT: 0, held: 0, limit: 14 + H * 1.1 });
+      climbGeom(st);
+    },
+    start: function (v, k, lv) { const st = { v: v, skin: CLIMB_SKIN[v.skin] || CLIMB_SKIN.tower }; games.climb.stage(st, lv); return st; },
+    resize: function (st) { climbGeom(st); },
+    update: function (st, dt) {
+      st.t += dt; st.time += dt; st.safe = Math.max(0, st.safe - dt); st.stepT = Math.max(0, st.stepT - dt); st.held = K.keys.up ? st.held + dt : 0;
+      if (K.hit('left')) climbStep(st, -1, 0); else if (K.hit('right')) climbStep(st, 1, 0); else if (K.hit('down')) climbStep(st, 0, -1); else if (K.hit('up') || K.hit('a') || (st.held > 0.28 && st.stepT <= 0)) climbStep(st, 0, 1);
+      else if (K.ptr.tap) {                              /* a tap beside the climber steps aside, one below steps down, anywhere else climbs */
+        const dx = K.ptr.x - (st.bx + (st.col + 0.5) * st.cs), dy = K.ptr.y - (st.by + (st.V - 0.5 - (st.row - st.cam)) * st.cs);
+        if (Math.abs(dx) > st.cs * 0.6 && Math.abs(dx) > Math.abs(dy) * 0.8) climbStep(st, dx > 0 ? 1 : -1, 0); else if (dy > st.cs * 0.8) climbStep(st, 0, -1); else climbStep(st, 0, 1);
+      }
+      if (st.row >= st.H) { st.cleared = true; st.score += 200 + st.lives * 100 + Math.round(Math.max(0, st.limit - st.time) * 6); K.snd('good'); K.burst(st.bx + (st.col + 0.5) * st.cs, st.by + st.cs, ['#7dff9b', '#fff', '#ffd84d'], 18, 200); return; }
+      st.cam += (Math.max(0, Math.min(st.H - st.V + 2, st.row - 3)) - st.cam) * Math.min(1, dt * 8);
+      if (st.time > 1.5) st.sea += st.rise * dt;         /* the water comes up from below, steadily; it must not reach the climber */
+      const hurt = function (c1, c2) { st.lives--; st.safe = 1.4; K.snd('boom', 1.5); K.shake(10); K.burst(st.bx + (st.col + 0.5) * st.cs, st.by + (st.V - 0.5 - (st.row - st.cam)) * st.cs, [c1, c2], 16, 220); if (st.lives <= 0) st.dead = true; };
+      if (st.sea > st.row - 0.15 && st.safe <= 0) { hurt('#4dd0ff', '#fff'); if (st.dead) return; st.sea = st.row - 5; }   /* caught: a life is gone and the water falls back five floors */
+      st.next -= dt; if (st.next <= 0) { st.pots.push({ col: Math.floor(Math.random() * st.C), y: st.cam + st.V + 0.5 }); st.next = (0.7 + Math.random() * 0.6) / st.rate; }
+      for (let i = st.pots.length - 1; i >= 0; i--) {
+        const q = st.pots[i]; q.y -= st.fall * dt;
+        if (st.safe <= 0 && q.col === st.col && Math.abs(q.y - st.row) < 0.6) { st.pots.splice(i, 1); hurt('#ff6b6b', '#fff'); if (st.dead) return; }
+        else if (q.y < Math.max(st.cam - 1.5, st.sea - 0.5)) st.pots.splice(i, 1);
+      }
+    },
+    draw: function (st) {
+      const u = K.u, S = st.skin, cs = st.cs, C = st.C, V = st.V, bx = st.bx, by = st.by, RY = function (r) { return by + (V - 1 - (r - st.cam)) * cs; }, g = Math.max(1, Math.round(cs * 0.06));
+      K.dim(0.55); K.rect(bx - u, by - u, C * cs + 2 * u, V * cs + 2 * u, '#ffe7b5'); K.rect(bx, by, C * cs, V * cs, S.wall);
+      const c = K.ctx; c.save(); c.beginPath(); c.rect(bx, by, C * cs, V * cs); c.clip();
+      for (let r = Math.floor(st.cam) - 1; r <= st.cam + V + 1; r++) {
+        if (r < 0) continue; const y = RY(r);
+        if (r >= st.H) { K.rect(bx, y, C * cs, cs, S.top); if (r === st.H) K.text('TOP', bx + C * cs / 2, y + cs / 2 - 3.5 * u, { a: 'c', s: u, c: '#0a1020', sh: null }); continue; }
+        K.rect(bx, y + cs - Math.max(1, u - 1), C * cs, Math.max(1, u - 1), S.rib);
+        for (let i = 0; i < C; i++) {
+          if (climbOpen(st, i, r)) K.rect(bx + i * cs + cs * 0.24, y + cs * 0.2, cs * 0.52, cs * 0.5, arcCrc(r + ':' + i + ':' + st.lv.seed) % 5 === 0 ? S.lit : S.win);
+          else { K.rect(bx + i * cs + g, y + g, cs - 2 * g, cs - 2 * g - Math.max(1, u - 1), S.shut); K.rect(bx + i * cs + g, y + cs * 0.3, cs - 2 * g, Math.max(1, u - 1), S.wall); K.rect(bx + i * cs + g, y + cs * 0.58, cs - 2 * g, Math.max(1, u - 1), S.wall); }   /* a closed shutter: no way through */
+        }
+      }
+      st.loots.forEach(function (q) { loot(q.kind, bx + (q.col + 0.5) * cs, RY(q.row) + cs / 2, Math.max(1, Math.floor(cs / 10))); });
+      st.pots.forEach(function (q) { K.spr(POT, bx + (q.col + 0.5) * cs, RY(q.y) + cs / 2, Math.max(1, Math.floor(cs / 9))); });
+      if (!(st.safe > 0 && Math.floor(st.t * 14) % 2)) K.spr(CLIMBER, bx + (st.col + 0.5) * cs, RY(st.row) + cs / 2 - (st.stepT > 0 ? cs * 0.14 : 0), Math.max(1, Math.floor(cs / 9)));
+      const wy = RY(st.sea) + cs; if (wy < by + V * cs) { K.rect(bx, wy, C * cs, by + V * cs - wy, 'rgba(46,140,220,0.62)'); for (let x = 0; x < C * cs; x += 4 * u) K.rect(bx + x + (Math.floor(st.t * 3) % 2 ? 2 * u : 0), wy - u, 2 * u, u, '#bfe6ff'); }   /* the water, with a line of foam on it */
+      c.restore();
+      const up = clamp(st.row / st.H, 0, 1), wet = clamp((st.sea + 1) / st.H, 0, 1); K.rect(bx + C * cs + 2 * u, by, 2 * u, V * cs, '#0a1020'); K.rect(bx + C * cs + 2 * u, by + V * cs * (1 - wet), 2 * u, V * cs * wet, '#2e8cdc'); K.rect(bx + C * cs + 2 * u, by + V * cs * (1 - up) - u, 2 * u, 2 * u, '#7dff9b');   /* how far up the face the climber is, and the water */
+      if (st.time > 1.5 && st.time < 4 && st.row < 2 && Math.floor(st.t * 2.5) % 2) K.text(K.coarse ? 'TAP ABOVE: CLIMB. TAP BESIDE: STEP' : 'UP  LEFT  RIGHT', K.W / 2, by + V * cs * 0.62, { a: 'c', s: u, c: '#7fe0ff' });
+      K.hud(st.score, st.lives, 'FLOOR ' + st.row + '/' + st.H);
+    },
+    focus: function (st) { return [st.bx + (st.col + 0.5) * st.cs, st.by + st.V * st.cs + K.u + 4, 6]; }      /* below the field, under the climber's column */
   });
 
   /* ================= GREAT RALLY: first to three points over the net ================= */
@@ -489,6 +563,7 @@ function arcadeGames2(K, A, games, places) {
 
   /* ---- the coins of these games, eleven dots square ---- */
   if (K.icons) Object.assign(K.icons, {
+    climb: { rows: ['....rrr....', '...wwwww...', '...w.w.w...', '...wwwww...', '...w.wyw...', '...wwwyw...', '...w.wbw...', '...wwwww...', '...w.w.w...', '..wwwwwww..', '.ggggggggg.'], pal: { r: '#ff5d5d', w: '#9fb6d4', y: '#ffd9a8', b: '#4d7cff', g: '#3a4c66' } },
     stack: { rows: ['...........', '....ccc....', '...........', '...bbbbb...', '...b.b.b...', '..aaaaaaa..', '..a.a.a.a..', '.bbbbbbbbb.', '.b.b.b.b.b.', 'aaaaaaaaaaa', 'a.a.a.a.a.a'], pal: { a: '#cfd6e4', b: '#8ecae6', c: '#ffd84d' } },
     arch: { rows: ['ss.......ss', 'ss.......ss', 'ss.......ss', 'sss.....sss', '...........', '.....ww....', '..wwwwww...', '....ww.....', 'sss.....sss', 'ss.......ss', 'ss.......ss'], pal: { s: '#cbbf9f', w: '#f4f1e6' } },
     hop: { rows: ['ggggggggggg', '...........', 'rrr...yyy..', '...........', '..bbbb...ww', '...........', '.....p.....', '....ppp....', '.....p.....', 'ggggggggggg', 'ggggggggggg'], pal: { g: '#2f6e4a', r: '#ff5d5d', y: '#ffd84d', b: '#4dd0ff', w: '#f4f1e6', p: '#ff8fa3' } },
@@ -504,5 +579,5 @@ function arcadeGames2(K, A, games, places) {
   if (typeof location !== 'undefined' && /[?&]lab=1/.test(location.search)) [['stack', 'city'], ['grid', 'neuron'], ['hop', 'salmon'], ['arch', 'steel'], ['rally', 'blue'], ['rhythm', 'cheer'], ['form', 'exam'], ['metro', 'ring']].forEach(function (g, i) {
     places.push({ id: 'lab-' + g[0], g: g[0], name: 'Test bench ' + (i + 1) + ' (' + g[1] + ')', lon: 126.9779 + ((i % 4) - 1.5) * 0.0022, lat: 37.5663 + (i < 4 ? 0.0028 : -0.0028), skin: g[1] });
   });
-  return { hopHit: hopHit, gridPower: gridPower, turn: turn, kit: { stand: stand, tapped: tapped, field: field, ground: ground, clip: clip, game: game, loot: loot, seed: LOOTSEED } };
+  return { hopHit: hopHit, gridPower: gridPower, turn: turn, skins: { stack: Object.keys(STACK_SKIN), arch: Object.keys(ARCH_SKIN), hop: Object.keys(HOP_SKIN), climb: Object.keys(CLIMB_SKIN), rally: Object.keys(RALLY_SKIN), metro: Object.keys(METRO_SKIN), grid: Object.keys(GRID_SKIN), form: Object.keys(FORM_SKIN), rhythm: Object.keys(RHY_SKIN) }, kit: { stand: stand, tapped: tapped, field: field, ground: ground, clip: clip, game: game, loot: loot, seed: LOOTSEED } };
 }

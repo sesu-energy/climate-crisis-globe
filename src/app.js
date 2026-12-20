@@ -746,7 +746,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag }) : null;
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
-  if (playQ) setTimeout(function () { try { arcade.play(decodeURIComponent(playQ[1])); } catch (e) { /* an address that names no place */ } }, 2600);
+  if (playQ) setTimeout(function () { try { const vs = /[?&]vs=([^&#]+)/.exec(location.search); arcade.play(decodeURIComponent(playQ[1]), vs ? decodeURIComponent(vs[1]) : null); } catch (e) { /* an address that names no place */ } }, 2600);
   /* ---- the search box: type the name of a city, a landmark, a stadium or a campus, and fly there. The places of the arcade are found at once
      (in English or in Korean); the list of the world's larger towns is read when the box is first opened. A place with a game is flown to
      as a trip is, and its game starts there; a town without one is simply flown to ---- */

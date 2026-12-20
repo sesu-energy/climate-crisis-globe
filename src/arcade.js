@@ -124,9 +124,17 @@ function arcBoard(table, e, keep) {
   t.push({ n: w.n, s: w.s, g: w.g, m: e.m != null ? e.m : (old ? old.m || '' : ''), t: w.t });
   t.sort(function (a, b) { return b.s - a.s || b.g - a.g || a.t - b.t; }); t.length = Math.min(t.length, keep || 50); return t;
 }
-/* the words that go with a shared card */
+/* the words that go with a shared card: the result, the record, the trophy when it is won, where to play (and what to beat), and the tags */
 function arcCaption(o) {
-  return (o.done ? 'ALL ' + o.n + ' STAGES CLEAR' : 'STAGE ' + o.k + '/' + o.n) + ' - ' + o.game + ' at ' + o.place + '\nSCORE ' + Math.round(o.s).toLocaleString('en-US') + (o.name ? ' - @' + o.name : '') + '\n#sesuarcade #' + o.tag + ' @jazzson.park\n' + o.url;
+  const lines = [(o.done ? 'ALL ' + o.n + ' STAGES CLEAR' : 'STAGE ' + o.k + '/' + o.n) + ' - ' + o.game + ' at ' + o.place,
+    'SCORE ' + Math.round(o.s).toLocaleString('en-US') + (o.name ? ' - @' + o.name : '') + (o.rank ? ' - RANK ' + o.rank : '')];
+  if (o.prize) lines.push('TROPHY: ' + o.prize);
+  lines.push('Can you beat it? ' + o.url, '#sesuarcade #' + o.tag + ' @jazzson.park');
+  return lines.join('\n');
+}
+/* a challenge carried by a link (vs=name~total): whose total to beat. The name is cleaned like any other and is not checked against anything */
+function arcVs(q) {
+  const m = /^(.{1,40})~(\d{1,9})$/.exec(String(q || '')); if (!m) return null; const n = arcName(m[1]), sc = +m[2]; return n === 'PLAYER' || !(sc > 0) ? null : { n: n, s: sc };
 }
 
 /* ---- the trip: from one place of the list to the next, with a card about the climate of each ---- */
@@ -257,7 +265,7 @@ function createArcade(globe, O) {
   function padAt(x, y) { for (let i = 0; i < pads.length; i++) if (Math.hypot(x - pads[i][1], y - pads[i][2]) < pads[i][3] * 1.25) return pads[i][0]; return null; }
   function press(k) { if (!K.keys[k]) K.hits[k] = true; K.keys[k] = true; }
   function onKey(e, down) {
-    if (!A.on) return; if (A.panel) { if (down && e.key === 'Escape') { e.preventDefault(); closeBoard(); } return; }   /* a board is open over the game: the keys are its own */
+    if (!A.on) return; if (A.panel) { if (down && e.key === 'Escape') { e.preventDefault(); closePanel(); } return; }   /* a board is open over the game: the keys are its own */
     if (e.target && e.target.tagName === 'INPUT') return;
     const raw = e.key.length === 1 ? e.key.toLowerCase() : e.key, k = KEYMAP[raw];
     if (down && /^[0-9]$/.test(raw)) { K.hits['n' + raw] = true; e.preventDefault(); } else if (down && (raw === 'Backspace' || raw === 'Delete')) { K.hits.n0 = true; e.preventDefault(); }
@@ -361,7 +369,7 @@ function createArcade(globe, O) {
   function start(id, venue, key) { if (!ARC.games[id] || A.on) return false; return begin(id, venue, key); }
   function begin(id, venue, key) {                    /* the start of a run; a trip arrives here with the arcade already on */
     const G = ARC.games[id]; A.viaTrip = A.phase === 'trip';
-    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.asked = false; A.panel = false; A.gain = 0; A.card = null; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null; A.to = null; A.next = null;
+    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.asked = false; A.panel = false; ui.classList.remove('paneled'); A.gain = 0; A.card = null; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null; A.to = null; A.next = null;
     A.place = Object.assign(arcPlace(id, venue, key), { gid: id, game: G.title, name: venue.label || venue.name || '', lon: venue.lon, lat: venue.lat, listed: !!venue.pid });
     A.prog = store.places[A.place.id] || { k: 1, s: 0, hs: 0, hg: 0, done: 0 };
     if ((A.prog.hg || 0) > A.place.n) { A.prog.hs = 0; A.prog.hg = 0; A.prog.done = 0; A.prog.sent = 0; }   /* a record from the time of the long ladders does not stand on a short one */
@@ -380,7 +388,7 @@ function createArcade(globe, O) {
   function leave() {                                  /* the game in hand is put away and the map given back */
     if (A.game && A.game.end && A.st) { try { A.game.end(A.st, K); } catch (e) { /* the map is restored below anyway */ } }
     if (A.place) push(A.place.id);
-    A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; A.asked = false; A.pending = null; A.next = null; A.cap = null; A.factTop = null; pads.length = 0; if (globe.flatten) globe.flatten(1);
+    A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; ui.classList.remove('paneled'); A.asked = false; A.pending = null; A.next = null; A.cap = null; A.factTop = null; pads.length = 0; if (globe.flatten) globe.flatten(1);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); freeCamera();
   }
   function stop() {
@@ -445,9 +453,9 @@ function createArcade(globe, O) {
     K.spr(PLANE, x, y, sc, west);
   }
   function choice() {                                 /* a stage is cleared: stay for the next one, or fly on */
-    const nx = A.next; if (!nx) { bar(null); layout(); return; } const away = store.trip === true;
+    const nx = A.next; if (!nx) { bar([['STAGE ' + (A.lv.k + 1), function () { stage(); }, true], ['SHARE', function () { openShare(A.place); }]]); layout(); return; } const away = store.trip === true;
     bar([['STAGE ' + (A.lv.k + 1) + ' HERE', function () { store.trip = false; saveStore(); stage(); }, !away],
-      ['FLY ON ✈ ' + nx.p.name + ' · ' + far(nx.km), function () { store.trip = true; saveStore(); flyOn(A.place); }, away]]);
+      ['FLY ON ✈ ' + nx.p.name + ' · ' + far(nx.km), function () { store.trip = true; saveStore(); flyOn(A.place); }, away], ['SHARE', function () { openShare(A.place); }]]);
     layout();
   }
   function layout() {                                 /* the card about the climate stands above the row of buttons; where its top is decides how much room the souvenir has */
@@ -470,7 +478,7 @@ function createArcade(globe, O) {
     const won = !!(A.game.won && A.game.won(A.st)); A.t = 0; A.gain = 0; pads.length = 0;
     if (won) {
       A.gain = Math.round(Math.min(ARC_CAP, Math.max(0, A.game.score(A.st))) * A.lv.mul); A.prog.s += A.gain; A.prog.k = A.lv.k + 1; A.prog.t = Date.now();
-      if (A.prog.s >= (A.prog.hs || 0)) { A.prog.hs = A.prog.s; A.prog.hg = A.lv.k; }
+      if (A.prog.s >= (A.prog.hs || 0)) { A.prog.hs = A.prog.s; A.prog.hg = A.lv.k; snap(A.place.id, A.prog.s, A.lv.k); }   /* a new best: the screen of this moment is kept for the card */
       if (A.lv.last) A.prog.done = (A.prog.done || 0) + 1;
       store.places[A.place.id] = A.prog; saveStore(); post(A.place.id);
     }
@@ -487,7 +495,7 @@ function createArcade(globe, O) {
     const again = function () { if (A.phase === 'final') { A.prog.k = 1; A.prog.s = 0; saveStore(); } stage(); };
     const items = [[A.phase === 'final' ? 'PLAY AGAIN' : 'RETRY', again]]; A.next = nextStop(A.place);
     if (A.next) items.push(['FLY ON ✈ ' + A.next.p.name, function () { flyOn(A.place); }, A.phase === 'final']);
-    items.push(['BOARD', function () { openBoard(A.place); }], ['SHARE', function () { share(A.place); }]); bar(items);
+    items.push(['BOARD', function () { openBoard(A.place); }], ['SHARE', function () { openShare(A.place); }]); bar(items);
     if ((A.prog.hs || 0) > 0) makeCard(A.place);
     push(A.place.id);
   }
@@ -527,7 +535,7 @@ function createArcade(globe, O) {
 
   /* ---- the prize of a place: it shows from the ground up as the ladder is climbed, a step with every stage, and is whole at the last ---- */
   const PRIZE = { name: 'MYSTERY PRIZE', rows: ['....yyyyyyy....', '.yy.ywyyyyy.yy.', 'y.y.ywyyyyy.y.y', 'y.y.ywyyyyy.y.y', 'y.y.yyyyyyy.y.y', '.yy.yyyyyyy.yy.', '....yyyyyyy....', '.....yyyyy.....', '......yyy......', '.......y.......', '.......y.......', '......yyy......', '.....yyyyy.....', '....bbbbbbb....', '...bbbbbbbbb...', '...bbbbbbbbb...'], pal: { y: '#ffd84d', w: '#fff6c9', b: '#8a5a2b' } };
-  function prizeOf(pl) { return (ARC.prizes && ARC.prizes[pl.id]) || PRIZE; }
+  function prizeOf(pl) { return (typeof arcPrizeOf === 'function' && arcPrizeOf(pl.id)) || PRIZE; }   /* the trophy of a place of the list (prizes.js); a place the map found has the plain cup */
   function prizeShare(pl) { const p = store.places[pl.id]; if (!p) return 0; if (p.done) return 1; return Math.min(1, Math.max(0, p.k - 1) / pl.n); }
   function giftsOf(pl) { const p = store.places[pl.id]; return !p ? 0 : p.done ? pl.n - 1 : Math.max(0, Math.min(pl.n - 1, Math.max(p.k - 1, p.hg || 0))); }   /* how many souvenirs of a place the player has */
   function shelf(pl, cx, y, sc, per) {               /* the souvenirs of a place in a row or two: those the player has in colour, the others as shadows */
@@ -577,6 +585,7 @@ function createArcade(globe, O) {
       const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
       K.dim(0.38);
       const rows = [[A.game.title, '#ffe7b5', u + 2], [A.place.name, '#9fb6d4', u], [A.game.how, '#dfe9f7', small], ['STAGE ' + A.lv.k + ' OF ' + A.lv.n + (A.prog.s ? '   TOTAL ' + fmt(A.prog.s) : ''), '#ffd76a', small]];
+      if (A.vs && A.vs.pid === A.place.id) rows.push(['BEAT @' + A.vs.n + ': ' + fmt(A.vs.s), '#ff9ecb', small]);   /* the link that led here carries a challenge */
       if (trip.n > 0) rows.push(['TRIP: ' + trip.n + (trip.n > 1 ? ' FLIGHTS' : ' FLIGHT') + '   ' + far(trip.km), '#7dff9b', small]);
       rows.push([A.readyT > 0.25 ? (blink ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]);
       card(rows, A.factOn ? Math.max(K.top + 6, K.H * 0.09) : null);                 /* raised when a card about the climate stands below it */
@@ -604,12 +613,13 @@ function createArcade(globe, O) {
         const room = (A.factTop == null ? K.H - 80 : A.factTop) - yb - 24, ps = Math.min(u * 4, Math.floor(Math.min(room, K.W * 0.45) / 13));
         if (ps >= 2) { const gy = yb + 12 + 6.5 * ps; K.rect(K.W / 2 - 6.5 * ps, gy - 6.5 * ps, 13 * ps, 13 * ps, 'rgba(6,10,18,0.86)'); K.frame(K.W / 2 - 6.5 * ps, gy - 6.5 * ps, 13 * ps, 13 * ps, '#b98cff', Math.max(1, u - 1)); drawPrize(gift, K.W / 2, gy, ps, 1); if (A.tick % 11 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * 13 * ps, gy + (Math.random() - 0.5) * 11 * ps, ['#b98cff', '#fff', '#ffd84d'], 2, 70); }
       }
-      if (!A.asked && ((A.t > 0.5 && go) || A.t > 9)) { if (away) flyOn(A.place); else stage(); }
+      if (!A.asked && !A.panel && ((A.t > 0.5 && go) || A.t > 9)) { if (away) flyOn(A.place); else stage(); }
     } else {                                           /* over: the stage failed and can be tried again. final: the last stage is cleared */
       steer(dt); A.game.draw(A.st, K); K.dim(0.55);
       const fin = A.phase === 'final', t = boardOf(A.place.id), me = store.name || 'PLAYER';
       const rows = fin ? [['ALL ' + A.lv.n + ' STAGES CLEAR', '#ffd76a', u + 2], ['TOTAL ' + fmt(A.prog.s), '#fff', u + 1], ['YOU WON: ' + prizeOf(A.place).name, '#b98cff', u]] : [['STAGE ' + A.lv.k + ' FAILED', '#ff6b6b', u + 2], ['TOTAL ' + fmt(A.prog.s) + '   STAGE ' + A.lv.k + '/' + A.lv.n, '#fff', u]];
       let onward = false;
+      if (A.vs && A.vs.pid === A.place.id && !A.asked) rows.push([(A.prog.hs || 0) > A.vs.s ? 'YOU BEAT @' + A.vs.n + ' (' + fmt(A.vs.s) + ')' : '@' + A.vs.n + ' STILL LEADS WITH ' + fmt(A.vs.s), (A.prog.hs || 0) > A.vs.s ? '#7dff9b' : '#ff9ecb', small]);
       if (A.asked) rows.push(['YOUR NAME?', '#7fe0ff', u]);
       else {
         t.slice(0, fin ? 3 : 5).forEach(function (e, i) { rows.push([(i + 1) + '. @' + (K.narrow && e.n.length > 12 ? e.n.slice(0, 11) + '..' : e.n) + '  ' + fmt(e.s) + (K.narrow ? '' : '  ST ' + e.g), e.n === me ? '#ffd76a' : '#cfe0f5', small]); });
@@ -633,11 +643,11 @@ function createArcade(globe, O) {
   /* ---- the board of a place: who got how far, each with a line of their own; and the card that can be shared ---- */
   const SITE = O.site || 'https://climate.sesu.ai/';
   function closeBoard() {
-    const b = ui.querySelector('.arc-board'); if (b) b.remove(); A.panel = false; K.keys = {}; K.hits = {};
+    const b = ui.querySelector('.arc-board'); if (b) b.remove(); A.panel = false; ui.classList.remove('paneled'); K.keys = {}; K.hits = {};
     if (A.on) { try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } } else if (A.back) openMenu(); else closeMenu();
   }
   function openBoard(pl) {
-    const old = ui.querySelector('.arc-board'); if (old) old.remove(); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = !!menu; if (menu) menu.remove(); } ui.hidden = false; A.panel = true;
+    const old = ui.querySelector('.arc-board'); if (old) old.remove(); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = !!menu || (!!old && !!A.back); if (menu) menu.remove(); } ui.hidden = false; A.panel = true; ui.classList.add('paneled');
     const box = el('div', 'arc-list arc-board'), h = el('h2', null, 'BOARD'), x = el('button', 'arc-btn', '×'), list = el('ol', 'arc-rows'), me = function () { return store.name || 'PLAYER'; }, p = store.places[pl.id], mine = p && p.hs > 0;
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Board of ' + pl.name); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeBoard); h.appendChild(x); box.appendChild(h);
     box.appendChild(el('p', 'arc-sub', pl.game + ' · ' + pl.name + ' · ' + pl.n + ' stages'));
@@ -662,49 +672,173 @@ function createArcade(globe, O) {
       box.appendChild(f);
     }
     const acts = el('div', 'arc-acts'), sh = el('button', 'arc-btn', 'SHARE CARD'), tg = el('a', 'arc-btn', '#' + pl.tag + ' ↗');
-    sh.addEventListener('click', function () { share(pl, note); }); if (!mine) sh.disabled = true;
+    sh.addEventListener('click', function () { openShare(pl); }); if (!mine) sh.disabled = true;
     tg.href = 'https://www.instagram.com/explore/tags/' + pl.tag + '/'; tg.target = '_blank'; tg.rel = 'noopener noreferrer'; tg.title = 'Posts about this place on Instagram';
     acts.appendChild(sh); acts.appendChild(tg); box.appendChild(acts); box.appendChild(note);
     ui.appendChild(box); if (mine) makeCard(pl); setTimeout(function () { x.focus(); }, 30);
   }
-  function drawCard(pl) {                             /* a picture of the result, four by five as Instagram shows a post */
-    const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), p = store.places[pl.id] || {}, done = !!p.done, rnd = arcRand(arcCrc(pl.id)), def = prizeOf(pl), sh = done ? 1 : prizeShare(pl);
+  /* ---- the picture of the best run: taken at the moment a cleared stage sets a new best total at a place, kept small in this browser
+     (for the six places played last, 800 dots on its longer side), and set on the card that is shared ---- */
+  const SHOTS = 'ccg.arcade.shots.v1', shotImg = {};
+  const shots = (function () {
+    const o = {}; try { const j = JSON.parse(localStorage.getItem(SHOTS) || 'null'); if (j && typeof j === 'object') Object.keys(j).slice(0, 12).forEach(function (id) { const e = j[id]; if (e && typeof e.d === 'string' && e.d.length < 700000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(e.d)) o[id] = { d: e.d, s: Math.round(+e.s) || 0, k: Math.round(+e.k) || 0, t: +e.t || 0 }; }); } catch (e) { /* none kept */ }
+    return o;
+  })();
+  function saveShots() {
+    Object.keys(shots).sort(function (a, b) { return shots[b].t - shots[a].t; }).slice(6).forEach(function (id) { delete shots[id]; });
+    for (let n = 0; n < 8; n++) { try { localStorage.setItem(SHOTS, JSON.stringify(shots)); return; } catch (e) { const ids = Object.keys(shots).sort(function (a, b) { return shots[a].t - shots[b].t; }); if (ids.length < 2) return; delete shots[ids[0]]; } }   /* no room in the browser: the oldest picture goes */
+  }
+  function snap(pid, s, k) {                          /* the globe and the game over it, as they are drawn in this frame */
+    try {
+      const gl = globe.renderer && globe.renderer.domElement, sc = Math.min(1, 800 / cv.width, 800 / cv.height), w = Math.max(2, Math.round(cv.width * sc)), h = Math.max(2, Math.round(cv.height * sc)), c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.fillStyle = '#050914'; x.fillRect(0, 0, w, h); if (gl && gl.width) x.drawImage(gl, 0, 0, w, h); x.drawImage(cv, 0, 0, w, h);
+      let d = c.toDataURL('image/jpeg', 0.76); if (d.length > 260000) d = c.toDataURL('image/jpeg', 0.55); if (d.length > 330000 || d.indexOf('data:image/jpeg;base64,') !== 0) return false;
+      shots[pid] = { d: d, s: s, k: k, t: Date.now() }; delete shotImg[pid]; saveShots(); return true;
+    } catch (e) { return false; }
+  }
+  function shotOf(pid, then) {                        /* the kept picture as something a card can draw */
+    const e = shots[pid]; if (!e) { then(null); return; } if (shotImg[pid] && shotImg[pid].t === e.t) { then(shotImg[pid].im); return; }
+    const im = new Image(); im.onload = function () { shotImg[pid] = { t: e.t, im: im }; then(im); }; im.onerror = function () { then(null); }; im.src = e.d;
+  }
+  /* where the player stands on the board of a place, and who is next above */
+  function rankOf(pid) { const t = boardOf(pid), me = store.name || 'PLAYER'; for (let i = 0; i < t.length; i++) if (t[i].n === me) return { r: i + 1, of: t.length, up: i > 0 ? t[i - 1] : null }; return null; }
+  /* what this browser has won over the whole list: the trophies (newest first), the places under way, and the totals */
+  function tally() {
+    const won = [], part = []; let played = 0, stages = 0, score = 0, all = 0;
+    ARC.places.forEach(function (p) { if (/^lab-/.test(p.id)) return; all++; const q = store.places[p.id]; if (!q) return; if (q.done) won.push(p); else if (q.k > 1) part.push(p); if (q.hs > 0) { played++; score += q.hs; stages += q.done ? (p.n || arcStages(p.id)) : (q.hg || 0); } });
+    won.sort(function (a, b) { return (store.places[b.id].t || 0) - (store.places[a.id].t || 0); }); part.sort(function (a, b) { return prizeShare(info(b)) - prizeShare(info(a)); });
+    return { won: won, part: part, played: played, stages: stages, score: score, all: all };
+  }
+  function cardBack(x, W, H, seed) {                 /* the night sky and the frame of a card */
+    const rnd = arcRand(seed), g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#050914'); g.addColorStop(0.6, '#0b1730'); g.addColorStop(1, '#13233f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < Math.round(150 * H / 1350); i++) { const s = rnd() < 0.2 ? 6 : 3; K.rect(60 + Math.floor(rnd() * (W - 120) / 6) * 6, 60 + Math.floor(rnd() * (H - 120) / 6) * 6, s, s, rnd() < 0.3 ? '#7fe0ff' : rnd() < 0.5 ? '#ffe7b5' : '#5d7396'); }
+    K.frame(24, 24, W - 48, H - 48, '#ffe7b5', 12); K.frame(48, 48, W - 96, H - 96, '#3a4c66', 6);
+  }
+  function fitText(t, x, y, max, big, least, col) {  /* a line in the middle, as large as its room allows */
+    t = String(t); const up = arcPlain(t.toUpperCase()) ? t.toUpperCase() : t; let s = big; while (s > least && K.width(up, s) > max) s--; K.text(t, x, y, { a: 'c', s: s, c: col }); return s;
+  }
+  /* A card is 1080 dots wide: 1350 high as Instagram shows a post, or 1920 for a story, where the same card stands in the middle of the
+     taller sheet, clear of what the app lays over the top and the foot. On it: the place and the game, the picture of the best run, the
+     trophy (as much of it as is won), the record (stage, score, name, rank on the board, who is next above), and where to play. */
+  function drawCard(pl, kind, shot) {
+    const story = kind === 'story', c = document.createElement('canvas'), W = c.width = 1080, H = c.height = story ? 1920 : 1350, x = c.getContext('2d'), p = store.places[pl.id] || {}, done = !!p.done, def = prizeOf(pl), sh = done ? 1 : prizeShare(pl), rk = rankOf(pl.id), pw = def.rows[0].length, ph = def.rows.length;
     x.imageSmoothingEnabled = false; pen = x;
     try {
-      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#050914'); g.addColorStop(0.6, '#0b1730'); g.addColorStop(1, '#13233f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      for (let i = 0; i < 150; i++) { const s = rnd() < 0.2 ? 6 : 3; K.rect(60 + Math.floor(rnd() * (W - 120) / 6) * 6, 60 + Math.floor(rnd() * (H - 120) / 6) * 6, s, s, rnd() < 0.3 ? '#7fe0ff' : rnd() < 0.5 ? '#ffe7b5' : '#5d7396'); }
-      K.frame(24, 24, W - 48, H - 48, '#ffe7b5', 12); K.frame(48, 48, W - 96, H - 96, '#3a4c66', 6);
-      K.text('CLIMATE CRISIS GLOBE', W / 2, 96, { a: 'c', s: 5, c: '#9fb6d4' }); K.text('ARCADE', W / 2, 150, { a: 'c', s: 9, c: '#ffe7b5' });
-      const nm = pl.name || 'SOMEWHERE ON EARTH', plain = arcPlain(nm.toUpperCase()); let sc = 12; while (sc > 4 && K.width(plain ? nm.toUpperCase() : nm, sc) > W - 180) sc--;
-      K.text(nm, W / 2, 268, { a: 'c', s: sc, c: '#fff' }); K.text(pl.game, W / 2, 268 + sc * 9 + 26, { a: 'c', s: 6, c: '#7fe0ff' });
-      const ps = Math.floor(272 / Math.max(def.rows.length, def.rows[0].length)); drawPrize(def, W / 2, 586, ps, sh);
-      K.text(done ? def.name : 'PRIZE ' + Math.round(sh * 100) + '%', W / 2, 738, { a: 'c', s: 4, c: '#b98cff' });
-      const yy = shelf(pl, W / 2, pl.n - 1 > 10 ? 786 : 822, 6, 10);                 /* the souvenirs of the ladder: those won in colour */
-      K.text('SOUVENIRS ' + giftsOf(pl) + '/' + (pl.n - 1), W / 2, pl.n - 1 > 10 ? 944 : 906, { a: 'c', s: 3, c: '#b98cff' });
-      K.text(done ? 'ALL ' + pl.n + ' STAGES CLEAR' : 'STAGE ' + (p.hg || 0) + ' OF ' + pl.n, W / 2, 984, { a: 'c', s: 7, c: done ? '#ffd76a' : '#7dff9b' });
-      K.text('SCORE ' + fmt(p.hs || 0), W / 2, 1052, { a: 'c', s: 10, c: '#fff' });
-      if (store.name) { let ns = 7; while (ns > 3 && K.width(arcPlain(('@' + store.name).toUpperCase()) ? ('@' + store.name).toUpperCase() : '@' + store.name, ns) > W - 180) ns--; K.text('@' + store.name, W / 2, 1146, { a: 'c', s: ns, c: '#ffd76a' }); }
-      K.text('CLIMATE.SESU.AI', W / 2, 1218, { a: 'c', s: 5, c: '#9fb6d4' }); K.text('#' + pl.tag.toUpperCase(), W / 2, 1262, { a: 'c', s: 3, c: '#7f93b3' });
+      cardBack(x, W, H, arcCrc(pl.id)); x.save(); if (story) x.translate(0, 285);
+      K.text('CLIMATE CRISIS GLOBE', W / 2, 74, { a: 'c', s: 4, c: '#9fb6d4' }); K.text('RETRO ARCADE', W / 2, 114, { a: 'c', s: 8, c: '#ffe7b5' });
+      const sc = fitText(pl.name || 'SOMEWHERE ON EARTH', W / 2, 196, W - 170, 9, 4, '#fff'); K.text(pl.game, W / 2, 196 + sc * 7 + 18, { a: 'c', s: 5, c: '#7fe0ff' });
+      const top = 196 + sc * 7 + 18 + 35 + 24, nameY = 1118, room = nameY - 20 - top;
+      const stats = function (cx, y, max, wide) {     /* the record */
+        K.text(done ? 'ALL ' + pl.n + ' STAGES CLEAR' : 'STAGE ' + (p.hg || 0) + ' OF ' + pl.n, cx, y, { a: 'c', s: wide ? 6 : 5, c: done ? '#ffd76a' : '#7dff9b' }); y += wide ? 64 : 54;
+        const ss = fitText('SCORE ' + fmt(p.hs || 0), cx, y, max, wide ? 10 : 8, 5, '#fff'); y += ss * 7 + 24;
+        if (store.name) { const ns = fitText('@' + store.name, cx, y, max, wide ? 7 : 6, 3, '#ffd76a'); y += ns * 7 + 20; }
+        if (rk) { K.text('RANK ' + rk.r + ' OF ' + rk.of, cx, y, { a: 'c', s: 5, c: '#7fe0ff' }); y += 52; if (rk.up) { fitText('NEXT TO BEAT: @' + rk.up.n + '  ' + fmt(rk.up.s), cx, y, max, 3, 2, '#9fb6d4'); y += 36; } }
+        K.text('SOUVENIRS ' + giftsOf(pl) + '/' + (pl.n - 1) + '   TROPHIES ' + tally().won.length, cx, y, { a: 'c', s: 3, c: '#b98cff' });
+      };
+      const trophy = function (cx, cy, box) { const ps = Math.max(2, Math.floor(box / Math.max(pw, ph))); drawPrize(def, cx, cy, ps, sh); };
+      const pic = function (bx, by, bw, bh) {         /* the picture of the best run, whole, in a frame with a label */
+        const k = Math.min(bw / shot.width, bh / shot.height), w = Math.round(shot.width * k), h = Math.round(shot.height * k), px = Math.round(bx + (bw - w) / 2), py = Math.round(by + (bh - h) / 2), e = shots[pl.id];
+        K.rect(px - 10, py - 10, w + 20, h + 20, '#ffe7b5'); K.rect(px - 4, py - 4, w + 8, h + 8, '#050914'); x.imageSmoothingEnabled = true; x.drawImage(shot, px, py, w, h); x.imageSmoothingEnabled = false;
+        const lab = 'BEST RUN' + (e && e.k ? ' - STAGE ' + e.k : ''); K.rect(px - 10, py - 10, K.width(lab, 3) + 26, 41, '#ffe7b5'); K.text(lab, px + 3, py, { s: 3, c: '#050914', sh: null });
+      };
+      if (shot && shot.width >= shot.height) {         /* a wide picture: above; the trophy and the record side by side below it */
+        const hh = Math.min(430, room - 330); pic(82, top + 10, W - 164, hh - 10); const y2 = top + hh + 34; trophy(232, y2 + 150, 300); stats(W / 2 + 170, y2 + 6, 580, false);
+      } else if (shot) {                               /* a tall picture, from a phone: at the left; the trophy and the record at the right */
+        pic(82, top + 10, 390, room - 30); trophy(W / 2 + 216, top + 150, 280); stats(W / 2 + 216, top + 318, 520, false);
+      } else { trophy(W / 2, top + 205, 400); stats(W / 2, top + 432, W - 180, true); }   /* no picture: the trophy large, the record under it */
+      fitText(done ? 'TROPHY: ' + def.name : 'TROPHY ' + Math.round(sh * 100) + '% - CLEAR ALL ' + pl.n + ' STAGES TO WIN IT', W / 2, nameY, W - 150, 4, 2, '#b98cff');
+      K.text('PLAY IT: CLIMATE.SESU.AI', W / 2, 1182, { a: 'c', s: 6, c: '#ffe7b5' }); K.text('#SESUARCADE  #' + pl.tag.toUpperCase(), W / 2, 1246, { a: 'c', s: 3, c: '#7f93b3' });
+      x.restore();
     } finally { pen = ctx; }
     return c;
   }
-  function cardKey(pl) { const p = store.places[pl.id] || {}; return pl.id + '|' + (p.hs || 0) + '|' + (p.hg || 0) + '|' + (p.k || 0) + '|' + (p.done || 0) + '|' + store.name; }
-  function makeCard(pl, then) {                       /* the card is made ahead of the press on SHARE, so that the share sheet can open at once */
-    const key = cardKey(pl); if (A.card && A.card.key === key) { if (then) then(A.card); return; }
-    const p = store.places[pl.id] || {}, cap = arcCaption({ done: !!p.done, k: p.hg || 0, n: pl.n, game: pl.game, place: pl.name, s: p.hs || 0, name: store.name, tag: pl.tag, url: SITE + '?play=' + encodeURIComponent(pl.listed === false ? pl.gid + '@' + pl.lon.toFixed(4) + ',' + pl.lat.toFixed(4) : pl.id) });
-    try { drawCard(pl).toBlob(function (blob) { if (!blob) { if (then) then(null); return; } A.card = { key: key, blob: blob, cap: cap, name: 'sesuarcade-' + pl.id + '.png' }; if (then) then(A.card); }, 'image/png'); } catch (e) { if (then) then(null); }
+  function drawCabinet(kind) {                        /* a card of the trophies this browser has won: the twenty newest, then those under way */
+    const story = kind === 'story', c = document.createElement('canvas'), W = c.width = 1080, H = c.height = story ? 1920 : 1350, x = c.getContext('2d'), st = tally(); x.imageSmoothingEnabled = false; pen = x;
+    try {
+      cardBack(x, W, H, arcCrc('trophies' + (store.name || ''))); x.save(); if (story) x.translate(0, 285);
+      K.text('CLIMATE CRISIS GLOBE', W / 2, 74, { a: 'c', s: 4, c: '#9fb6d4' }); K.text('RETRO ARCADE', W / 2, 114, { a: 'c', s: 8, c: '#ffe7b5' });
+      fitText(store.name ? '@' + store.name : 'MY TROPHIES', W / 2, 198, W - 180, 8, 4, '#ffd76a');
+      K.text('TROPHIES ' + st.won.length + ' OF ' + st.all + '   PLACES ' + st.played + '   STAGES ' + st.stages, W / 2, 274, { a: 'c', s: 3, c: '#7fe0ff' }); fitText('TOTAL ' + fmt(st.score), W / 2, 312, W - 180, 5, 3, '#fff');
+      const show = st.won.concat(st.part).slice(0, 20), n = show.length, per = n <= 3 ? Math.max(1, n) : n <= 8 ? 4 : 5, lines = Math.ceil(n / per), named = n <= 3;   /* a few stand large in a row, with their names; many fill a grid */
+      const ps = Math.max(4, Math.min(22, Math.floor(Math.min((936 / per - 24) / 19, (770 / Math.max(1, lines) - (named ? 70 : 34)) / 20)))), cw = Math.floor(936 / per), chh = 20 * ps + (named ? 70 : 34), y0 = 372 + Math.max(0, (770 - lines * chh) / 2);
+      show.forEach(function (q, i) {
+        const pl = info(q), sh = prizeShare(pl), def = prizeOf(pl), row = Math.floor(i / per), inRow = Math.min(per, n - row * per), cx = W / 2 + (i % per - (inRow - 1) / 2) * cw, cy = y0 + row * chh + 10 * ps;
+        drawPrize(def, cx, cy, ps, sh); if (named) fitText(sh < 1 ? Math.round(sh * 100) + '% - ' + q.name : def.name, cx, cy + 10 * ps + 16, cw - 20, 3, 2, sh < 1 ? '#9fb6d4' : '#b98cff'); else if (sh < 1) K.text(Math.round(sh * 100) + '%', cx, cy + 10 * ps + 6, { a: 'c', s: 2, c: '#9fb6d4' });
+      });
+      if (!show.length) { K.text('NO TROPHY YET', W / 2, 640, { a: 'c', s: 7, c: '#9fb6d4' }); K.text('CLEAR THE LAST STAGE OF A PLACE TO WIN ITS TROPHY', W / 2, 720, { a: 'c', s: 3, c: '#7f93b3' }); }
+      K.text('PLAY IT: CLIMATE.SESU.AI', W / 2, 1182, { a: 'c', s: 6, c: '#ffe7b5' }); K.text('#SESUARCADE', W / 2, 1246, { a: 'c', s: 3, c: '#7f93b3' });
+      x.restore();
+    } finally { pen = ctx; }
+    return c;
   }
-  function share(pl, noteEl) {                        /* hand the card to the share sheet of the phone; where there is none, save the picture. The words go to the clipboard either way */
-    const say = function (t) { if (noteEl) noteEl.textContent = t; else K.float(t.toUpperCase(), K.W / 2, K.H * 0.8, '#7dff9b'); };
-    const give = function (cd) {
-      if (!cd) { say('The card could not be made here.'); return; }
-      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cd.cap).catch(function () { /* fine */ }); } catch (e) { /* fine */ }
-      const save = function () { const a = document.createElement('a'), url = URL.createObjectURL(cd.blob); a.href = url; a.download = cd.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); say(noteEl ? 'The card is saved as a picture, and the words for the post are on the clipboard: post both on Instagram.' : 'Card saved. Words copied.'); };
-      let file = null; try { file = new File([cd.blob], cd.name, { type: 'image/png' }); } catch (e) { /* no File here */ }
-      if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: pl.game + ' - ' + pl.name, text: cd.cap }).then(function () { say(noteEl ? 'Shared. The words for the post are also on the clipboard.' : 'Shared.'); }, function (e) { if (!e || e.name !== 'AbortError') save(); });
-      else save();
+  function linkOf(pl) {                               /* where a card leads: the place, and the total to beat there */
+    const p = store.places[pl.id] || {}; return SITE + '?play=' + encodeURIComponent(pl.listed === false ? pl.gid + '@' + pl.lon.toFixed(4) + ',' + pl.lat.toFixed(4) : pl.id) + (store.name && p.hs > 0 ? '&vs=' + encodeURIComponent(store.name) + '~' + Math.round(p.hs) : '');
+  }
+  function cardKey(pl, kind) { const p = store.places[pl.id] || {}, e = shots[pl.id], rk = rankOf(pl.id); return [pl.id, p.hs || 0, p.hg || 0, p.k || 0, p.done || 0, store.name, kind || 'post', e ? e.t : 0, rk ? rk.r + '/' + rk.of : ''].join('|'); }
+  function makeCard(pl, then, kind) {                 /* the card is made ahead of the press on SHARE, so that the share sheet can open at once */
+    kind = kind || 'post'; const key = cardKey(pl, kind); if (A.card && A.card.key === key) { if (then) then(A.card); return; }
+    const p = store.places[pl.id] || {}, rk = rankOf(pl.id), cap = arcCaption({ done: !!p.done, k: p.hg || 0, n: pl.n, game: pl.game, place: pl.name, s: p.hs || 0, name: store.name, tag: pl.tag, url: linkOf(pl), rank: rk ? rk.r : 0, prize: p.done ? prizeOf(pl).name : '' });
+    shotOf(pl.id, function (im) {
+      try { drawCard(pl, kind, im).toBlob(function (blob) { if (!blob) { if (then) then(null); return; } A.card = { key: key, blob: blob, cap: cap, name: 'sesuarcade-' + pl.id + (kind === 'story' ? '-story' : '') + '.png', title: pl.game + ' - ' + pl.name }; if (then) then(A.card); }, 'image/png'); } catch (e) { if (then) then(null); }
+    });
+  }
+  function makeCabinet(then, kind) {
+    const st = tally(), cap = 'MY TROPHIES: ' + st.won.length + ' OF ' + st.all + ' - CLIMATE CRISIS GLOBE ARCADE\nTOTAL ' + fmt(st.score) + ' OVER ' + st.played + (st.played === 1 ? ' PLACE' : ' PLACES') + (store.name ? ' - @' + store.name : '') + '\nCan you win more? ' + SITE + '\n#sesuarcade @jazzson.park';
+    try { drawCabinet(kind).toBlob(function (blob) { then(blob ? { key: 'trophies', blob: blob, cap: cap, name: 'sesuarcade-my-trophies' + (kind === 'story' ? '-story' : '') + '.png', title: 'My trophies - Climate Crisis Globe arcade' } : null); }, 'image/png'); } catch (e) { then(null); }
+  }
+  /* ---- sharing: a panel with the picture, the words that go with it, and the ways out. A page cannot post to Instagram by itself: on a
+     phone the picture goes to the phone's share sheet, where Instagram is one of the choices; on a computer it is saved, to be posted by
+     hand. The words are copied either way, since Instagram takes a picture from the sheet but not its caption. ---- */
+  function closeShare() {
+    const b = ui.querySelector('.arc-share'); if (b) { if (b._url) URL.revokeObjectURL(b._url); b.remove(); } A.panel = false; ui.classList.remove('paneled'); K.keys = {}; K.hits = {}; if (A.on && A.phase === 'clear') A.t = Math.min(A.t, 1);   /* back at a cleared stage: time to choose again */
+    if (A.on) { try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } } else if (A.back) openMenu(); else closeMenu();
+  }
+  function openShare(pl, which) {
+    ui.querySelectorAll('.arc-share,.arc-board').forEach(function (o) { o.remove(); }); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = A.back || !!menu; if (menu) menu.remove(); } ui.hidden = false; A.panel = true; ui.classList.add('paneled');
+    const mine = !!pl && (store.places[pl.id] || {}).hs > 0, S = { which: which === 'trophies' || !mine ? 'trophies' : 'result', kind: 'post', card: null };
+    const box = el('div', 'arc-list arc-share'), h = el('h2', null, 'SHARE'), x = el('button', 'arc-btn', '×'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Share on Instagram'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeShare); h.appendChild(x); box.appendChild(h);
+    const tabs = el('div', 'arc-acts'), tR = el('button', 'arc-btn', 'THIS RESULT'), tT = el('button', 'arc-btn', 'MY TROPHIES'), tP = el('button', 'arc-btn', 'POST 4:5'), tS = el('button', 'arc-btn', 'STORY 9:16');
+    const img = el('img', 'arc-shot'), ta = el('textarea', 'arc-cap'), acts = el('div', 'arc-acts'), bS = el('button', 'arc-btn big', 'SHARE ↗ INSTAGRAM'), bD = el('button', 'arc-btn', 'SAVE PICTURE'), bC = el('button', 'arc-btn', 'COPY WORDS'), ig = el('a', 'arc-btn', 'OPEN INSTAGRAM ↗'), note = el('p', 'arc-note');
+    img.alt = 'The picture to post'; ta.rows = 6; ta.spellcheck = false; ta.setAttribute('aria-label', 'The words to post with the picture'); ig.href = 'https://www.instagram.com/'; ig.target = '_blank'; ig.rel = 'noopener noreferrer';
+    const file = function (cd) { try { const f = new File([cd.blob], cd.name, { type: 'image/png' }); return navigator.canShare && navigator.canShare({ files: [f] }) ? f : null; } catch (e) { return null; } };
+    const copy = function () { try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value).catch(function () { /* fine */ }); return; } } catch (e) { /* the old way below */ } try { ta.select(); document.execCommand('copy'); } catch (e) { /* the words stay in the box, to be copied by hand */ } };
+    const save = function () { const cd = S.card; if (!cd) return; const a = document.createElement('a'), url = URL.createObjectURL(cd.blob); a.href = url; a.download = cd.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); copy(); note.textContent = 'The picture is saved and the words are copied. Open Instagram, start a new post or story with the picture, and paste the words.'; };
+    const give = function () { const cd = S.card, f = cd && file(cd); if (!cd) return; copy(); if (!f) { save(); return; } navigator.share({ files: [f], title: cd.title, text: ta.value }).then(function () { note.textContent = 'Shared. The words are copied too: paste them as the caption.'; }, function (e) { if (!e || e.name !== 'AbortError') save(); }); };
+    const fresh = function () {
+      S.card = null; bS.disabled = bD.disabled = true; tR.classList.toggle('on', S.which === 'result'); tT.classList.toggle('on', S.which === 'trophies'); tP.classList.toggle('on', S.kind === 'post'); tS.classList.toggle('on', S.kind === 'story');
+      const got = function (cd) {
+        if (!box.isConnected) return; if (!cd) { note.textContent = 'The picture could not be made here.'; return; }
+        S.card = cd; if (box._url) URL.revokeObjectURL(box._url); box._url = URL.createObjectURL(cd.blob); img.src = box._url; ta.value = cd.cap; bD.disabled = false; const f = file(cd); bS.disabled = !f; bS.hidden = !f;
+        note.textContent = f ? 'SHARE opens the share sheet of your phone: choose Instagram, as a post or a story. The words are copied when you press it: paste them as the caption. Nothing is posted for you, and nothing is sent anywhere before you choose.' : 'Save the picture, then post it on Instagram yourself; the words are copied with it. On a phone this button opens the share sheet instead. Nothing is posted for you.';
+      };
+      if (S.which === 'result') makeCard(pl, got, S.kind); else makeCabinet(got, S.kind);
     };
-    if (A.card && A.card.key === cardKey(pl)) give(A.card); else makeCard(pl, give);
+    tR.addEventListener('click', function () { S.which = 'result'; fresh(); }); tT.addEventListener('click', function () { S.which = 'trophies'; fresh(); }); tP.addEventListener('click', function () { S.kind = 'post'; fresh(); }); tS.addEventListener('click', function () { S.kind = 'story'; fresh(); });
+    bS.addEventListener('click', give); bD.addEventListener('click', save); bC.addEventListener('click', function () { copy(); bC.textContent = 'COPIED'; setTimeout(function () { bC.textContent = 'COPY WORDS'; }, 1200); });
+    if (mine) tabs.appendChild(tR); tabs.appendChild(tT); tabs.appendChild(tP); tabs.appendChild(tS); box.appendChild(tabs); box.appendChild(img); box.appendChild(ta);
+    acts.appendChild(bS); acts.appendChild(bD); acts.appendChild(bC); acts.appendChild(ig); box.appendChild(acts); box.appendChild(note);
+    ui.appendChild(box); fresh(); setTimeout(function () { (bS.hidden ? bD : bS).focus(); }, 60);
+  }
+  function share(pl) { openShare(pl); }
+  /* ---- the trophies of this browser, as a list: those won, and those under way with how much of them is won ---- */
+  function prizeCanvas(def, sc, sh) {
+    const rows = def.rows, hh = rows.length, w = rows[0].length, c = document.createElement('canvas'), x = c.getContext('2d'), cut = Math.round(hh * (1 - sh)); c.width = w * sc; c.height = hh * sc;
+    for (let r = 0; r < hh; r++) for (let i = 0; i < w; i++) { const ch = rows[r][i]; if (ch !== '.' && ch !== ' ') { x.fillStyle = r >= cut ? (def.pal[ch] || '#fff') : '#1c2740'; x.fillRect(i * sc, r * sc, sc, sc); } }
+    return c;
+  }
+  function openTrophies() {
+    ui.querySelectorAll('.arc-share,.arc-board').forEach(function (o) { o.remove(); }); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = !!menu; if (menu) menu.remove(); } ui.hidden = false; A.panel = true; ui.classList.add('paneled');
+    const st = tally(), box = el('div', 'arc-list arc-board arc-cab'), h = el('h2', null, 'MY TROPHIES'), x = el('button', 'arc-btn', '×'), grid = el('div', 'arc-grid');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'My trophies'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeBoard); h.appendChild(x); box.appendChild(h);
+    box.appendChild(el('p', 'arc-sub', st.won.length + ' of ' + st.all + ' won · ' + st.played + (st.played === 1 ? ' place' : ' places') + ' played · total ' + fmt(st.score)));
+    st.won.concat(st.part).forEach(function (p) {
+      const pl = info(p), s = prizeShare(pl), def = prizeOf(pl), b = el('button', 'arc-cell'), cap = el('span', null, s >= 1 ? def.name : Math.round(s * 100) + '% · ' + p.name); b.title = (s >= 1 ? def.name + ' · ' : '') + p.name + ' · ' + pl.game;
+      b.appendChild(prizeCanvas(def, 4, s)); b.appendChild(cap); b.addEventListener('click', function () { openBoard(pl); }); grid.appendChild(b);
+    });
+    if (!st.won.length && !st.part.length) grid.appendChild(el('p', 'arc-note', 'No trophy yet. Every place of the list has one of its own: clear the last stage of a place to win it. It shows from the ground up as you climb the ladder.'));
+    box.appendChild(grid); const acts = el('div', 'arc-acts'), sh = el('button', 'arc-btn', 'SHARE MY TROPHIES'); sh.addEventListener('click', function () { openShare(null, 'trophies'); }); acts.appendChild(sh); box.appendChild(acts);
+    box.appendChild(el('p', 'arc-note', 'There are ' + st.all + ' places, and no two have the same trophy. A trophy opens the board of its place.'));
+    ui.appendChild(box); setTimeout(function () { x.focus(); }, 30);
   }
 
   /* ---- coins: where a game waits near the point in view ---- */
@@ -762,15 +896,15 @@ function createArcade(globe, O) {
     A.pending = { id: p.g, kind: ARC.games[p.g].icon, pid: p.id, lon: p.lon, lat: p.lat, range: r, until: performance.now() + (wait || 60000) };
     globe.view.auto = false; globe.flyTo(p.lon, p.lat, r, {});
   }
-  function play(q) {                                  /* a link to a place: its name in the list, or a game and a point (pilot@126.44,37.46) */
-    const p = ARC.places.filter(function (x) { return x.id === q; })[0]; if (p) { go(p); return true; }
+  function play(q, vs) {                              /* a link to a place: its name in the list, or a game and a point (pilot@126.44,37.46); vs: whose total to beat there */
+    const p = ARC.places.filter(function (x) { return x.id === q; })[0]; if (p) { const c = arcVs(vs); A.vs = c ? { pid: p.id, n: c.n, s: c.s } : null; go(p); return true; }
     const m = /^([a-z0-9]+)@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(q || ''); if (!m || !ARC.games[m[1]] || Math.abs(+m[3]) > 85 || Math.abs(+m[2]) > 180) return false;
     go({ g: m[1], lon: +m[2], lat: +m[3] }); return true;
   }
   function info(p) { return { id: p.id, n: p.n || arcStages(p.id), tag: arcTag(p.id), gid: p.g, game: ARC.games[p.g].title, name: p.name, lon: p.lon, lat: p.lat, listed: true }; }
-  function closeMenu() { if (!A.on) { ui.hidden = true; ui.textContent = ''; A.panel = false; } }
+  function closeMenu() { if (!A.on) { ui.hidden = true; ui.textContent = ''; A.panel = false; ui.classList.remove('paneled'); } }
   function openMenu() {
-    if (A.on) return; ui.hidden = false; ui.textContent = ''; A.panel = false;
+    if (A.on) return; ui.hidden = false; ui.textContent = ''; A.panel = false; ui.classList.remove('paneled');
     const box = el('div', 'arc-list'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Arcade');
     const h = el('h2', null, 'ARCADE'), x = el('button', 'arc-btn', '×'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
     const v0 = globe.view, here = { id: null, lon: v0.lon, lat: v0.lat }, nx = nextStop(here);
@@ -778,6 +912,7 @@ function createArcade(globe, O) {
       const row = el('div', 'arc-row'), t = el('button', 'go trip'); t.appendChild(el('span', null, '✈ TRIP · nearest game: ' + nx.p.name)); t.appendChild(el('b', null, far(nx.km).toLowerCase()));
       t.addEventListener('click', function () { store.trip = true; saveStore(); flyOn(here); }); row.appendChild(t); box.appendChild(row);
     }
+    { const st = tally(), row = el('div', 'arc-row'), t = el('button', 'go'); t.appendChild(el('span', null, '🏆 MY TROPHIES')); t.appendChild(el('b', null, st.won.length + ' / ' + st.all)); t.addEventListener('click', openTrophies); row.appendChild(t); box.appendChild(row); }
     const begun = {}; Object.keys(store.places).forEach(function (id) { const pr = store.places[id]; if (pr && (pr.k > 1 || pr.done)) begun[id] = true; });
     const menu = arcMenu(ARC.places, begun, v0.lon, v0.lat, 24);
     menu.rows.forEach(function (r) {                   /* a place: how far it is, the stage that is due there, and its board */
@@ -786,15 +921,16 @@ function createArcade(globe, O) {
       b.addEventListener('click', function () { go(p); }); bd.setAttribute('aria-label', 'Board of ' + p.name); bd.addEventListener('click', function () { openBoard(pl); }); row.appendChild(b); row.appendChild(bd); box.appendChild(row);
     });
     if (menu.more) box.appendChild(el('p', 'arc-note', 'These are the places you have begun and the nearest to where the globe looks. ' + menu.more + ' more are farther away: the magnifier finds any of them by its name.'));
-    const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and the prize of the place with the last. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. The magnifier finds a place by its name and flies you there.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
+    const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and with the last the trophy of the place: every place has one of its own, and SHARE makes a card of your result for Instagram. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. The magnifier finds a place by its name and flies you there.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
     if (store.name) {                                /* another name: the lines already on the boards of this browser go with it */
       const ch = el('button', 'arc-btn', 'Change name'); ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
     }
     ui.appendChild(box); const first = box.querySelector('.go') || x; setTimeout(function () { first.focus(); }, 30);
   }
-  ui.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !A.on) { if (ui.querySelector('.arc-board')) closeBoard(); else closeMenu(); } });
+  function closePanel() { if (ui.querySelector('.arc-share')) closeShare(); else closeBoard(); }
+  ui.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !A.on) { if (ui.querySelector('.arc-share,.arc-board')) closePanel(); else closeMenu(); } });
 
   K.icons = ICON;                                    /* games2.js adds the coins of its games */
   const ARC = arcadeGames(K, A);
-  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, lib: ARC, drawCard: drawCard, flyOn: flyOn, flyTo: flyTo, cruise: cruise, trip: trip, giftsOf: giftsOf };
+  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, openShare: openShare, openTrophies: openTrophies, play: play, share: share, snap: snap, shots: shots, prizeOf: prizeOf, drawCabinet: drawCabinet, tally: tally, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, lib: ARC, drawCard: drawCard, flyOn: flyOn, flyTo: flyTo, cruise: cruise, trip: trip, giftsOf: giftsOf };
 }

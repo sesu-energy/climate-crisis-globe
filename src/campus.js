@@ -2,13 +2,15 @@
      ARC_CAMPUS  a Sudoku at each of 99 universities of a list the owner of the site had made (KAIST, the hundredth, has its own at its library, in
                  games4.js): country code | name for the id | name | longitude | latitude | 1 for the hard board | other words to find it by.
                  The hard board, with a ladder of 20 stages, stands at the 24 of them that are in the first 25 of the QS World University
-                 Rankings 2027 (published in June 2026). A point is the middle of a campus as OpenStreetMap draws it, or a library or a
+                 Rankings 2027 (published in June 2026) and at three more that the owner of the site named: Seoul National University,
+                 Yonsei University and Korea University (KAIST's own, the fourth, is hard as well). A point is the middle of a campus as OpenStreetMap draws it, or a library or a
                  hall of the university; each was looked up there in December 2026 and stands 100 m or more from every place of worship,
                  burial ground, tomb and war memorial that the map shows (a plaque, a bust or a statue of a person was not counted).
      ARC_CREST   a second game at some of them, where the landmark is the symbol of the university: id | game | symbol | name | longitude |
                  latitude | other words. A landmark that the map itself finds near a campus stays the building it is.
      ARC_SYM     the symbols, drawn here of pixels. They are plain shapes of their kind (a gate, a tower, a tiger), not the crest, the logo
-                 or the mascot of a university and not a copy of a statue. deck: the row that lies on the line of the game. */
+                 or the mascot of a university and not a copy of a statue; a hall and a bridge with a saucer on its pylon serve the
+                 landmark games of the capitals (world.js). deck: the row that lies on the line of the game. */
 const ARC_SYM = {
   redgate: { deck: 0, rows: ['tttttttttttttttttttttttt', '.uuuuuuuuuuuuuuuuuuuuuu.', '..rrrrrrrrrrrrrrrrrrrr..', '..rr.wr..........rw.rr..', '..rr.wr..........rw.rr..', '..rr.wr..........rw.rr..', '..rr.wr..........rw.rr..', '..dd.wd..........dw.dd..'], pal: { t: '#3a3f4a', u: '#59606e', r: '#c0392b', d: '#7d1f16', w: '#f2ead8' } },
   tiger: { deck: 2, rows: ['..o...............o...o.', '..o...............ooooo.', '.oo.okookookookooooekoe.', '.o..okookookookooookooow', '.ookokookookookookooowww', '..ooooooooooooooooo.ww..', '..kok.oko...oko.kok.....', '..ooo.ooo...ooo.ooo.....', '..www.www...www.www.....'], pal: { o: '#f08a24', k: '#1c1410', w: '#fff3dc', e: '#ffe14d', p: '#ff8fa3' } },
@@ -18,12 +20,14 @@ const ARC_SYM = {
   goose: { deck: 9, rows: ['..........ww............', '.........wkwoo..........', '.........www............', '.........ww.............', '.........ww.............', '....wwwwwww.............', '...wwwwgggww............', '...wwwgggwww............', '....wwwwwww.............', 'nnnnnnoonnoonnnnnnnnnnnn', 'mnmnmnmnmnmnmnmnmnmnmnmn', 'mmmmmmmmmmmmmmmmmmmmmmmm'], pal: { w: '#ffffff', g: '#d9dee6', o: '#ff9f1a', k: '#1c1410', n: '#3f9b4a', m: '#2c7a3a' } },
   tower: { deck: 9, rows: ['...........rr...........', '..........rrrr..........', '..........rrrr..........', '..........ssss..........', '..........sks...........', '..........ssss..........', '..........sks...........', '..........ssss..........', '..........sks...........', 'rrrrrrrrrrssssrrrrrrrrrr', 'ssssssssssssssssssssssss', 'sksksksksksskssksksksks.', 'ssssssssssssssssssssssss'], pal: { s: '#e6dcc6', d: '#b3a487', r: '#b5533c', k: '#1c2233', y: '#ffd84d' } },
   clock: { deck: 9, rows: ['...........rr...........', '..........rrrr..........', '.........rrrrrr.........', '.........ssssss.........', '.........swwwws.........', '.........swkwws.........', '.........swkkws.........', '.........swwwws.........', '.........ssssss.........', 'dddddddddssssssddddddddd', 'ssssssssssskkssssssssss.', 'sykysykyssskkssykysykys.', 'ssssssssssskkssssssssss.'], pal: { s: '#d9cdb4', d: '#a8997c', r: '#7a4b3a', w: '#ffffff', k: '#1c2233', y: '#ffd84d' } },
-  dome: { deck: 5, rows: ['..........gggg..........', '........gggggggg........', '.......gggggggggg.......', '.......gggggggggg.......', '......ssssssssssss......', 'dddddddddddddddddddddddd', 'ssssssssssssssssssssssss', 's.s.s.s.s.s..s.s.s.s.s.s', 's.s.s.s.s.s..s.s.s.s.s.s', 'dddddddddddddddddddddddd'], pal: { s: '#e9e3d5', d: '#b9b09c', g: '#9fb6a8', k: '#1c2233' } }
+  dome: { deck: 5, rows: ['..........gggg..........', '........gggggggg........', '.......gggggggggg.......', '.......gggggggggg.......', '......ssssssssssss......', 'dddddddddddddddddddddddd', 'ssssssssssssssssssssssss', 's.s.s.s.s.s..s.s.s.s.s.s', 's.s.s.s.s.s..s.s.s.s.s.s', 'dddddddddddddddddddddddd'], pal: { s: '#e9e3d5', d: '#b9b09c', g: '#9fb6a8', k: '#1c2233' } },
+  hall: { deck: 5, rows: ['...........dd...........', '.........dddddd.........', '.......dddddddddd.......', '.....dddddddddddddd.....', '...dddddddddddddddddd...', 'dddddddddddddddddddddddd', 'ssssssssssssssssssssssss', 's.ss.ss.ss.ss.ss.ss.ss.s', 's.ss.ss.ss.ss.ss.ss.ss.s', 'dddddddddddddddddddddddd'], pal: { s: '#e9e3d5', d: '#b9b09c', k: '#1c2233' } },
+  ufo: { deck: 7, rows: ['........gggggggg........', '......ssssssssssss......', '.....sksksksksksksk.....', '......ssssssssssss......', '.........dd..dd.........', '........dd....dd........', '.......dd......dd.......', 'dddddddddddddddddddddddd', 'ssssssssssssssssssssssss', '.dd........dd........dd.'], pal: { g: '#9fd8f0', s: '#cfd6e4', d: '#8d99ad', k: '#1c2233' } }
 };
 const ARC_CAMPUS = [
-  "kr|seoul-national-university|Seoul National University|126.9522|37.4581|0|서울대 서울대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea snu gwanak",
-  "kr|yonsei-university|Yonsei University|126.9394|37.5678|0|연세대 연세대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
-  "kr|korea-university|Korea University|127.0313|37.5878|0|고려대 고려대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
+  "kr|seoul-national-university|Seoul National University|126.9522|37.4581|1|서울대 서울대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea snu gwanak",
+  "kr|yonsei-university|Yonsei University|126.9394|37.5678|1|연세대 연세대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
+  "kr|korea-university|Korea University|127.0313|37.5878|1|고려대 고려대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
   "kr|postech|POSTECH|129.3209|36.0181|0|포스텍 포항공과대학교 POSTECH 포항 한국 수도쿠 스도쿠 sudoku pohang korea university of science and technology",
   "kr|sungkyunkwan-university|Sungkyunkwan University|126.9906|37.5870|0|성균관대 성균관대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea skku",
   "kr|hanyang-university|Hanyang University|127.0471|37.5570|0|한양대 한양대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",

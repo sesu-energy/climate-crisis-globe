@@ -657,7 +657,7 @@ function arcadeGames(K, A) {
   });
   finders.push(function (v, near, b, out) {              /* the places of the list whose games need nothing from the map */
     if (v.range > 0.004) return;
-    places.forEach(function (p) { const g = games[p.g]; if (!g || !g.free) return; const d = near(p.lon, p.lat); if (d < 5000) out.push({ key: 'pl' + p.id, id: p.g, d: d - 300, venue: { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: p.h || 30, pid: p.id, n: p.n, skin: p.skin, sym: p.sym } }); });
+    places.forEach(function (p) { const g = games[p.g]; if (!g || !g.free) return; const d = near(p.lon, p.lat); if (d < 5000) out.push({ key: 'pl' + p.id, id: p.g, d: d - 300, venue: p.len ? { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: 0, pid: p.id, n: p.n, len: clamp(p.len, 1500, 4200), brg: p.brg } : { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: p.h || 30, pid: p.id, n: p.n, skin: p.skin, sym: p.sym } }); });
   });
   /* The list: places with a name, a ladder and a board of their own. A place the map finds near one of them (a landmark, a grid, a runway)
      takes the list's name for it; without a number of stages (n) a place has the number its name gives (arcStages). */
@@ -680,16 +680,27 @@ function arcadeGames(K, A) {
     if (c.venue.pid) return; const ic = games[c.id].icon;
     for (let i = 0; i < places.length; i++) { const p = places[i]; if (!games[p.g] || games[p.g].icon !== ic) continue; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); if (Math.hypot(d[0], d[1]) > (REACH[ic] || 500)) continue; c.venue.pid = p.id; c.venue.n = p.n; c.venue.label = p.name; c.id = p.g; return; }
   }
-  function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim); return out; }
+  /* Where the list has a runway of its own (strip) or the landmark of a capital as a game of its own (wall, orbit), what the map finds at the
+     same spot would be the same thing twice: it is left out. */
+  let own = null;
+  function venues(g, v, near, b) {
+    const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim);
+    if (!own || own.n !== places.length) { own = places.filter(function (p) { return p.g === 'strip' || (/^c-/.test(p.id) && (p.g === 'wall' || p.g === 'orbit')); }); own.n = places.length; }
+    return out.filter(function (c) {
+      if (c.venue.pid) return true; const ic = games[c.id].icon; if (ic !== 'pilot' && ic !== 'paddle') return true;
+      return !own.some(function (p) { if ((ic === 'pilot') !== (p.g === 'strip')) return false; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); return Math.hypot(d[0], d[1]) < (ic === 'pilot' ? 4500 : 200); });
+    });
+  }
   /* Two of the games above also stand at a place of the list where the map has no wide landmark and no street grid to offer: the place itself
      is then the venue. A building of pixels stands in for the landmark, or the symbol the place names, and the board lies square to the north.
-     They are games of their own in the list (orbit, wall, quad, quadx), so that what the map finds nearby is not taken for them. */
+     They are games of their own in the list (orbit, wall, quad, quadx, strip), so that what the map finds nearby is not taken for them. */
   function paddleSpot(v) { if (v.clon == null) { v.clon = v.lon; v.clat = v.lat; v.axis = 0; v.len = 90; v.wid = 40; if (v.h == null) v.h = 24; } return v; }
   games.orbit = Object.assign({}, games.invaders, { free: true, icon: 'orbit', frame: function (v) { return paddleFrame(paddleSpot(v)); }, ready: function () { return true; },
     start: function (v, k, lv) { const st = paddleBase(paddleSpot(v), 'invaders'); games.invaders.stage(st, lv); return st; } });
   games.wall = Object.assign({}, games.breaker, { free: true, icon: 'wall', frame: function (v) { return paddleFrame(paddleSpot(v)); }, ready: function () { return true; },
     start: function (v, k, lv) { const st = paddleBase(paddleSpot(v), 'breaker'); games.breaker.stage(st, lv); return st; } });
   games.quad = Object.assign({}, games.sudoku, { free: true, icon: 'quad' });
+  games.strip = Object.assign({}, games.pilot, { free: true, icon: 'strip' });   /* the flying game on a runway the list gives (its middle, its length and its bearing, taken from the map ahead of time) */
   games.quadx = Object.assign({}, games.sudoku, { free: true, icon: 'quadx', hard: true, title: 'HARD SUDOKU', how: 'CLICK A SQUARE. TYPE 1 TO 9. FEW DIGITS ARE GIVEN.' });   /* the hard board: the time bonus runs out half as fast, and there is a heart less */
   const more = typeof arcadeGames2 === 'function' ? arcadeGames2(K, A, games, places) : {};   /* the games that need nothing from the map (games2.js) */
   if (more.kit && typeof arcadeGames3 === 'function') Object.assign(more, arcadeGames3(K, A, games, places, more.kit));   /* the four that were asked for by name (games3.js) */

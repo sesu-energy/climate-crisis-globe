@@ -18,13 +18,16 @@ function findScore(q, toks, name, more) {              /* how well a name (and t
 function findKm(a, b, c, d) { const D = Math.PI / 180, h = Math.pow(Math.sin((d - b) * D / 2), 2) + Math.cos(b * D) * Math.cos(d * D) * Math.pow(Math.sin((c - a) * D / 2), 2); return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); }
 function findPlaces(q, places, cities, n, title) {
   const nq = findNorm(q), toks = nq.split(' ').filter(Boolean), out = []; n = n || 8; if (!nq) return out;
-  (places || []).forEach(function (p) { const s = findScore(nq, toks, findNorm(p.name), findNorm(p.aka)); if (s) out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, s: s + 15 }); });
+  (places || []).forEach(function (p) { const s = findScore(nq, toks, findNorm(p.name), findNorm(p.aka)); if (s) out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, g: p.g, s: s + 15 }); });
   let town = null;
   (cities || []).forEach(function (c, i) { const nn = findNorm(c[0]), ko = findNorm(c[4]), s = findScore(nq, toks, nn, ko); if (!s) return; const named = nn === nq || ko.split(' ').indexOf(nq) >= 0, row = { kind: 'city', name: c[0], sub: c[1], lon: c[3], lat: c[2], s: (named ? 130 : s) - Math.min(9, i / 400) };      /* a town named in full comes before everything in it; of two towns of one name, the larger */ out.push(row); if (!town || row.s > town.s) town = row; });
   if (town && town.s >= 58) (places || []).forEach(function (p) {      /* a town that was named brings the games in and around it */
-    if (out.some(function (r) { return r.id === p.id; }) || findKm(town.lon, town.lat, p.lon, p.lat) > 45) return; out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, s: town.s - 1 - findKm(town.lon, town.lat, p.lon, p.lat) / 100 });
+    const km = findKm(town.lon, town.lat, p.lon, p.lat), own = out.filter(function (r) { return r.id === p.id; })[0]; if (km > 45) return;
+    if (own) { own.s = Math.max(own.s, town.s - 0.5 - km / 1000); return; }      /* a place that answers by its own name as well stands before the others of its town */
+    out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, g: p.g, s: town.s - 1 - findKm(town.lon, town.lat, p.lon, p.lat) / 100 });
   });
-  out.sort(function (a, b) { return b.s - a.s || (a.name < b.name ? -1 : 1); });
+  const first = function (r) { return /^(quad|sudoku)/.test(r.g || '') ? 0 : 1; };      /* two games of one name, at a university: its Sudoku comes first */
+  out.sort(function (a, b) { return b.s - a.s || (a.name < b.name ? -1 : a.name > b.name ? 1 : first(a) - first(b) || ((a.id || '') < (b.id || '') ? -1 : 1)); });
   if (out.length && out[0].s >= 58) return out.filter(function (r) { return r.s >= 45; }).slice(0, n);      /* where something answers well, what only holds the letters somewhere inside a word is left out */
   return out.slice(0, n);
 }
