@@ -5,7 +5,7 @@ const { DatabaseSync } = require('node:sqlite'), fs = require('fs'), vm = requir
 let bad = 0; function ok(c, m) { if (!c) { bad++; console.log('FAIL', m); } }
 const ctx = vm.createContext({ URL: URL, Promise: Promise, Math: Math, Date: Date, String: String, Array: Array, encodeURIComponent: encodeURIComponent, setTimeout: setTimeout });
 const G = vm.runInContext(fs.readFileSync(__dirname + '/../src/guard.js', 'utf8') + ';({ ccgAway, ccgAtHome, ccgKin, CCG_HOME, CCG_MORE })', ctx);
-const K = vm.runInContext(fs.readFileSync(__dirname + '/../src/keeper.js', 'utf8').split('function createKeeper')[0] + ';({ kpWhen, kpSort, kpMatch, kpScan, kpRemove, kpKey, KP_NOBODY })', ctx);
+const K = vm.runInContext(fs.readFileSync(__dirname + '/../src/keeper.js', 'utf8').split('function createKeeper')[0] + ';({ kpWhen, kpSort, kpMatch, kpScan, kpRemove, kpAll, kpKey, KP_NOBODY })', ctx);
 
 /* ---- where the page may start ---- */
 const L = function (h, p) { return { hostname: h, protocol: p || 'https:' }; }, H = L('climate.sesu.ai');
@@ -46,6 +46,13 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper' }, SITE = 'https:
   res = await K.kpScan(API, places, F); ok(res.rows.length === 1 && res.rows[0].n === 'cy', 'what is left is what was not chosen');
   ok(await K.kpRemove(API, 'x-us-sphere', 'cy', 'open-sesame', function () { return Promise.reject(new Error('offline')); }) === 'fail' && await K.kpRemove(API, 'x-us-sphere', 'cy', 'open-sesame', function () { throw new Error('a header that cannot be sent'); }) === 'fail' && (await K.kpScan(API, places.slice(0, 2), function () { return Promise.reject(new Error('offline')); })).bad.length === 2, 'no answer is told as no answer');
   { const keep = env.ADMIN_KEY; delete env.ADMIN_KEY; ok(await K.kpRemove(API, 'c-fr-eiffel-tower', 'cy', 'undefined', F) === 'key' && await K.kpRemove(API, 'c-fr-eiffel-tower', 'cy', '', F) === 'key', 'a service with no key set refuses every key'); env.ADMIN_KEY = keep; }
+  /* every line of every board: the service as it runs keeps no such list, so the view is told so and reads the listed boards; a service that keeps one is believed */
+  ok(await K.kpAll(API, 'open-sesame', F, {}) === null, 'the board service keeps no list of all lines yet: the view reads the boards of the listed places');
+  { const lines = [{ p: 'grid-13960-6338', n: 'eve', s: 300, g: 2, m: 'on a board of the map', t: 5 }, { p: 'x-us-sphere', n: 'ada', s: 5000, g: 3, m: '', t: 9 }];
+    const newer = function (u, o) { const k = o && o.headers && o.headers['x-admin']; return Promise.resolve(/\/all$/.test(u) ? (k === 'open-sesame' ? new Response(JSON.stringify({ lines: lines }), { status: 200 }) : new Response('{}', { status: 403 })) : new Response('{}', { status: 404 })); };
+    const all = await K.kpAll(API, 'open-sesame', newer, { 'x-us-sphere': 'Sphere, Las Vegas' });
+    ok(all && all.rows.length === 2 && all.rows[0].n === 'ada' && all.rows[0].place === 'Sphere, Las Vegas' && all.rows[1].pid === 'grid-13960-6338' && /found on the map \(grid-13960-6338\)/.test(all.rows[1].place) && await K.kpAll(API, 'a-guess', newer, {}) === 'key' && await K.kpAll(API, 'open-sesame', function () { return Promise.reject(new Error('offline')); }, {}) === null,
+      'a service that tells every line is read at once: a line on a board of the map is listed with its board, and a wrong key is told'); }
   /* what a browser is allowed to ask */
   const pre = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: SITE, 'access-control-request-method': 'DELETE', 'access-control-request-headers': 'x-admin' } }), env, null);
   const pre2 = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: 'https://elsewhere.example', 'access-control-request-method': 'DELETE' } }), env, null);
