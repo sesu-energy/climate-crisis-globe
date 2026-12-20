@@ -117,6 +117,17 @@ body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
 .arc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .arc-acts a.arc-btn{text-decoration:none}
 .arc-list .arc-btn:disabled{opacity:.4;cursor:default}
+.arc-list .arc-btn.on{background:#ffe7b5;color:#060a10}
+.arc-list .arc-btn.big{font-size:13px;padding:7px 12px;background:#7dff9b;border-color:#7dff9b;color:#060a10}
+.arc-list .arc-btn[hidden]{display:none}
+.arc-share{max-width:min(460px,94vw);max-height:88vh}
+.paneled .arc-fact,.paneled .arc-bar,.paneled>.arc-x{visibility:hidden}
+.arc-shot{display:block;width:100%;max-height:44vh;object-fit:contain;background:#050914;border:2px solid #3a4c66;margin:10px 0 8px;min-height:120px}
+.arc-cap{box-sizing:border-box;display:block;width:100%;font:500 12px/1.45 var(--f-sans);color:#dfe9f7;background:#0b1322;border:1px solid #3a4c66;padding:6px 8px;resize:vertical}
+.arc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:52vh;overflow:auto;border-top:1px dashed rgba(255,231,181,.25);padding-top:8px}
+.arc-list .arc-cell{display:flex;flex-direction:column;align-items:center;gap:4px;width:auto;padding:6px 2px;border:1px solid rgba(255,231,181,.18)}
+.arc-cell canvas{image-rendering:pixelated;width:76px;height:80px}
+.arc-cell span{font:600 9px/1.25 var(--f-mono);color:#cfe0f5;text-align:center;overflow-wrap:anywhere}
 .arc-bar{position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px}
 .arc-bar button{all:unset;cursor:pointer;font:700 13px var(--f-mono);letter-spacing:.06em;color:#ffe7b5;background:rgba(6,10,16,.9);border:2px solid #ffe7b5;padding:8px 14px;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
 .arc-bar button:hover,.arc-bar button:focus-visible{background:#ffe7b5;color:#060a10}
@@ -562,8 +573,8 @@ window.addEventListener('error', function (e) {
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is the Milky Way background of NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio: the light of the Gaia DR2 stars, drawn by the studio without the brighter Hipparcos and Tycho stars. The stars brighter than magnitude 6 are drawn over it from the Yale Bright Star Catalogue, and the sky is turned to the real sidereal time when the page opens.</p>
     <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
     <h3>Arcade and search</h3>
-    <p>Coins on the map, the Arcade entry of the menu and the magnifier lead to small retro games that are played on the map itself, each at a place it suits: a wide landmark becomes the paddle of a brick game or the gun of a shooting game, a street grid carries a Sudoku, an airport a flight around its runway, a launch pad an artillery duel, the Sphere in Las Vegas a climb and a dive, and a campus pond a fishing float. A Sudoku also waits at each of 100 universities around the world; at the 24 of them that stand among the first 25 of the <a href="https://www.qs.com/en-us/insights/qs-world-university-rankings" target="_blank" rel="noopener">QS World University Rankings 2027</a> it is a harder board with 20 stages. At some universities a second game has their symbol for its landmark: a gate, a tower, a tiger. These are plain drawings of pixels made for this page, not the emblem, logo or mascot of a university. They are games: their points measure nothing about the climate. Every place has a ladder of 10 to 20 stages. The card that follows a cleared stage and the two lines under what you steer hold no figure of their own: each is written from what this page already works out for that place, or for the world, and then it says so.</p>
-    <p>The stage you reached, your totals and your souvenirs are kept in your browser. The boards are shared. When a run ends, the name you chose, your total, the stage you reached and the line you wrote are sent to a small service kept by SESU and shown to everyone on the board of that place; without a name nothing is sent. No account is needed, and nobody checks that a name is the player’s own. The service keeps no address of a visitor: it holds a count of the day’s writes under a hash, deleted after two days. A score is reckoned in your browser, so a board is no proof of a record. SESU can take a line off a board on request. The magnifier finds a place by its name in lists the page carries itself, the places of the arcade and about 3,100 towns from GeoNames; what you type there is not sent anywhere.</p>
+    <p>Coins on the map, the Arcade entry of the menu and the magnifier lead to small retro games that are played on the map itself, each at a place it suits: a wide landmark becomes the paddle of a brick game or the gun of a shooting game, a street grid carries a Sudoku, an airport a flight around its runway, a launch pad an artillery duel, the Sphere in Las Vegas a climb and a dive, and a campus pond a fishing float. A landmark in each of 150 capitals has a game of its own (a tower to stack, a dome to climb, a crossing, a stadium, a harbour, a runway). A Sudoku also waits at each of 100 universities around the world; at the 24 of them that stand among the first 25 of the <a href="https://www.qs.com/en-us/insights/qs-world-university-rankings" target="_blank" rel="noopener">QS World University Rankings 2027</a>, and at four more that the owner of this site named, it is a harder board with 20 stages. Most universities have a second game beside it, and at some a further one has their symbol for its landmark: a gate, a tower, a tiger. The list of places is a choice made for this site, not a ranking; none of them is a place of worship or of remembrance or a royal house, and the games use nothing of the buildings. Symbols and trophies are plain drawings of pixels made for this page, not the emblem, logo or mascot of anyone, and not a copy of a statue or a building. They are games: their points measure nothing about the climate. Every place has a ladder of 10 to 20 stages, and a trophy of its own for whoever clears the last. The card that follows a cleared stage and the two lines under what you steer hold no figure of their own: each is written from what this page already works out for that place, or for the world, and then it says so.</p>
+    <p>The stage you reached, your totals, your souvenirs and your trophies are kept in your browser, and so is a small picture of your best run at each of the last six places you played. SHARE makes a card of a result in your browser (that picture, the trophy, your record, where to play) and hands it to the share sheet of your phone, or saves it on a computer; the page posts nothing and sends the card nowhere. The words that go with a card carry a link with your name and total, so that whoever opens it can try to beat them. The boards are shared. When a run ends, the name you chose, your total, the stage you reached and the line you wrote are sent to a small service kept by SESU and shown to everyone on the board of that place; without a name nothing is sent. No account is needed, and nobody checks that a name is the player’s own. The service keeps no address of a visitor: it holds a count of the day’s writes under a hash, deleted after two days. A score is reckoned in your browser, so a board is no proof of a record. SESU can take a line off a board on request. The magnifier finds a place by its name in lists the page carries itself, the places of the arcade and about 3,100 towns from GeoNames; what you type there is not sent anywhere.</p>
     <h3>Climate engine</h3>
     <p>The page runs the equations of FaIR v2.2.5 for carbon dioxide, methane, nitrous oxide, aerosols, ozone and a three-layer energy balance, with the fair-calibrate v1.4.1 ensemble: 841 parameter sets constrained to observed warming, ocean heat uptake and the IPCC AR6 assessed ranges. In this ensemble the equilibrium climate sensitivity is 3.0 °C (5–95%: 2.0–5.0) and the transient response 1.8 °C (1.3–2.4). Halogenated gases, solar and volcanic forcing are prescribed from full FaIR runs.</p>
     <p>The browser engine was checked against FaIR itself for the three preset pathways. Member by member, temperatures in 2050 and 2100 differ by less than 0.001 °C, and the ensemble percentiles agree within 0.004 °C in every year.</p>
@@ -2963,13 +2974,16 @@ function findScore(q, toks, name, more) {              /* how well a name (and t
 function findKm(a, b, c, d) { const D = Math.PI / 180, h = Math.pow(Math.sin((d - b) * D / 2), 2) + Math.cos(b * D) * Math.cos(d * D) * Math.pow(Math.sin((c - a) * D / 2), 2); return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); }
 function findPlaces(q, places, cities, n, title) {
   const nq = findNorm(q), toks = nq.split(' ').filter(Boolean), out = []; n = n || 8; if (!nq) return out;
-  (places || []).forEach(function (p) { const s = findScore(nq, toks, findNorm(p.name), findNorm(p.aka)); if (s) out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, s: s + 15 }); });
+  (places || []).forEach(function (p) { const s = findScore(nq, toks, findNorm(p.name), findNorm(p.aka)); if (s) out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, g: p.g, s: s + 15 }); });
   let town = null;
   (cities || []).forEach(function (c, i) { const nn = findNorm(c[0]), ko = findNorm(c[4]), s = findScore(nq, toks, nn, ko); if (!s) return; const named = nn === nq || ko.split(' ').indexOf(nq) >= 0, row = { kind: 'city', name: c[0], sub: c[1], lon: c[3], lat: c[2], s: (named ? 130 : s) - Math.min(9, i / 400) };      /* a town named in full comes before everything in it; of two towns of one name, the larger */ out.push(row); if (!town || row.s > town.s) town = row; });
   if (town && town.s >= 58) (places || []).forEach(function (p) {      /* a town that was named brings the games in and around it */
-    if (out.some(function (r) { return r.id === p.id; }) || findKm(town.lon, town.lat, p.lon, p.lat) > 45) return; out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, s: town.s - 1 - findKm(town.lon, town.lat, p.lon, p.lat) / 100 });
+    const km = findKm(town.lon, town.lat, p.lon, p.lat), own = out.filter(function (r) { return r.id === p.id; })[0]; if (km > 45) return;
+    if (own) { own.s = Math.max(own.s, town.s - 0.5 - km / 1000); return; }      /* a place that answers by its own name as well stands before the others of its town */
+    out.push({ kind: 'game', name: p.name, sub: title ? title(p.g) : '', lon: p.lon, lat: p.lat, id: p.id, g: p.g, s: town.s - 1 - findKm(town.lon, town.lat, p.lon, p.lat) / 100 });
   });
-  out.sort(function (a, b) { return b.s - a.s || (a.name < b.name ? -1 : 1); });
+  const first = function (r) { return /^(quad|sudoku)/.test(r.g || '') ? 0 : 1; };      /* two games of one name, at a university: its Sudoku comes first */
+  out.sort(function (a, b) { return b.s - a.s || (a.name < b.name ? -1 : a.name > b.name ? 1 : first(a) - first(b) || ((a.id || '') < (b.id || '') ? -1 : 1)); });
   if (out.length && out[0].s >= 58) return out.filter(function (r) { return r.s >= 45; }).slice(0, n);      /* where something answers well, what only holds the letters somewhere inside a word is left out */
   return out.slice(0, n);
 }
@@ -3100,9 +3114,17 @@ function arcBoard(table, e, keep) {
   t.push({ n: w.n, s: w.s, g: w.g, m: e.m != null ? e.m : (old ? old.m || '' : ''), t: w.t });
   t.sort(function (a, b) { return b.s - a.s || b.g - a.g || a.t - b.t; }); t.length = Math.min(t.length, keep || 50); return t;
 }
-/* the words that go with a shared card */
+/* the words that go with a shared card: the result, the record, the trophy when it is won, where to play (and what to beat), and the tags */
 function arcCaption(o) {
-  return (o.done ? 'ALL ' + o.n + ' STAGES CLEAR' : 'STAGE ' + o.k + '/' + o.n) + ' - ' + o.game + ' at ' + o.place + '\nSCORE ' + Math.round(o.s).toLocaleString('en-US') + (o.name ? ' - @' + o.name : '') + '\n#sesuarcade #' + o.tag + ' @jazzson.park\n' + o.url;
+  const lines = [(o.done ? 'ALL ' + o.n + ' STAGES CLEAR' : 'STAGE ' + o.k + '/' + o.n) + ' - ' + o.game + ' at ' + o.place,
+    'SCORE ' + Math.round(o.s).toLocaleString('en-US') + (o.name ? ' - @' + o.name : '') + (o.rank ? ' - RANK ' + o.rank : '')];
+  if (o.prize) lines.push('TROPHY: ' + o.prize);
+  lines.push('Can you beat it? ' + o.url, '#sesuarcade #' + o.tag + ' @jazzson.park');
+  return lines.join('\n');
+}
+/* a challenge carried by a link (vs=name~total): whose total to beat. The name is cleaned like any other and is not checked against anything */
+function arcVs(q) {
+  const m = /^(.{1,40})~(\d{1,9})$/.exec(String(q || '')); if (!m) return null; const n = arcName(m[1]), sc = +m[2]; return n === 'PLAYER' || !(sc > 0) ? null : { n: n, s: sc };
 }
 
 /* ---- the trip: from one place of the list to the next, with a card about the climate of each ---- */
@@ -3233,7 +3255,7 @@ function createArcade(globe, O) {
   function padAt(x, y) { for (let i = 0; i < pads.length; i++) if (Math.hypot(x - pads[i][1], y - pads[i][2]) < pads[i][3] * 1.25) return pads[i][0]; return null; }
   function press(k) { if (!K.keys[k]) K.hits[k] = true; K.keys[k] = true; }
   function onKey(e, down) {
-    if (!A.on) return; if (A.panel) { if (down && e.key === 'Escape') { e.preventDefault(); closeBoard(); } return; }   /* a board is open over the game: the keys are its own */
+    if (!A.on) return; if (A.panel) { if (down && e.key === 'Escape') { e.preventDefault(); closePanel(); } return; }   /* a board is open over the game: the keys are its own */
     if (e.target && e.target.tagName === 'INPUT') return;
     const raw = e.key.length === 1 ? e.key.toLowerCase() : e.key, k = KEYMAP[raw];
     if (down && /^[0-9]$/.test(raw)) { K.hits['n' + raw] = true; e.preventDefault(); } else if (down && (raw === 'Backspace' || raw === 'Delete')) { K.hits.n0 = true; e.preventDefault(); }
@@ -3337,7 +3359,7 @@ function createArcade(globe, O) {
   function start(id, venue, key) { if (!ARC.games[id] || A.on) return false; return begin(id, venue, key); }
   function begin(id, venue, key) {                    /* the start of a run; a trip arrives here with the arcade already on */
     const G = ARC.games[id]; A.viaTrip = A.phase === 'trip';
-    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.asked = false; A.panel = false; A.gain = 0; A.card = null; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null; A.to = null; A.next = null;
+    A.on = true; A.id = id; A.game = G; A.venue = venue; A.phase = 'fly'; A.t = 0; A.st = null; A.readyT = 0; A.asked = false; A.panel = false; ui.classList.remove('paneled'); A.gain = 0; A.card = null; parts.length = 0; K.keys = {}; K.hits = {}; A.pending = null; A.to = null; A.next = null;
     A.place = Object.assign(arcPlace(id, venue, key), { gid: id, game: G.title, name: venue.label || venue.name || '', lon: venue.lon, lat: venue.lat, listed: !!venue.pid });
     A.prog = store.places[A.place.id] || { k: 1, s: 0, hs: 0, hg: 0, done: 0 };
     if ((A.prog.hg || 0) > A.place.n) { A.prog.hs = 0; A.prog.hg = 0; A.prog.done = 0; A.prog.sent = 0; }   /* a record from the time of the long ladders does not stand on a short one */
@@ -3356,7 +3378,7 @@ function createArcade(globe, O) {
   function leave() {                                  /* the game in hand is put away and the map given back */
     if (A.game && A.game.end && A.st) { try { A.game.end(A.st, K); } catch (e) { /* the map is restored below anyway */ } }
     if (A.place) push(A.place.id);
-    A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; A.asked = false; A.pending = null; A.next = null; A.cap = null; A.factTop = null; pads.length = 0; if (globe.flatten) globe.flatten(1);
+    A.st = null; A.game = null; A.cam = null; A.paused = false; A.panel = false; ui.classList.remove('paneled'); A.asked = false; A.pending = null; A.next = null; A.cap = null; A.factTop = null; pads.length = 0; if (globe.flatten) globe.flatten(1);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); freeCamera();
   }
   function stop() {
@@ -3421,9 +3443,9 @@ function createArcade(globe, O) {
     K.spr(PLANE, x, y, sc, west);
   }
   function choice() {                                 /* a stage is cleared: stay for the next one, or fly on */
-    const nx = A.next; if (!nx) { bar(null); layout(); return; } const away = store.trip === true;
+    const nx = A.next; if (!nx) { bar([['STAGE ' + (A.lv.k + 1), function () { stage(); }, true], ['SHARE', function () { openShare(A.place); }]]); layout(); return; } const away = store.trip === true;
     bar([['STAGE ' + (A.lv.k + 1) + ' HERE', function () { store.trip = false; saveStore(); stage(); }, !away],
-      ['FLY ON ✈ ' + nx.p.name + ' · ' + far(nx.km), function () { store.trip = true; saveStore(); flyOn(A.place); }, away]]);
+      ['FLY ON ✈ ' + nx.p.name + ' · ' + far(nx.km), function () { store.trip = true; saveStore(); flyOn(A.place); }, away], ['SHARE', function () { openShare(A.place); }]]);
     layout();
   }
   function layout() {                                 /* the card about the climate stands above the row of buttons; where its top is decides how much room the souvenir has */
@@ -3446,7 +3468,7 @@ function createArcade(globe, O) {
     const won = !!(A.game.won && A.game.won(A.st)); A.t = 0; A.gain = 0; pads.length = 0;
     if (won) {
       A.gain = Math.round(Math.min(ARC_CAP, Math.max(0, A.game.score(A.st))) * A.lv.mul); A.prog.s += A.gain; A.prog.k = A.lv.k + 1; A.prog.t = Date.now();
-      if (A.prog.s >= (A.prog.hs || 0)) { A.prog.hs = A.prog.s; A.prog.hg = A.lv.k; }
+      if (A.prog.s >= (A.prog.hs || 0)) { A.prog.hs = A.prog.s; A.prog.hg = A.lv.k; snap(A.place.id, A.prog.s, A.lv.k); }   /* a new best: the screen of this moment is kept for the card */
       if (A.lv.last) A.prog.done = (A.prog.done || 0) + 1;
       store.places[A.place.id] = A.prog; saveStore(); post(A.place.id);
     }
@@ -3463,7 +3485,7 @@ function createArcade(globe, O) {
     const again = function () { if (A.phase === 'final') { A.prog.k = 1; A.prog.s = 0; saveStore(); } stage(); };
     const items = [[A.phase === 'final' ? 'PLAY AGAIN' : 'RETRY', again]]; A.next = nextStop(A.place);
     if (A.next) items.push(['FLY ON ✈ ' + A.next.p.name, function () { flyOn(A.place); }, A.phase === 'final']);
-    items.push(['BOARD', function () { openBoard(A.place); }], ['SHARE', function () { share(A.place); }]); bar(items);
+    items.push(['BOARD', function () { openBoard(A.place); }], ['SHARE', function () { openShare(A.place); }]); bar(items);
     if ((A.prog.hs || 0) > 0) makeCard(A.place);
     push(A.place.id);
   }
@@ -3503,7 +3525,7 @@ function createArcade(globe, O) {
 
   /* ---- the prize of a place: it shows from the ground up as the ladder is climbed, a step with every stage, and is whole at the last ---- */
   const PRIZE = { name: 'MYSTERY PRIZE', rows: ['....yyyyyyy....', '.yy.ywyyyyy.yy.', 'y.y.ywyyyyy.y.y', 'y.y.ywyyyyy.y.y', 'y.y.yyyyyyy.y.y', '.yy.yyyyyyy.yy.', '....yyyyyyy....', '.....yyyyy.....', '......yyy......', '.......y.......', '.......y.......', '......yyy......', '.....yyyyy.....', '....bbbbbbb....', '...bbbbbbbbb...', '...bbbbbbbbb...'], pal: { y: '#ffd84d', w: '#fff6c9', b: '#8a5a2b' } };
-  function prizeOf(pl) { return (ARC.prizes && ARC.prizes[pl.id]) || PRIZE; }
+  function prizeOf(pl) { return (typeof arcPrizeOf === 'function' && arcPrizeOf(pl.id)) || PRIZE; }   /* the trophy of a place of the list (prizes.js); a place the map found has the plain cup */
   function prizeShare(pl) { const p = store.places[pl.id]; if (!p) return 0; if (p.done) return 1; return Math.min(1, Math.max(0, p.k - 1) / pl.n); }
   function giftsOf(pl) { const p = store.places[pl.id]; return !p ? 0 : p.done ? pl.n - 1 : Math.max(0, Math.min(pl.n - 1, Math.max(p.k - 1, p.hg || 0))); }   /* how many souvenirs of a place the player has */
   function shelf(pl, cx, y, sc, per) {               /* the souvenirs of a place in a row or two: those the player has in colour, the others as shadows */
@@ -3553,6 +3575,7 @@ function createArcade(globe, O) {
       const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
       K.dim(0.38);
       const rows = [[A.game.title, '#ffe7b5', u + 2], [A.place.name, '#9fb6d4', u], [A.game.how, '#dfe9f7', small], ['STAGE ' + A.lv.k + ' OF ' + A.lv.n + (A.prog.s ? '   TOTAL ' + fmt(A.prog.s) : ''), '#ffd76a', small]];
+      if (A.vs && A.vs.pid === A.place.id) rows.push(['BEAT @' + A.vs.n + ': ' + fmt(A.vs.s), '#ff9ecb', small]);   /* the link that led here carries a challenge */
       if (trip.n > 0) rows.push(['TRIP: ' + trip.n + (trip.n > 1 ? ' FLIGHTS' : ' FLIGHT') + '   ' + far(trip.km), '#7dff9b', small]);
       rows.push([A.readyT > 0.25 ? (blink ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]);
       card(rows, A.factOn ? Math.max(K.top + 6, K.H * 0.09) : null);                 /* raised when a card about the climate stands below it */
@@ -3580,12 +3603,13 @@ function createArcade(globe, O) {
         const room = (A.factTop == null ? K.H - 80 : A.factTop) - yb - 24, ps = Math.min(u * 4, Math.floor(Math.min(room, K.W * 0.45) / 13));
         if (ps >= 2) { const gy = yb + 12 + 6.5 * ps; K.rect(K.W / 2 - 6.5 * ps, gy - 6.5 * ps, 13 * ps, 13 * ps, 'rgba(6,10,18,0.86)'); K.frame(K.W / 2 - 6.5 * ps, gy - 6.5 * ps, 13 * ps, 13 * ps, '#b98cff', Math.max(1, u - 1)); drawPrize(gift, K.W / 2, gy, ps, 1); if (A.tick % 11 === 0) K.burst(K.W / 2 + (Math.random() - 0.5) * 13 * ps, gy + (Math.random() - 0.5) * 11 * ps, ['#b98cff', '#fff', '#ffd84d'], 2, 70); }
       }
-      if (!A.asked && ((A.t > 0.5 && go) || A.t > 9)) { if (away) flyOn(A.place); else stage(); }
+      if (!A.asked && !A.panel && ((A.t > 0.5 && go) || A.t > 9)) { if (away) flyOn(A.place); else stage(); }
     } else {                                           /* over: the stage failed and can be tried again. final: the last stage is cleared */
       steer(dt); A.game.draw(A.st, K); K.dim(0.55);
       const fin = A.phase === 'final', t = boardOf(A.place.id), me = store.name || 'PLAYER';
       const rows = fin ? [['ALL ' + A.lv.n + ' STAGES CLEAR', '#ffd76a', u + 2], ['TOTAL ' + fmt(A.prog.s), '#fff', u + 1], ['YOU WON: ' + prizeOf(A.place).name, '#b98cff', u]] : [['STAGE ' + A.lv.k + ' FAILED', '#ff6b6b', u + 2], ['TOTAL ' + fmt(A.prog.s) + '   STAGE ' + A.lv.k + '/' + A.lv.n, '#fff', u]];
       let onward = false;
+      if (A.vs && A.vs.pid === A.place.id && !A.asked) rows.push([(A.prog.hs || 0) > A.vs.s ? 'YOU BEAT @' + A.vs.n + ' (' + fmt(A.vs.s) + ')' : '@' + A.vs.n + ' STILL LEADS WITH ' + fmt(A.vs.s), (A.prog.hs || 0) > A.vs.s ? '#7dff9b' : '#ff9ecb', small]);
       if (A.asked) rows.push(['YOUR NAME?', '#7fe0ff', u]);
       else {
         t.slice(0, fin ? 3 : 5).forEach(function (e, i) { rows.push([(i + 1) + '. @' + (K.narrow && e.n.length > 12 ? e.n.slice(0, 11) + '..' : e.n) + '  ' + fmt(e.s) + (K.narrow ? '' : '  ST ' + e.g), e.n === me ? '#ffd76a' : '#cfe0f5', small]); });
@@ -3609,11 +3633,11 @@ function createArcade(globe, O) {
   /* ---- the board of a place: who got how far, each with a line of their own; and the card that can be shared ---- */
   const SITE = O.site || 'https://climate.sesu.ai/';
   function closeBoard() {
-    const b = ui.querySelector('.arc-board'); if (b) b.remove(); A.panel = false; K.keys = {}; K.hits = {};
+    const b = ui.querySelector('.arc-board'); if (b) b.remove(); A.panel = false; ui.classList.remove('paneled'); K.keys = {}; K.hits = {};
     if (A.on) { try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } } else if (A.back) openMenu(); else closeMenu();
   }
   function openBoard(pl) {
-    const old = ui.querySelector('.arc-board'); if (old) old.remove(); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = !!menu; if (menu) menu.remove(); } ui.hidden = false; A.panel = true;
+    const old = ui.querySelector('.arc-board'); if (old) old.remove(); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = !!menu || (!!old && !!A.back); if (menu) menu.remove(); } ui.hidden = false; A.panel = true; ui.classList.add('paneled');
     const box = el('div', 'arc-list arc-board'), h = el('h2', null, 'BOARD'), x = el('button', 'arc-btn', '×'), list = el('ol', 'arc-rows'), me = function () { return store.name || 'PLAYER'; }, p = store.places[pl.id], mine = p && p.hs > 0;
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Board of ' + pl.name); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeBoard); h.appendChild(x); box.appendChild(h);
     box.appendChild(el('p', 'arc-sub', pl.game + ' · ' + pl.name + ' · ' + pl.n + ' stages'));
@@ -3638,49 +3662,173 @@ function createArcade(globe, O) {
       box.appendChild(f);
     }
     const acts = el('div', 'arc-acts'), sh = el('button', 'arc-btn', 'SHARE CARD'), tg = el('a', 'arc-btn', '#' + pl.tag + ' ↗');
-    sh.addEventListener('click', function () { share(pl, note); }); if (!mine) sh.disabled = true;
+    sh.addEventListener('click', function () { openShare(pl); }); if (!mine) sh.disabled = true;
     tg.href = 'https://www.instagram.com/explore/tags/' + pl.tag + '/'; tg.target = '_blank'; tg.rel = 'noopener noreferrer'; tg.title = 'Posts about this place on Instagram';
     acts.appendChild(sh); acts.appendChild(tg); box.appendChild(acts); box.appendChild(note);
     ui.appendChild(box); if (mine) makeCard(pl); setTimeout(function () { x.focus(); }, 30);
   }
-  function drawCard(pl) {                             /* a picture of the result, four by five as Instagram shows a post */
-    const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), p = store.places[pl.id] || {}, done = !!p.done, rnd = arcRand(arcCrc(pl.id)), def = prizeOf(pl), sh = done ? 1 : prizeShare(pl);
+  /* ---- the picture of the best run: taken at the moment a cleared stage sets a new best total at a place, kept small in this browser
+     (for the six places played last, 800 dots on its longer side), and set on the card that is shared ---- */
+  const SHOTS = 'ccg.arcade.shots.v1', shotImg = {};
+  const shots = (function () {
+    const o = {}; try { const j = JSON.parse(localStorage.getItem(SHOTS) || 'null'); if (j && typeof j === 'object') Object.keys(j).slice(0, 12).forEach(function (id) { const e = j[id]; if (e && typeof e.d === 'string' && e.d.length < 700000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(e.d)) o[id] = { d: e.d, s: Math.round(+e.s) || 0, k: Math.round(+e.k) || 0, t: +e.t || 0 }; }); } catch (e) { /* none kept */ }
+    return o;
+  })();
+  function saveShots() {
+    Object.keys(shots).sort(function (a, b) { return shots[b].t - shots[a].t; }).slice(6).forEach(function (id) { delete shots[id]; });
+    for (let n = 0; n < 8; n++) { try { localStorage.setItem(SHOTS, JSON.stringify(shots)); return; } catch (e) { const ids = Object.keys(shots).sort(function (a, b) { return shots[a].t - shots[b].t; }); if (ids.length < 2) return; delete shots[ids[0]]; } }   /* no room in the browser: the oldest picture goes */
+  }
+  function snap(pid, s, k) {                          /* the globe and the game over it, as they are drawn in this frame */
+    try {
+      const gl = globe.renderer && globe.renderer.domElement, sc = Math.min(1, 800 / cv.width, 800 / cv.height), w = Math.max(2, Math.round(cv.width * sc)), h = Math.max(2, Math.round(cv.height * sc)), c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.fillStyle = '#050914'; x.fillRect(0, 0, w, h); if (gl && gl.width) x.drawImage(gl, 0, 0, w, h); x.drawImage(cv, 0, 0, w, h);
+      let d = c.toDataURL('image/jpeg', 0.76); if (d.length > 260000) d = c.toDataURL('image/jpeg', 0.55); if (d.length > 330000 || d.indexOf('data:image/jpeg;base64,') !== 0) return false;
+      shots[pid] = { d: d, s: s, k: k, t: Date.now() }; delete shotImg[pid]; saveShots(); return true;
+    } catch (e) { return false; }
+  }
+  function shotOf(pid, then) {                        /* the kept picture as something a card can draw */
+    const e = shots[pid]; if (!e) { then(null); return; } if (shotImg[pid] && shotImg[pid].t === e.t) { then(shotImg[pid].im); return; }
+    const im = new Image(); im.onload = function () { shotImg[pid] = { t: e.t, im: im }; then(im); }; im.onerror = function () { then(null); }; im.src = e.d;
+  }
+  /* where the player stands on the board of a place, and who is next above */
+  function rankOf(pid) { const t = boardOf(pid), me = store.name || 'PLAYER'; for (let i = 0; i < t.length; i++) if (t[i].n === me) return { r: i + 1, of: t.length, up: i > 0 ? t[i - 1] : null }; return null; }
+  /* what this browser has won over the whole list: the trophies (newest first), the places under way, and the totals */
+  function tally() {
+    const won = [], part = []; let played = 0, stages = 0, score = 0, all = 0;
+    ARC.places.forEach(function (p) { if (/^lab-/.test(p.id)) return; all++; const q = store.places[p.id]; if (!q) return; if (q.done) won.push(p); else if (q.k > 1) part.push(p); if (q.hs > 0) { played++; score += q.hs; stages += q.done ? (p.n || arcStages(p.id)) : (q.hg || 0); } });
+    won.sort(function (a, b) { return (store.places[b.id].t || 0) - (store.places[a.id].t || 0); }); part.sort(function (a, b) { return prizeShare(info(b)) - prizeShare(info(a)); });
+    return { won: won, part: part, played: played, stages: stages, score: score, all: all };
+  }
+  function cardBack(x, W, H, seed) {                 /* the night sky and the frame of a card */
+    const rnd = arcRand(seed), g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#050914'); g.addColorStop(0.6, '#0b1730'); g.addColorStop(1, '#13233f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < Math.round(150 * H / 1350); i++) { const s = rnd() < 0.2 ? 6 : 3; K.rect(60 + Math.floor(rnd() * (W - 120) / 6) * 6, 60 + Math.floor(rnd() * (H - 120) / 6) * 6, s, s, rnd() < 0.3 ? '#7fe0ff' : rnd() < 0.5 ? '#ffe7b5' : '#5d7396'); }
+    K.frame(24, 24, W - 48, H - 48, '#ffe7b5', 12); K.frame(48, 48, W - 96, H - 96, '#3a4c66', 6);
+  }
+  function fitText(t, x, y, max, big, least, col) {  /* a line in the middle, as large as its room allows */
+    t = String(t); const up = arcPlain(t.toUpperCase()) ? t.toUpperCase() : t; let s = big; while (s > least && K.width(up, s) > max) s--; K.text(t, x, y, { a: 'c', s: s, c: col }); return s;
+  }
+  /* A card is 1080 dots wide: 1350 high as Instagram shows a post, or 1920 for a story, where the same card stands in the middle of the
+     taller sheet, clear of what the app lays over the top and the foot. On it: the place and the game, the picture of the best run, the
+     trophy (as much of it as is won), the record (stage, score, name, rank on the board, who is next above), and where to play. */
+  function drawCard(pl, kind, shot) {
+    const story = kind === 'story', c = document.createElement('canvas'), W = c.width = 1080, H = c.height = story ? 1920 : 1350, x = c.getContext('2d'), p = store.places[pl.id] || {}, done = !!p.done, def = prizeOf(pl), sh = done ? 1 : prizeShare(pl), rk = rankOf(pl.id), pw = def.rows[0].length, ph = def.rows.length;
     x.imageSmoothingEnabled = false; pen = x;
     try {
-      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#050914'); g.addColorStop(0.6, '#0b1730'); g.addColorStop(1, '#13233f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      for (let i = 0; i < 150; i++) { const s = rnd() < 0.2 ? 6 : 3; K.rect(60 + Math.floor(rnd() * (W - 120) / 6) * 6, 60 + Math.floor(rnd() * (H - 120) / 6) * 6, s, s, rnd() < 0.3 ? '#7fe0ff' : rnd() < 0.5 ? '#ffe7b5' : '#5d7396'); }
-      K.frame(24, 24, W - 48, H - 48, '#ffe7b5', 12); K.frame(48, 48, W - 96, H - 96, '#3a4c66', 6);
-      K.text('CLIMATE CRISIS GLOBE', W / 2, 96, { a: 'c', s: 5, c: '#9fb6d4' }); K.text('ARCADE', W / 2, 150, { a: 'c', s: 9, c: '#ffe7b5' });
-      const nm = pl.name || 'SOMEWHERE ON EARTH', plain = arcPlain(nm.toUpperCase()); let sc = 12; while (sc > 4 && K.width(plain ? nm.toUpperCase() : nm, sc) > W - 180) sc--;
-      K.text(nm, W / 2, 268, { a: 'c', s: sc, c: '#fff' }); K.text(pl.game, W / 2, 268 + sc * 9 + 26, { a: 'c', s: 6, c: '#7fe0ff' });
-      const ps = Math.floor(272 / Math.max(def.rows.length, def.rows[0].length)); drawPrize(def, W / 2, 586, ps, sh);
-      K.text(done ? def.name : 'PRIZE ' + Math.round(sh * 100) + '%', W / 2, 738, { a: 'c', s: 4, c: '#b98cff' });
-      const yy = shelf(pl, W / 2, pl.n - 1 > 10 ? 786 : 822, 6, 10);                 /* the souvenirs of the ladder: those won in colour */
-      K.text('SOUVENIRS ' + giftsOf(pl) + '/' + (pl.n - 1), W / 2, pl.n - 1 > 10 ? 944 : 906, { a: 'c', s: 3, c: '#b98cff' });
-      K.text(done ? 'ALL ' + pl.n + ' STAGES CLEAR' : 'STAGE ' + (p.hg || 0) + ' OF ' + pl.n, W / 2, 984, { a: 'c', s: 7, c: done ? '#ffd76a' : '#7dff9b' });
-      K.text('SCORE ' + fmt(p.hs || 0), W / 2, 1052, { a: 'c', s: 10, c: '#fff' });
-      if (store.name) { let ns = 7; while (ns > 3 && K.width(arcPlain(('@' + store.name).toUpperCase()) ? ('@' + store.name).toUpperCase() : '@' + store.name, ns) > W - 180) ns--; K.text('@' + store.name, W / 2, 1146, { a: 'c', s: ns, c: '#ffd76a' }); }
-      K.text('CLIMATE.SESU.AI', W / 2, 1218, { a: 'c', s: 5, c: '#9fb6d4' }); K.text('#' + pl.tag.toUpperCase(), W / 2, 1262, { a: 'c', s: 3, c: '#7f93b3' });
+      cardBack(x, W, H, arcCrc(pl.id)); x.save(); if (story) x.translate(0, 285);
+      K.text('CLIMATE CRISIS GLOBE', W / 2, 74, { a: 'c', s: 4, c: '#9fb6d4' }); K.text('RETRO ARCADE', W / 2, 114, { a: 'c', s: 8, c: '#ffe7b5' });
+      const sc = fitText(pl.name || 'SOMEWHERE ON EARTH', W / 2, 196, W - 170, 9, 4, '#fff'); K.text(pl.game, W / 2, 196 + sc * 7 + 18, { a: 'c', s: 5, c: '#7fe0ff' });
+      const top = 196 + sc * 7 + 18 + 35 + 24, nameY = 1118, room = nameY - 20 - top;
+      const stats = function (cx, y, max, wide) {     /* the record */
+        K.text(done ? 'ALL ' + pl.n + ' STAGES CLEAR' : 'STAGE ' + (p.hg || 0) + ' OF ' + pl.n, cx, y, { a: 'c', s: wide ? 6 : 5, c: done ? '#ffd76a' : '#7dff9b' }); y += wide ? 64 : 54;
+        const ss = fitText('SCORE ' + fmt(p.hs || 0), cx, y, max, wide ? 10 : 8, 5, '#fff'); y += ss * 7 + 24;
+        if (store.name) { const ns = fitText('@' + store.name, cx, y, max, wide ? 7 : 6, 3, '#ffd76a'); y += ns * 7 + 20; }
+        if (rk) { K.text('RANK ' + rk.r + ' OF ' + rk.of, cx, y, { a: 'c', s: 5, c: '#7fe0ff' }); y += 52; if (rk.up) { fitText('NEXT TO BEAT: @' + rk.up.n + '  ' + fmt(rk.up.s), cx, y, max, 3, 2, '#9fb6d4'); y += 36; } }
+        K.text('SOUVENIRS ' + giftsOf(pl) + '/' + (pl.n - 1) + '   TROPHIES ' + tally().won.length, cx, y, { a: 'c', s: 3, c: '#b98cff' });
+      };
+      const trophy = function (cx, cy, box) { const ps = Math.max(2, Math.floor(box / Math.max(pw, ph))); drawPrize(def, cx, cy, ps, sh); };
+      const pic = function (bx, by, bw, bh) {         /* the picture of the best run, whole, in a frame with a label */
+        const k = Math.min(bw / shot.width, bh / shot.height), w = Math.round(shot.width * k), h = Math.round(shot.height * k), px = Math.round(bx + (bw - w) / 2), py = Math.round(by + (bh - h) / 2), e = shots[pl.id];
+        K.rect(px - 10, py - 10, w + 20, h + 20, '#ffe7b5'); K.rect(px - 4, py - 4, w + 8, h + 8, '#050914'); x.imageSmoothingEnabled = true; x.drawImage(shot, px, py, w, h); x.imageSmoothingEnabled = false;
+        const lab = 'BEST RUN' + (e && e.k ? ' - STAGE ' + e.k : ''); K.rect(px - 10, py - 10, K.width(lab, 3) + 26, 41, '#ffe7b5'); K.text(lab, px + 3, py, { s: 3, c: '#050914', sh: null });
+      };
+      if (shot && shot.width >= shot.height) {         /* a wide picture: above; the trophy and the record side by side below it */
+        const hh = Math.min(430, room - 330); pic(82, top + 10, W - 164, hh - 10); const y2 = top + hh + 34; trophy(232, y2 + 150, 300); stats(W / 2 + 170, y2 + 6, 580, false);
+      } else if (shot) {                               /* a tall picture, from a phone: at the left; the trophy and the record at the right */
+        pic(82, top + 10, 390, room - 30); trophy(W / 2 + 216, top + 150, 280); stats(W / 2 + 216, top + 318, 520, false);
+      } else { trophy(W / 2, top + 205, 400); stats(W / 2, top + 432, W - 180, true); }   /* no picture: the trophy large, the record under it */
+      fitText(done ? 'TROPHY: ' + def.name : 'TROPHY ' + Math.round(sh * 100) + '% - CLEAR ALL ' + pl.n + ' STAGES TO WIN IT', W / 2, nameY, W - 150, 4, 2, '#b98cff');
+      K.text('PLAY IT: CLIMATE.SESU.AI', W / 2, 1182, { a: 'c', s: 6, c: '#ffe7b5' }); K.text('#SESUARCADE  #' + pl.tag.toUpperCase(), W / 2, 1246, { a: 'c', s: 3, c: '#7f93b3' });
+      x.restore();
     } finally { pen = ctx; }
     return c;
   }
-  function cardKey(pl) { const p = store.places[pl.id] || {}; return pl.id + '|' + (p.hs || 0) + '|' + (p.hg || 0) + '|' + (p.k || 0) + '|' + (p.done || 0) + '|' + store.name; }
-  function makeCard(pl, then) {                       /* the card is made ahead of the press on SHARE, so that the share sheet can open at once */
-    const key = cardKey(pl); if (A.card && A.card.key === key) { if (then) then(A.card); return; }
-    const p = store.places[pl.id] || {}, cap = arcCaption({ done: !!p.done, k: p.hg || 0, n: pl.n, game: pl.game, place: pl.name, s: p.hs || 0, name: store.name, tag: pl.tag, url: SITE + '?play=' + encodeURIComponent(pl.listed === false ? pl.gid + '@' + pl.lon.toFixed(4) + ',' + pl.lat.toFixed(4) : pl.id) });
-    try { drawCard(pl).toBlob(function (blob) { if (!blob) { if (then) then(null); return; } A.card = { key: key, blob: blob, cap: cap, name: 'sesuarcade-' + pl.id + '.png' }; if (then) then(A.card); }, 'image/png'); } catch (e) { if (then) then(null); }
+  function drawCabinet(kind) {                        /* a card of the trophies this browser has won: the twenty newest, then those under way */
+    const story = kind === 'story', c = document.createElement('canvas'), W = c.width = 1080, H = c.height = story ? 1920 : 1350, x = c.getContext('2d'), st = tally(); x.imageSmoothingEnabled = false; pen = x;
+    try {
+      cardBack(x, W, H, arcCrc('trophies' + (store.name || ''))); x.save(); if (story) x.translate(0, 285);
+      K.text('CLIMATE CRISIS GLOBE', W / 2, 74, { a: 'c', s: 4, c: '#9fb6d4' }); K.text('RETRO ARCADE', W / 2, 114, { a: 'c', s: 8, c: '#ffe7b5' });
+      fitText(store.name ? '@' + store.name : 'MY TROPHIES', W / 2, 198, W - 180, 8, 4, '#ffd76a');
+      K.text('TROPHIES ' + st.won.length + ' OF ' + st.all + '   PLACES ' + st.played + '   STAGES ' + st.stages, W / 2, 274, { a: 'c', s: 3, c: '#7fe0ff' }); fitText('TOTAL ' + fmt(st.score), W / 2, 312, W - 180, 5, 3, '#fff');
+      const show = st.won.concat(st.part).slice(0, 20), n = show.length, per = n <= 3 ? Math.max(1, n) : n <= 8 ? 4 : 5, lines = Math.ceil(n / per), named = n <= 3;   /* a few stand large in a row, with their names; many fill a grid */
+      const ps = Math.max(4, Math.min(22, Math.floor(Math.min((936 / per - 24) / 19, (770 / Math.max(1, lines) - (named ? 70 : 34)) / 20)))), cw = Math.floor(936 / per), chh = 20 * ps + (named ? 70 : 34), y0 = 372 + Math.max(0, (770 - lines * chh) / 2);
+      show.forEach(function (q, i) {
+        const pl = info(q), sh = prizeShare(pl), def = prizeOf(pl), row = Math.floor(i / per), inRow = Math.min(per, n - row * per), cx = W / 2 + (i % per - (inRow - 1) / 2) * cw, cy = y0 + row * chh + 10 * ps;
+        drawPrize(def, cx, cy, ps, sh); if (named) fitText(sh < 1 ? Math.round(sh * 100) + '% - ' + q.name : def.name, cx, cy + 10 * ps + 16, cw - 20, 3, 2, sh < 1 ? '#9fb6d4' : '#b98cff'); else if (sh < 1) K.text(Math.round(sh * 100) + '%', cx, cy + 10 * ps + 6, { a: 'c', s: 2, c: '#9fb6d4' });
+      });
+      if (!show.length) { K.text('NO TROPHY YET', W / 2, 640, { a: 'c', s: 7, c: '#9fb6d4' }); K.text('CLEAR THE LAST STAGE OF A PLACE TO WIN ITS TROPHY', W / 2, 720, { a: 'c', s: 3, c: '#7f93b3' }); }
+      K.text('PLAY IT: CLIMATE.SESU.AI', W / 2, 1182, { a: 'c', s: 6, c: '#ffe7b5' }); K.text('#SESUARCADE', W / 2, 1246, { a: 'c', s: 3, c: '#7f93b3' });
+      x.restore();
+    } finally { pen = ctx; }
+    return c;
   }
-  function share(pl, noteEl) {                        /* hand the card to the share sheet of the phone; where there is none, save the picture. The words go to the clipboard either way */
-    const say = function (t) { if (noteEl) noteEl.textContent = t; else K.float(t.toUpperCase(), K.W / 2, K.H * 0.8, '#7dff9b'); };
-    const give = function (cd) {
-      if (!cd) { say('The card could not be made here.'); return; }
-      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cd.cap).catch(function () { /* fine */ }); } catch (e) { /* fine */ }
-      const save = function () { const a = document.createElement('a'), url = URL.createObjectURL(cd.blob); a.href = url; a.download = cd.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); say(noteEl ? 'The card is saved as a picture, and the words for the post are on the clipboard: post both on Instagram.' : 'Card saved. Words copied.'); };
-      let file = null; try { file = new File([cd.blob], cd.name, { type: 'image/png' }); } catch (e) { /* no File here */ }
-      if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: pl.game + ' - ' + pl.name, text: cd.cap }).then(function () { say(noteEl ? 'Shared. The words for the post are also on the clipboard.' : 'Shared.'); }, function (e) { if (!e || e.name !== 'AbortError') save(); });
-      else save();
+  function linkOf(pl) {                               /* where a card leads: the place, and the total to beat there */
+    const p = store.places[pl.id] || {}; return SITE + '?play=' + encodeURIComponent(pl.listed === false ? pl.gid + '@' + pl.lon.toFixed(4) + ',' + pl.lat.toFixed(4) : pl.id) + (store.name && p.hs > 0 ? '&vs=' + encodeURIComponent(store.name) + '~' + Math.round(p.hs) : '');
+  }
+  function cardKey(pl, kind) { const p = store.places[pl.id] || {}, e = shots[pl.id], rk = rankOf(pl.id); return [pl.id, p.hs || 0, p.hg || 0, p.k || 0, p.done || 0, store.name, kind || 'post', e ? e.t : 0, rk ? rk.r + '/' + rk.of : ''].join('|'); }
+  function makeCard(pl, then, kind) {                 /* the card is made ahead of the press on SHARE, so that the share sheet can open at once */
+    kind = kind || 'post'; const key = cardKey(pl, kind); if (A.card && A.card.key === key) { if (then) then(A.card); return; }
+    const p = store.places[pl.id] || {}, rk = rankOf(pl.id), cap = arcCaption({ done: !!p.done, k: p.hg || 0, n: pl.n, game: pl.game, place: pl.name, s: p.hs || 0, name: store.name, tag: pl.tag, url: linkOf(pl), rank: rk ? rk.r : 0, prize: p.done ? prizeOf(pl).name : '' });
+    shotOf(pl.id, function (im) {
+      try { drawCard(pl, kind, im).toBlob(function (blob) { if (!blob) { if (then) then(null); return; } A.card = { key: key, blob: blob, cap: cap, name: 'sesuarcade-' + pl.id + (kind === 'story' ? '-story' : '') + '.png', title: pl.game + ' - ' + pl.name }; if (then) then(A.card); }, 'image/png'); } catch (e) { if (then) then(null); }
+    });
+  }
+  function makeCabinet(then, kind) {
+    const st = tally(), cap = 'MY TROPHIES: ' + st.won.length + ' OF ' + st.all + ' - CLIMATE CRISIS GLOBE ARCADE\nTOTAL ' + fmt(st.score) + ' OVER ' + st.played + (st.played === 1 ? ' PLACE' : ' PLACES') + (store.name ? ' - @' + store.name : '') + '\nCan you win more? ' + SITE + '\n#sesuarcade @jazzson.park';
+    try { drawCabinet(kind).toBlob(function (blob) { then(blob ? { key: 'trophies', blob: blob, cap: cap, name: 'sesuarcade-my-trophies' + (kind === 'story' ? '-story' : '') + '.png', title: 'My trophies - Climate Crisis Globe arcade' } : null); }, 'image/png'); } catch (e) { then(null); }
+  }
+  /* ---- sharing: a panel with the picture, the words that go with it, and the ways out. A page cannot post to Instagram by itself: on a
+     phone the picture goes to the phone's share sheet, where Instagram is one of the choices; on a computer it is saved, to be posted by
+     hand. The words are copied either way, since Instagram takes a picture from the sheet but not its caption. ---- */
+  function closeShare() {
+    const b = ui.querySelector('.arc-share'); if (b) { if (b._url) URL.revokeObjectURL(b._url); b.remove(); } A.panel = false; ui.classList.remove('paneled'); K.keys = {}; K.hits = {}; if (A.on && A.phase === 'clear') A.t = Math.min(A.t, 1);   /* back at a cleared stage: time to choose again */
+    if (A.on) { try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } } else if (A.back) openMenu(); else closeMenu();
+  }
+  function openShare(pl, which) {
+    ui.querySelectorAll('.arc-share,.arc-board').forEach(function (o) { o.remove(); }); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = A.back || !!menu; if (menu) menu.remove(); } ui.hidden = false; A.panel = true; ui.classList.add('paneled');
+    const mine = !!pl && (store.places[pl.id] || {}).hs > 0, S = { which: which === 'trophies' || !mine ? 'trophies' : 'result', kind: 'post', card: null };
+    const box = el('div', 'arc-list arc-share'), h = el('h2', null, 'SHARE'), x = el('button', 'arc-btn', '×'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Share on Instagram'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeShare); h.appendChild(x); box.appendChild(h);
+    const tabs = el('div', 'arc-acts'), tR = el('button', 'arc-btn', 'THIS RESULT'), tT = el('button', 'arc-btn', 'MY TROPHIES'), tP = el('button', 'arc-btn', 'POST 4:5'), tS = el('button', 'arc-btn', 'STORY 9:16');
+    const img = el('img', 'arc-shot'), ta = el('textarea', 'arc-cap'), acts = el('div', 'arc-acts'), bS = el('button', 'arc-btn big', 'SHARE ↗ INSTAGRAM'), bD = el('button', 'arc-btn', 'SAVE PICTURE'), bC = el('button', 'arc-btn', 'COPY WORDS'), ig = el('a', 'arc-btn', 'OPEN INSTAGRAM ↗'), note = el('p', 'arc-note');
+    img.alt = 'The picture to post'; ta.rows = 6; ta.spellcheck = false; ta.setAttribute('aria-label', 'The words to post with the picture'); ig.href = 'https://www.instagram.com/'; ig.target = '_blank'; ig.rel = 'noopener noreferrer';
+    const file = function (cd) { try { const f = new File([cd.blob], cd.name, { type: 'image/png' }); return navigator.canShare && navigator.canShare({ files: [f] }) ? f : null; } catch (e) { return null; } };
+    const copy = function () { try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value).catch(function () { /* fine */ }); return; } } catch (e) { /* the old way below */ } try { ta.select(); document.execCommand('copy'); } catch (e) { /* the words stay in the box, to be copied by hand */ } };
+    const save = function () { const cd = S.card; if (!cd) return; const a = document.createElement('a'), url = URL.createObjectURL(cd.blob); a.href = url; a.download = cd.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); copy(); note.textContent = 'The picture is saved and the words are copied. Open Instagram, start a new post or story with the picture, and paste the words.'; };
+    const give = function () { const cd = S.card, f = cd && file(cd); if (!cd) return; copy(); if (!f) { save(); return; } navigator.share({ files: [f], title: cd.title, text: ta.value }).then(function () { note.textContent = 'Shared. The words are copied too: paste them as the caption.'; }, function (e) { if (!e || e.name !== 'AbortError') save(); }); };
+    const fresh = function () {
+      S.card = null; bS.disabled = bD.disabled = true; tR.classList.toggle('on', S.which === 'result'); tT.classList.toggle('on', S.which === 'trophies'); tP.classList.toggle('on', S.kind === 'post'); tS.classList.toggle('on', S.kind === 'story');
+      const got = function (cd) {
+        if (!box.isConnected) return; if (!cd) { note.textContent = 'The picture could not be made here.'; return; }
+        S.card = cd; if (box._url) URL.revokeObjectURL(box._url); box._url = URL.createObjectURL(cd.blob); img.src = box._url; ta.value = cd.cap; bD.disabled = false; const f = file(cd); bS.disabled = !f; bS.hidden = !f;
+        note.textContent = f ? 'SHARE opens the share sheet of your phone: choose Instagram, as a post or a story. The words are copied when you press it: paste them as the caption. Nothing is posted for you, and nothing is sent anywhere before you choose.' : 'Save the picture, then post it on Instagram yourself; the words are copied with it. On a phone this button opens the share sheet instead. Nothing is posted for you.';
+      };
+      if (S.which === 'result') makeCard(pl, got, S.kind); else makeCabinet(got, S.kind);
     };
-    if (A.card && A.card.key === cardKey(pl)) give(A.card); else makeCard(pl, give);
+    tR.addEventListener('click', function () { S.which = 'result'; fresh(); }); tT.addEventListener('click', function () { S.which = 'trophies'; fresh(); }); tP.addEventListener('click', function () { S.kind = 'post'; fresh(); }); tS.addEventListener('click', function () { S.kind = 'story'; fresh(); });
+    bS.addEventListener('click', give); bD.addEventListener('click', save); bC.addEventListener('click', function () { copy(); bC.textContent = 'COPIED'; setTimeout(function () { bC.textContent = 'COPY WORDS'; }, 1200); });
+    if (mine) tabs.appendChild(tR); tabs.appendChild(tT); tabs.appendChild(tP); tabs.appendChild(tS); box.appendChild(tabs); box.appendChild(img); box.appendChild(ta);
+    acts.appendChild(bS); acts.appendChild(bD); acts.appendChild(bC); acts.appendChild(ig); box.appendChild(acts); box.appendChild(note);
+    ui.appendChild(box); fresh(); setTimeout(function () { (bS.hidden ? bD : bS).focus(); }, 60);
+  }
+  function share(pl) { openShare(pl); }
+  /* ---- the trophies of this browser, as a list: those won, and those under way with how much of them is won ---- */
+  function prizeCanvas(def, sc, sh) {
+    const rows = def.rows, hh = rows.length, w = rows[0].length, c = document.createElement('canvas'), x = c.getContext('2d'), cut = Math.round(hh * (1 - sh)); c.width = w * sc; c.height = hh * sc;
+    for (let r = 0; r < hh; r++) for (let i = 0; i < w; i++) { const ch = rows[r][i]; if (ch !== '.' && ch !== ' ') { x.fillStyle = r >= cut ? (def.pal[ch] || '#fff') : '#1c2740'; x.fillRect(i * sc, r * sc, sc, sc); } }
+    return c;
+  }
+  function openTrophies() {
+    ui.querySelectorAll('.arc-share,.arc-board').forEach(function (o) { o.remove(); }); const menu = ui.querySelector('.arc-list'); if (!A.on) { A.back = !!menu; if (menu) menu.remove(); } ui.hidden = false; A.panel = true; ui.classList.add('paneled');
+    const st = tally(), box = el('div', 'arc-list arc-board arc-cab'), h = el('h2', null, 'MY TROPHIES'), x = el('button', 'arc-btn', '×'), grid = el('div', 'arc-grid');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'My trophies'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeBoard); h.appendChild(x); box.appendChild(h);
+    box.appendChild(el('p', 'arc-sub', st.won.length + ' of ' + st.all + ' won · ' + st.played + (st.played === 1 ? ' place' : ' places') + ' played · total ' + fmt(st.score)));
+    st.won.concat(st.part).forEach(function (p) {
+      const pl = info(p), s = prizeShare(pl), def = prizeOf(pl), b = el('button', 'arc-cell'), cap = el('span', null, s >= 1 ? def.name : Math.round(s * 100) + '% · ' + p.name); b.title = (s >= 1 ? def.name + ' · ' : '') + p.name + ' · ' + pl.game;
+      b.appendChild(prizeCanvas(def, 4, s)); b.appendChild(cap); b.addEventListener('click', function () { openBoard(pl); }); grid.appendChild(b);
+    });
+    if (!st.won.length && !st.part.length) grid.appendChild(el('p', 'arc-note', 'No trophy yet. Every place of the list has one of its own: clear the last stage of a place to win it. It shows from the ground up as you climb the ladder.'));
+    box.appendChild(grid); const acts = el('div', 'arc-acts'), sh = el('button', 'arc-btn', 'SHARE MY TROPHIES'); sh.addEventListener('click', function () { openShare(null, 'trophies'); }); acts.appendChild(sh); box.appendChild(acts);
+    box.appendChild(el('p', 'arc-note', 'There are ' + st.all + ' places, and no two have the same trophy. A trophy opens the board of its place.'));
+    ui.appendChild(box); setTimeout(function () { x.focus(); }, 30);
   }
 
   /* ---- coins: where a game waits near the point in view ---- */
@@ -3738,15 +3886,15 @@ function createArcade(globe, O) {
     A.pending = { id: p.g, kind: ARC.games[p.g].icon, pid: p.id, lon: p.lon, lat: p.lat, range: r, until: performance.now() + (wait || 60000) };
     globe.view.auto = false; globe.flyTo(p.lon, p.lat, r, {});
   }
-  function play(q) {                                  /* a link to a place: its name in the list, or a game and a point (pilot@126.44,37.46) */
-    const p = ARC.places.filter(function (x) { return x.id === q; })[0]; if (p) { go(p); return true; }
+  function play(q, vs) {                              /* a link to a place: its name in the list, or a game and a point (pilot@126.44,37.46); vs: whose total to beat there */
+    const p = ARC.places.filter(function (x) { return x.id === q; })[0]; if (p) { const c = arcVs(vs); A.vs = c ? { pid: p.id, n: c.n, s: c.s } : null; go(p); return true; }
     const m = /^([a-z0-9]+)@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(q || ''); if (!m || !ARC.games[m[1]] || Math.abs(+m[3]) > 85 || Math.abs(+m[2]) > 180) return false;
     go({ g: m[1], lon: +m[2], lat: +m[3] }); return true;
   }
   function info(p) { return { id: p.id, n: p.n || arcStages(p.id), tag: arcTag(p.id), gid: p.g, game: ARC.games[p.g].title, name: p.name, lon: p.lon, lat: p.lat, listed: true }; }
-  function closeMenu() { if (!A.on) { ui.hidden = true; ui.textContent = ''; A.panel = false; } }
+  function closeMenu() { if (!A.on) { ui.hidden = true; ui.textContent = ''; A.panel = false; ui.classList.remove('paneled'); } }
   function openMenu() {
-    if (A.on) return; ui.hidden = false; ui.textContent = ''; A.panel = false;
+    if (A.on) return; ui.hidden = false; ui.textContent = ''; A.panel = false; ui.classList.remove('paneled');
     const box = el('div', 'arc-list'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Arcade');
     const h = el('h2', null, 'ARCADE'), x = el('button', 'arc-btn', '×'); x.style.marginTop = '0'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closeMenu); h.appendChild(x); box.appendChild(h);
     const v0 = globe.view, here = { id: null, lon: v0.lon, lat: v0.lat }, nx = nextStop(here);
@@ -3754,6 +3902,7 @@ function createArcade(globe, O) {
       const row = el('div', 'arc-row'), t = el('button', 'go trip'); t.appendChild(el('span', null, '✈ TRIP · nearest game: ' + nx.p.name)); t.appendChild(el('b', null, far(nx.km).toLowerCase()));
       t.addEventListener('click', function () { store.trip = true; saveStore(); flyOn(here); }); row.appendChild(t); box.appendChild(row);
     }
+    { const st = tally(), row = el('div', 'arc-row'), t = el('button', 'go'); t.appendChild(el('span', null, '🏆 MY TROPHIES')); t.appendChild(el('b', null, st.won.length + ' / ' + st.all)); t.addEventListener('click', openTrophies); row.appendChild(t); box.appendChild(row); }
     const begun = {}; Object.keys(store.places).forEach(function (id) { const pr = store.places[id]; if (pr && (pr.k > 1 || pr.done)) begun[id] = true; });
     const menu = arcMenu(ARC.places, begun, v0.lon, v0.lat, 24);
     menu.rows.forEach(function (r) {                   /* a place: how far it is, the stage that is due there, and its board */
@@ -3762,30 +3911,586 @@ function createArcade(globe, O) {
       b.addEventListener('click', function () { go(p); }); bd.setAttribute('aria-label', 'Board of ' + p.name); bd.addEventListener('click', function () { openBoard(pl); }); row.appendChild(b); row.appendChild(bd); box.appendChild(row);
     });
     if (menu.more) box.appendChild(el('p', 'arc-note', 'These are the places you have begun and the nearest to where the globe looks. ' + menu.more + ' more are farther away: the magnifier finds any of them by its name.'));
-    const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and the prize of the place with the last. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. The magnifier finds a place by its name and flies you there.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
+    const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and with the last the trophy of the place: every place has one of its own, and SHARE makes a card of your result for Instagram. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. The magnifier finds a place by its name and flies you there.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
     if (store.name) {                                /* another name: the lines already on the boards of this browser go with it */
       const ch = el('button', 'arc-btn', 'Change name'); ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
     }
     ui.appendChild(box); const first = box.querySelector('.go') || x; setTimeout(function () { first.focus(); }, 30);
   }
-  ui.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !A.on) { if (ui.querySelector('.arc-board')) closeBoard(); else closeMenu(); } });
+  function closePanel() { if (ui.querySelector('.arc-share')) closeShare(); else closeBoard(); }
+  ui.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !A.on) { if (ui.querySelector('.arc-share,.arc-board')) closePanel(); else closeMenu(); } });
 
   K.icons = ICON;                                    /* games2.js adds the coins of its games */
   const ARC = arcadeGames(K, A);
-  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, play: play, share: share, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, lib: ARC, drawCard: drawCard, flyOn: flyOn, flyTo: flyTo, cruise: cruise, trip: trip, giftsOf: giftsOf };
+  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, openShare: openShare, openTrophies: openTrophies, play: play, share: share, snap: snap, shots: shots, prizeOf: prizeOf, drawCabinet: drawCabinet, tally: tally, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, lib: ARC, drawCard: drawCard, flyOn: flyOn, flyTo: flyTo, cruise: cruise, trip: trip, giftsOf: giftsOf };
 }
+
+/* Climate Crisis Globe: the prize of a place. Whoever clears the last stage of a ladder wins the trophy of that place, and no two places have
+   the same one. A trophy is put together from parts: a body (a tower, a hall, a boat, a goose ...) with a face, something on its head,
+   something in its hands, something on its feet, and a plinth; the colours are the place's own. The list of which place has which parts
+   is made ahead (ARC_PRIZE_OF, in world.js) so that a trophy never changes once it has been won.
+   The pictures are drawn here, dot by dot; none is a copy of a logo, a mascot or a character. */
+const ARC_PZ = { W: 19, H: 20, BX: 3, BY: 5 };       /* the sheet: nineteen dots by twenty; the body stands in a box of thirteen by eleven */
+/* bodies: where the face goes (column and row of its upper left dot, in the box), then eleven rows of thirteen dots.
+   A the place's colour, B its shade, C its second colour; the other letters are fixed colours (ARC_PZ_INK). own: the body has eyes of its own */
+const ARC_PZ_BODY = {
+  tower1: [4, 3, '......A....../......A....../....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../....BBBBB..../.....AAA...../.....AAA...../.....AAA...../...BBBBBBB...'],
+  tower2: [4, 5, '......A....../......A....../.....ACA...../.....AAA...../....AAAAA..../....AAAAA..../....AAAAA..../...AAAAAAA.../...AAAAAAA.../...ACACACA.../..BBBBBBBBB..'],
+  tower3: [4, 6, '...A.....A.../...A.....A.../..AAA...AAA../..ACA...ACA../..AAACCCAAA../..ACA...ACA../..AAAAAAAAA../..AAAAAAAAA../..AAAAAAAAA../..AAAAAAAAA../.BBBBBBBBBBB.'],
+  tower4: [4, 4, '......A....../......A....../.....AAA...../.....ACA...../....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../..AAA...AAA../..AA.....AA../.BBB.....BBB.'],
+  tower5: [4, 5, '....BBBBB..../...BBBBBBB.../...AAAAAAA.../...AAwwwAA.../...AAwkwAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../..AAAAAAAAA../..BBBBBBBBB..'],
+  tower6: [4, 4, '.....yyy...../....kyyyk..../....BBBBB..../...AAAAAAA.../...AAAAAAA.../...wwwwwww.../...AAAAAAA.../...AAAAAAA.../..wwwwwwwww../..AAAAAAAAA../..BBBBBBBBB..'],
+  hall1: [4, 5, '......B....../.....BBB...../....BBBBB..../...BBBBBBB.../..BBBBBBBBB../..wAAAAAAAw../..wAAAAAAAw../..wAAAAAAAw../..wAAAAAAAw../.BBBBBBBBBBB./.CCCCCCCCCCC.'],
+  hall2: [4, 4, '............./.AAAAAAAAAAA./.AgAgAgAgAgA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AgAgAAAgAgA./.BBBBBBBBBBB./.BBBBBBBBBBB.'],
+  hall3: [4, 5, '............./....BBBBB..../..BBBBBBBBB../.BBBBBBBBBBB./.BBBBBBBBBBB./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AACAACAACAA./.BBBBBBBBBBB.'],
+  boat1: [4, 6, '............./............./......n....../......nCC..../......nC...../......n....../.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../..BBBBBBBBB../...BBBBBBB...'],
+  boat2: [4, 6, '......w....../.....ww....../....www....../...wwww....../..wwwww.C..../......n.CC.../.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../..BBBBBBBBB../...BBBBBBB...'],
+  boat3: [4, 6, '............./.......rr..../.......kk..../...wwwwwww.../...wgwgwgw.../..wwwwwwwww../.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../..BBBBBBBBB../...BBBBBBB...'],
+  stadium1: [4, 5, '............./............./..y.......y../..s.......s../.AAAAAAAAAAA./AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAeeeeeeeeeAA/.BBBBBBBBBBB./..BBBBBBBBB..'],
+  stadium2: [4, 5, '............./....BBBBB..../..BBBBBBBBB../.BBwBBwBBwBB./.AAAAAAAAAAA./AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/ACACACACACACA/BBBBBBBBBBBBB'],
+  bridge1: [4, 3, '............./............./.AAAAAAAAAAA./AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAA..AAA..AAA/AA....A....AA/BB....B....BB/BB....B....BB'],
+  bridge2: [4, 5, '..B.......B../..B.......B../..Bs.....sB../..B.s...s.B../..B..sss..B../AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/..B.......B../..B.......B..'],
+  plane1: [6, 4, '............./.....B......./.....BB....../..B..BBB...../..BB.AAAAAA../.AAAAAAAAAAAA/.AAAAAAAAAAAg/..AAAAAAAAAA./.....BBB...../.....BB....../.....B.......'],
+  dome1: [4, 6, '......y....../......B....../....BBBBB..../...BBBBBBB.../..BBBBBBBBB../..BBBBBBBBB../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.BBBBBBBBBBB.'],
+  dome2: [4, 3, '....AAAAA..../..AAAAAAAAA../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../....AAAAA..../.....BBB...../...BBBBBBB...'],
+  train1: [4, 4, '............./..AAAAAAAAA../.AAAAAAAAAAA./.AgggggggggA./.AgggggggggA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AyAAAAAAAyA./.BBBBBBBBBBB./..k.......k../.sssssssssss.'],
+  train2: [4, 4, '....s...s..../.....s.s...../......s....../.AAAAAAAAAAA./.AgAgAAAgAgA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.BBBBBBBBBBB./..kk.....kk../.............'],
+  arch1: [4, 1, '.BBBBBBBBBBB./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAA...AAAA./.AAA.....AAA./.AAA.....AAA./.AAA.....AAA./.BBB.....BBB.'],
+  arch2: [4, 2, 'B.B.......B.B/BBB.B.B.B.BBB/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAA.....AAAA/AAA.......AAA/AAA.......AAA/BBB.......BBB'],
+  gate: [4, 1, '............./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.BBB.....BBB./.AAA.....AAA./.AAA.....AAA./.AAA.....AAA./.BBB.....BBB.'],
+  stairs1: [6, 5, '............./.........AAAA/.........AAAA/......BBBAAAA/......AAAAAAA/...BBBAAAAAAA/...AAAAAAAAAA/BBBAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/BBBBBBBBBBBBB'],
+  stairs2: [4, 4, '............./.....AAA...../.....AAA...../....BBBBB..../...AAAAAAA.../...AAAAAAA.../..BBBBBBBBB../.AAAAAAAAAAA./.AAAAAAAAAAA./BBBBBBBBBBBBB/AAAAAAAAAAAAA'],
+  crossing1: [4, 1, '...kkkkkkk.../...kAAAAAk.../...kAAAAAk.../...kAAAAAk.../...kAAAAAk.../...kAAAAAk.../...kkkkkkk.../......s....../......s....../ww.ww.ww.ww.w/ww.ww.ww.ww.w'],
+  grid1: [4, 3, '.AAAsAAAsAAA./.AAAsAAAsAAA./.sssssssssss./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.sssssssssss./.AAAsAAAsAAA./.AAAsAAAsAAA./.BBBBBBBBBBB.'],
+  plant1: [4, 2, '............./.kkkkkkkkkkk./.kAAAAAAAAAk./.kAAAAAAAAAk./.kAAAAAAAAAk./.kAAAAAAAAAk./.kAAAAAAAAAk./.kkkkkkkkkkk./......s....../.....sss...../...BBBBBBB...'],
+  plant2: [4, 6, '......w....../......w....../......w....../.w...www...w./..ww.wkw.ww../....wwwww..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../..BBBBBBBBB..'],
+  ring1: [4, 6, '...AAAAAAA.../.AAAAAAAAAAA./.AAAA...AAAA./AAAA.....AAAA/AAAA.....AAAA/AAAAA...AAAAA/AAAAAAAAAAAAA/.AAAAAAAAAAA./.AAAAAAAAAAA./...AAAAAAA.../.....BBB.....'],
+  campus1: [4, 5, '......B....../.....BBB...../....BwwwB..../....BwkwB..../..BBBBBBBBB../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.ACAAAAAAACA./.BBBBBBBBBBB.'],
+  campus2: [5, 5, '............./.AAAAA......./.AgAgA......./.AAAAA......./.AgAgABBBBBB./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AgAAAAAAAgA./.BBBBBBBBBBB.'],
+  campus3: [4, 5, '..B.......B../..B.......B../.BBB.....BBB./.AAA.BBB.AAA./.AAABBBBBAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.ACAAAAAAACA./.BBBBBBBBBBB.'],
+  campus4: [4, 6, '............./.....ggg...../....ggggg..../...ggggggg.../...ggkgggg.../..BBBBBBBBB../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.BBBBBBBBBBB.'],
+  campus5: [4, 4, '.......C...../.......CC..../.......s...../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AgAgAgAgAgA./.AAAAAAAAAAA./.BBBBBBBBBBB.'],
+  cube: [4, 4, '............./..BBBBBBBBBB./.BBBBBBBBBBB./.AAAAAAAAAAB./.AAAAAAAAAAB./.AAAAAAAAAAB./.AAAAAAAAAAB./.AAAAAAAAAAB./.AAAAAAAAAAB./.ACACACACAAB./.BBBBBBBBBB..'],
+  pencil: [4, 4, '......k....../.....nkn...../....nnnnn..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...sssssss.../...ppppppp...'],
+  book: [3, 3, '............./.AAAAAAACAA../.AAAAAAACAAw./.AAAAAAACAAw./.AAAAAAAAAAw./.AAAAAAAAAAw./.AAAAAAAAAAw./.AAAAAAAAAAw./.AAAAAAAAAAw./.AAAAAAAAAAw./.BBBBBBBBBBw.'],
+  bulb: [4, 2, '....AAAAA..../..AAAAAAAAA../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../...AAAAAAA.../....sssss..../....sssss..../.....sss.....'],
+  calc: [4, 4, '.kkkkkkkkkkk./.kgggggggggk./.kgggggggggk./.kkkkkkkkkkk./.kAAAAAAAAAk./.kAAAAAAAAAk./.kAAAAAAAAAk./.kAAAAAAAAAk./.kAAAAAAAAAk./.kACACACACAk./.kkkkkkkkkkk.'],
+  owl: [4, 3, '..A.......A../.AAA.....AAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AABBBBBBBAA./.AABBBBBBBAA./..AABBBBBAA../...oo...oo...'],
+  flask: [4, 6, '....wwwww..../.....www...../.....www...../.....www...../....wAAAw..../...wAAAAAw.../..wAAAAAAAw../.wAAAAAAAAAw./.wAAAAAAAAAw./.wAAAAAAAAAw./..wwwwwwwww..'],
+  drum: [4, 4, '..n.......n../...n.....n.../.BBBBBBBBBBB./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.BBBBBBBBBBB./..s.......s..'],
+  goose: [3, 1, '...AAAAA...../..AAAAAAAoo../..AAAAAAAo.../..AAAAAAA..../...AAAAA...../....AAA....../...AAAAAAAA../..AAAAAAAAAA./..AAAAAAAAAA./...AAAAAAAA../....o...o....'],
+  electron: [4, 3, '....u...u..../..u.......u../...AAAAAAA.../.uAAAAAAAAAu./..AAAAAAAAA../..AAAAAAAAA../.uAAAAAAAAAu./...AAAAAAA.../..u.......u../....u...u..../.............'],
+  brush: [4, 3, '.....nnn...../.....nnn...../....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...sssssss.../....kkkkk..../.....kkk...../......k......'],
+  sneaker: [4, 5, '............./............./...AAAA....../...AAAAA...../...AAAAAw..../...AAAAAAw.../..AAAAAAAAAA./.AAAAAAAAAAAA/.AAAAAAAAAAAA/.wwwwwwwwwwww/.kkkkkkkkkkkk'],
+  battery: [4, 3, '....sssss..../..kkkkkkkkk../..kAAAAAAAk../..kAAAAAAAk../..kAAAAAAAk../..kAAAAAAAk../..kAAAAAAAk../..kAAAAAAAk../..kyyyyyyyk../..kyyyyyyyk../..kkkkkkkkk..'],
+  pot: [4, 5, '...e..e..e.../..eee.e.eee../...eeeeeee.../....eeeee..../..AAAAAAAAA../..AAAAAAAAA../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../....AAAAA..../....BBBBB....'],
+  fibre: [3, 4, '.........y.../........yyy../.........y.../..AAAAAAAs.../.AAAAAAAAA.../.AAAAAAAAAA../.AAAAAAAAAA../.AAAAAAAAAA../.AAAAAAAAAA../..AAAAAAAA.../...BBBBBB....'],
+  cap: [4, 6, '............./......k....../....kkkkk..../..kkkkkkkkk../kkkkkkkkkkkkk/..kkkkkkkkky./...AAAAAAA.y./...AAAAAAA.y./...AAAAAAA.yy/...AAAAAAA.../....BBBBB....'],
+  salmon: [7, 4, '............./............./......BBB..../B...AAAAAAA../BB.AAAAAAAAA./BBAAAAAAAAAAA/BBAAAAAAAAAAA/BB.AAAAAAAAA./B...AAAAAAA../......BB...../.............'],
+  fish: [7, 3, '............./.....BBBB..../B..AAAAAAAA../BB.AAAAAAAAA./BBAAAAAAAAAAA/BBAAAAAAAAAAA/BBAAAAAAAAAAA/BB.AAAAAAAAA./B..AAAAAAAA../.....BBB...../.............'],
+  frog: [4, 3, '..AAA...AAA../.AAAAA.AAAAA./.AAAAAAAAAAA./AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/.AAAAAAAAAAA./AAA.AAAAA.AAA/AA...AAA...AA/.............'],
+  bat: [4, 2, '.A.........A./AAA.A...A.AAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/A.AAAAAAAAA.A/A..AAAAAAA..A/...AAAAAAA.../....AAAAA..../.....A.A...../............./.............'],
+  snake: [2, 1, '..AAAAA....../.AAAAAAA...../.AAAAAAA...../.AAAAAAAr..../..AAAAA....../...AAA......./..AAAAAAAAA../.AAAAAAAAAAA./.AAACCCCCAAA./..AAAAAAAAA../.............'],
+  doll: [4, 1, '....AAAAA..../...AwwwwwA.../...AwwwwwA.../...AwwwwwA.../...AAwwwAA.../..AAAAAAAAA../.AAAACCCAAAA./.AAACCCCCAAA./.AAAACCCAAAA./.AAAAAAAAAAA./..BBBBBBBBB..'],
+  sushi: [4, 6, '............./............./............./..AAAAAAAAA../.AAwAAwAAwAA./.AAAAAAAAAAA./.wwwwwwwwwww./.wwwwwwwwwww./.wwwwwwwwwww./.wwwwwwwwwww./..wwwwwwwww..'],
+  ball: [4, 3, '....AAAAA..../..AAAkkAAAA../.AAAAkkAAAAA./.AAAAAAAAAAA./kkAAAAAAAAAkk/kkAAAAAAAAAkk/.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAkkAAA../....AAkkA..../.............'],
+  duck: [3, 1, '...AAAAA...../..AAAAAAA..../..AAAAAAAoo../..AAAAAAAo.../...AAAAA...../.A.AAAAAAAA../.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../...AAAAAAA.../.............'],
+  wheel: [4, 2, '....sssss..../..ssAAAAAss../.sAAAAAAAAAs./.sAAAAAAAAAs./sAAAAAAAAAAAs/sAAAAAAAAAAAs/sAAAAAAAAAAAs/.sAAAAAAAAAs./.sAAAAAAAAAs./..ssAAAAAss../....sssss....'],
+  poolball: [4, 6, '....AAAAA..../..AAAAAAAAA../.AAAAwwwAAAA./.AAAwwwwwAAA./AAAAwwwwwAAAA/AAAAAwwwAAAAA/AAAAAAAAAAAAA/.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../....AAAAA....'],
+  card: [4, 3, '.AAAAAAAAAAA./.ACAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAACA./.AAAAAAAAAAA.'],
+  ramen: [4, 4, '............./...n.....n.../...n.....n.../..yyyyyyyyy../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../...AAAAAAA.../....BBBBB..../.............'],
+  maple: [4, 3, '......A....../..A..AAA..A../..AA.AAA.AA../AAAAAAAAAAAAA/.AAAAAAAAAAA./..AAAAAAAAA../.AAAAAAAAAAA./...AAAAAAA.../......n....../......n....../.............'],
+  satellite: [4, 3, '............./......s....../......s....../uuu.AAAAA.uuu/uuuAAAAAAAuuu/uuuAAAAAAAuuu/uuuAAAAAAAuuu/uuu.AAAAA.uuu/......s....../.....sss...../.............'],
+  rocket: [4, 3, '......A....../.....AAA...../....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../..BAAAAAAAB../.BBAAAAAAABB./.BB.ooooo.BB./.....yyy.....'],
+  tiger: [4, 4, '.AA.......AA./.AAA.....AAA./.AAAAAAAAAAA./AAkAAAAAAAkAA/AAAAAAAAAAAAA/AAkAwwwwwAkAA/AAAAwwwwwAAAA/.AAAwwwwwAAA./..AAAAAAAAA../...AAAAAAA.../.............'],
+  lion: [4, 3, '..BBBBBBBBB../.BBBBBBBBBBB./BBBAAAAAAABBB/BBAAAAAAAAABB/BBAAAAAAAAABB/BBAAAAAAAAABB/BBAAAAAAAAABB/BBBAAAAAAABBB/.BBBBBBBBBBB./..BBBBBBBBB../.............'],
+  bird: [4, 1, '....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAAoo./...AAAAAAAo../B..AAAAAAA..B/BB.AAAAAAA.BB/BBBAAAAAAABBB/.BBAAAAAAABB./...AAAAAAA.../....o...o....']
+};
+/* fixed colours */
+const ARC_PZ_INK = { w: '#f8f6ee', k: '#1c2233', g: '#9fd8f0', y: '#ffd84d', r: '#ff5d5d', n: '#8a5a2b', e: '#3fbf5f', s: '#9aa7bb', o: '#ff9f43', p: '#ff9ecb', u: '#4d9bff', v: '#7a5cff', G: '#ffd84d', D: '#c9971c', P: '#fff6c9', S: '#dfe6f0', T: '#8d99ad', Q: '#ffffff', Z: '#e0a36b', Y: '#9a5f2c', X: '#ffe3c4' };
+/* the colours a place can have: its own, and its second */
+const ARC_PZ_MAIN = ['#8ecae6', '#9be7c4', '#ffb38a', '#ffe066', '#ff9ecb', '#c7a6ff', '#ff8f7b', '#e9c46a', '#5ad1e6', '#b8e986', '#f4a6b7', '#d6ecff', '#6fd6a3', '#ffc857', '#a9c1ff', '#f2efe4'];
+const ARC_PZ_ACC = ['#ff5d5d', '#4d7cff', '#2fbf71', '#ffd84d', '#b98cff', '#ff8a3d'];
+/* faces: five dots by four. k is ink, the other letters fixed colours; an empty face (none) leaves the body as it is */
+const ARC_PZ_FACE = {
+  smile: ['k...k', '.....', 'k...k', '.kkk.'], grin: ['k...k', '.....', 'kkkkk', '.rrr.'], sleepy: ['.....', 'kk.kk', '.....', '..k..'], wow: ['k...k', '.....', '.kkk.', '.kkk.'],
+  cool: ['.....', '.....', '.....', '..kkk'], dizzy: ['kk.kk', 'kk.kk', '.....', 'k.k.k'], tired: ['k...k', 'v...v', '.....', '.kkk.'], worry: ['k...k', '.....', '.kkk.', 'k...k'],
+  wink: ['k..kk', '.....', 'k...k', '.kkk.'], brave: ['kk.kk', 'k...k', '.....', '.kkk.'], tongue: ['k...k', '.....', 'k...k', '.krk.'], cold: ['k...k', '..r..', '.kkk.', 'k...k']
+};
+/* things for the head: rows, and how many of them sit inside the body (0: the last row lies on the body's top row) */
+const ARC_PZ_HAT = {
+  helmet: [0, '..rrr..', '.rrrrr.', 'rrrwrrr'], fedora: [0, '..nnn..', '..nnn..', '..kkk..', 'nnnnnnn'], cone: [0, '...y...', '...r...', '..rwr..', '..wrw..', '.rwrwr.'],
+  nightcap: [0, '......uuw', '....uuuu.', '..uuuuu..', '.uuuuuuu.'], straw: [0, '...yyy...', '..yyyyy..', '..nnnnn..', 'yyyyyyyyy'], toque: [0, '.wwwww.', 'wwwwwww', 'wwwwwww', '.wwwww.', '.sssss.'],
+  phones: [2, '.kkkkkkk.', 'k.......k', 'r.......r', 'r.......r'], bubble: [2, '..ggggg..', '.g.....g.', 'g.......g', 'g.......g'], mortar: [0, '....k....', 'kkkkkkkkk', '.kkkkkkky', '..kkkkk.y'],
+  bucket: [0, '..eeeee..', '.eeeeeee.', 'eeeeeeeee'], canopy: [0, '..CCCCC..', '.CCwCCwC.', 'CCCCCCCCC', '....k....', '....k....'], crown: [0, 'y.y.y.y', 'yyyyyyy', 'yryryry'], leaf: [0, '...e...', '..ee...', '...e...']
+};
+/* things over the eyes: two rows of seven dots, laid one dot to the left of the face */
+const ARC_PZ_EYES = { shades: ['kkkkkkk', '.kk.kk.'], glasses: ['sksssks', '.......'], mask: ['rwrrrwr', '.......'], snorkel: ['gkgggkg', '.......'] };
+/* things in the hand: rows of four dots, set beside the body */
+const ARC_PZ_PROP = {
+  lens: ['.kk.', 'kggk', 'kggk', '.kk.', 'n...'], balloon: ['.rr.', 'rrrr', 'rrrr', '.rr.', '..s.', '.s..'], rubberduck: ['.yy.', 'yyyo', '.yy.', 'yyyy'], dumbbell: ['k..k', 'kkkk', 'k..k'],
+  map: ['wwww', 'wrew', 'wewr', 'wwww'], can: ['s...', '.sss', '.sss', '.sss'], ladle: ['.s..', '.s..', '.s..', 'sss.', 'sss.'], star: ['.y..', 'yyy.', '.y..'], study: ['uuuu', 'uwwu', 'uwwu', 'uuuu'],
+  coffee: ['.s.s', '....', 'wwww', 'wwwn', 'wwww'], tag: ['nwww', '.wrw', '.www'], stick: ['n...', 'n...', 'n...', 'n...', 'n...', 'n...'], spark: ['y..y', '.y..', 'y.y.'], drops: ['u...', '..u.', 'u...'],
+  zed: ['www.', '.w..', 'www.'], thermo: ['w...', 'w...', 'r...', 'r...'], pack: ['nnn.', 'nyn.', 'nnn.', 'nnn.'], flag: ['Cww.', 'CCw.', 'n...', 'n...'], medal: ['.u..', 'yyy.', 'yyy.'], bubbles: ['.g..', 'g.g.', '.g..', '...g']
+};
+/* an outfit: what goes on the head, over the eyes, on the face, round the neck or the middle, in the right hand, in the left, on the feet, behind */
+const ARC_PZ_FIT = {
+  rainy: { hat: 'canopy', face: 'worry', neck: 1 }, skater: { hat: 'helmet', face: 'grin', feet: 'skates' }, detective: { hat: 'fedora', face: 'wink', right: 'lens' }, party: { hat: 'cone', face: 'grin', right: 'balloon' },
+  hero: { eyes: 'mask', face: 'brave', back: 'cape' }, vacation: { eyes: 'shades', face: 'cool', ring: 1 }, bath: { eyes: 'snorkel', face: 'smile', right: 'rubberduck', left: 'bubbles' }, gym: { band: 1, face: 'brave', right: 'dumbbell' },
+  sleepy: { hat: 'nightcap', face: 'sleepy', feet: 'slippers', right: 'zed' }, tourist: { hat: 'bucket', face: 'wow', right: 'map', left: 'pack' }, gardener: { hat: 'straw', face: 'smile', right: 'can' }, hiphop: { hat: 'phones', face: 'cool', eyes: 'shades', feet: 'board' },
+  chef: { hat: 'toque', face: 'tongue', right: 'ladle' }, astronaut: { hat: 'bubble', face: 'wow', right: 'star' }, allnighter: { face: 'tired', right: 'coffee' }, exam: { eyes: 'glasses', face: 'worry', right: 'study' },
+  hiker: { hat: 'bucket', face: 'smile', right: 'stick', left: 'pack' }, ivy: { face: 'smile', coat: 'ivy' }, hoarse: { face: 'tongue', left: 'drops', right: 'drops' }, labcoat: { eyes: 'glasses', face: 'smile', coat: 'lab' },
+  dizzy: { face: 'dizzy', right: 'spark' }, dozing: { hat: 'nightcap', face: 'sleepy', right: 'zed' }, spent: { face: 'tired', left: 'drops' }, charged: { face: 'wow', left: 'spark', right: 'spark' },
+  cold: { face: 'cold', neck: 1, right: 'thermo' }, shades: { eyes: 'shades', face: 'cool' }, halfprice: { face: 'grin', right: 'tag' }, umbrella: { hat: 'canopy', face: 'smile' },
+  scholar: { hat: 'mortar', face: 'smile' }, reader: { eyes: 'glasses', face: 'smile', right: 'study' }, scarf: { face: 'smile', neck: 1 }, champ: { hat: 'crown', face: 'grin', right: 'medal' },
+  plain: { face: 'smile' }, flagged: { face: 'grin', right: 'flag' }, leafy: { hat: 'leaf', face: 'smile' }
+};
+function arcPzShade(hex, k) { const n = parseInt(hex.slice(1), 16), f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); }; return '#' + ((1 << 24) | (f(n >> 16) << 16) | (f(n >> 8 & 255) << 8) | f(n & 255)).toString(16).slice(1); }
+/* a trophy from its parts. spec: body.outfit.main.second.plinth (plinth: g gold, s silver, b bronze); name is what the trophy is called */
+function arcPrize(spec, name) {
+  const f = String(spec).split('.'), B = ARC_PZ_BODY[f[0]] || ARC_PZ_BODY.cube, fit = ARC_PZ_FIT[f[1]] || ARC_PZ_FIT.plain, W = ARC_PZ.W, H = ARC_PZ.H, BX = ARC_PZ.BX, BY = ARC_PZ.BY;
+  const main = ARC_PZ_MAIN[(+f[2] || 0) % ARC_PZ_MAIN.length], acc = ARC_PZ_ACC[(+f[3] || 0) % ARC_PZ_ACC.length], col = Object.assign({ A: main, B: arcPzShade(main, 0.72), C: acc }, ARC_PZ_INK);
+  const g = []; for (let y = 0; y < H; y++) { g.push([]); for (let x = 0; x < W; x++) g[y].push(null); }
+  const put = function (x, y, c) { if (x >= 0 && y >= 0 && x < W && y < H && c && c !== '.') g[y][x] = col[c] || c; };
+  const rows = B[2].split('/'), fx = B[0], fy = B[1], span = function (r) { const s = rows[r] || ''; let a = -1, b = -1; for (let i = 0; i < s.length; i++) if (s[i] !== '.') { if (a < 0) a = i; b = i; } return a < 0 ? null : [a, b]; };
+  let top = 0; while (top < 10 && !span(top)) top++; const ts = span(top), hx = Math.round((ts[0] + ts[1]) / 2), foot = span(10) ? 10 : span(9) ? 9 : 8, fs = span(foot);
+  const stamp = function (part, x0, y0) { part.forEach(function (row, r) { for (let i = 0; i < row.length; i++) put(x0 + i, y0 + r, row[i]); }); };
+  /* behind the body: a cape that widens downward */
+  if (fit.back === 'cape') for (let r = fy + 2; r <= foot; r++) { const s = span(r) || fs, k = 1 + Math.floor((r - fy - 2) / 3); for (let x = s[0] - k; x <= s[1] + k; x++) put(BX + x, BY + r, 'r'); }
+  rows.forEach(function (row, r) { for (let i = 0; i < 13; i++) put(BX + i, BY + r, row[i]); });
+  /* a coat over the lower body: a white one with buttons, or a striped one */
+  if (fit.coat) for (let r = fy + 4; r <= foot; r++) { const s = span(r); if (!s) continue; for (let x = s[0]; x <= s[1]; x++) if (rows[r][x] !== '.') put(BX + x, BY + r, fit.coat === 'lab' ? (x === hx ? 'k' : 'w') : ((r - fy) % 2 ? 'e' : 'w')); }
+  if (fit.ring) for (let r = Math.min(foot - 1, fy + 5); r <= Math.min(foot, fy + 6); r++) { const s = span(r) || fs; for (let x = s[0] - 1; x <= s[1] + 1; x++) put(BX + x, BY + r, Math.floor((x + 40) / 2) % 2 ? 'r' : 'w'); }
+  if (fit.neck) { const r = Math.min(foot, fy + 4), s = span(r) || fs; for (let x = s[0]; x <= s[1]; x++) if (rows[r][x] !== '.') put(BX + x, BY + r, 'C'); put(BX + s[0] + 1, BY + r + 1, 'C'); put(BX + s[0] + 1, BY + r + 2, 'C'); }
+  if (fit.band) { const r = Math.max(top, fy - 1), s = span(r) || ts; for (let x = s[0]; x <= s[1]; x++) if (rows[r][x] !== '.') put(BX + x, BY + r, 'r'); put(BX + s[1] + 1, BY + r, 'r'); put(BX + s[1] + 2, BY + r + 1, 'r'); }
+  const face = ARC_PZ_FACE[fit.face] || ARC_PZ_FACE.smile; stamp(face, BX + fx, BY + fy);
+  if (fit.eyes) stamp(ARC_PZ_EYES[fit.eyes], BX + fx - 1, BY + fy);
+  if (fit.eyes === 'snorkel') { put(BX + fx + 6, BY + fy - 1, 'o'); put(BX + fx + 6, BY + fy - 2, 'o'); put(BX + fx + 6, BY + fy - 3, 'o'); put(BX + fx + 7, BY + fy - 3, 'o'); }
+  if (fit.hat) { const h = ARC_PZ_HAT[fit.hat], hr = h.slice(1), w = hr[0].length; stamp(hr, BX + hx - Math.floor(w / 2), BY + top + h[0] - hr.length + 1); }
+  const hand = function (name, right) { const p = ARC_PZ_PROP[name]; if (!p) return; const r = Math.min(foot, fy + 2), s = span(r) || fs, y0 = BY + r - Math.floor(p.length / 2); let x0 = right ? BX + s[1] + 1 : BX + s[0] - 4; x0 = Math.max(0, Math.min(W - 4, x0)); stamp(right ? p : p.map(function (q) { return q.split('').reverse().join(''); }), x0, y0); };
+  if (fit.right) hand(fit.right, true); if (fit.left) hand(fit.left, false);
+  /* the plinth, three rows: gold for a capital, silver for a university, bronze for the other places */
+  const P = f[4] === 's' ? ['S', 'T', 'Q'] : f[4] === 'b' ? ['Z', 'Y', 'X'] : ['G', 'D', 'P'];
+  for (let x = 5; x <= 13; x++) put(x, 17, P[0]); for (let x = 4; x <= 14; x++) put(x, 18, x >= 7 && x <= 11 ? P[2] : P[0]); for (let x = 3; x <= 15; x++) put(x, 19, P[1]);
+  const fy0 = BY + foot + 1, fa = BX + fs[0], fb = BX + fs[1];
+  if (fit.feet === 'skates') { put(fa, fy0, 'r'); put(fa + 1, fy0, 'r'); put(fb - 1, fy0, 'r'); put(fb, fy0, 'r'); put(fa, fy0 + 1, 'k'); put(fa + 1, fy0 + 1, 'k'); put(fb - 1, fy0 + 1, 'k'); put(fb, fy0 + 1, 'k'); }
+  else if (fit.feet === 'slippers') { for (let i = 0; i < 3; i++) { put(fa + i, fy0, 'p'); put(fb - i, fy0, 'p'); } }
+  else if (fit.feet === 'board') { for (let x = fa - 1; x <= fb + 1; x++) put(x, fy0, 'n'); put(fa, fy0 + 1, 'k'); put(fa + 1, fy0 + 1, 'k'); put(fb - 1, fy0 + 1, 'k'); put(fb, fy0 + 1, 'k'); }
+  /* to rows of letters and a table of colours, as the other pictures of the arcade are kept */
+  const pal = {}, key = {}, abc = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; let n = 0;
+  const out = g.map(function (row) { return row.map(function (c) { if (!c) return '.'; if (!key[c]) { key[c] = abc[n++]; pal[key[c]] = c; } return key[c]; }).join(''); });
+  return { name: name || 'TROPHY', rows: out, pal: pal, spec: String(spec) };
+}
+/* the trophy of a place of the list: ARC_PRIZE_OF says which parts and what it is called */
+const ARC_PZ_MADE = {};
+function arcPrizeOf(pid) {
+  if (ARC_PZ_MADE[pid]) return ARC_PZ_MADE[pid]; const e = typeof ARC_PRIZE_OF !== 'undefined' ? ARC_PRIZE_OF[pid] : null; if (!e) return null;
+  const i = e.indexOf('|'); return (ARC_PZ_MADE[pid] = arcPrize(e.slice(0, i), e.slice(i + 1)));
+}
+
+/* Climate Crisis Globe: which trophy each place of the list has: body.outfit.colour.second colour.plinth | what it is called (prizes.js draws it).
+   Made by a program from the research list, so that no two places have the same picture or the same name: do not edit by hand.
+   Plinth: g a capital (gold), s a university (silver), b the other places (bronze). */
+const ARC_PRIZE_OF = {
+  "x-kr-seoul-city-hall": "hall2.rainy.9.0.b|SEOUL CITY HALL IN THE RAIN",
+  "x-kr-national-museum-of-korea": "hall1.skater.8.3.b|ROLLER DISCO NATIONAL MUSEUM OF KOREA",
+  "x-au-sydney-opera-house": "hall3.detective.6.1.b|DETECTIVE SYDNEY OPERA HOUSE",
+  "x-us-sphere": "dome2.bath.14.1.b|SPHERE AT BATH TIME",
+  "x-kr-naro-space-center": "rocket.gym.1.0.b|NARO SPACE CENTER AT THE GYM",
+  "x-us-kennedy-lc-39a": "rocket.sleepy.11.4.b|SLEEPY KENNEDY LC-39A",
+  "x-kz-baikonur-cosmodrome": "rocket.tourist.10.2.b|LOST TOURIST BAIKONUR COSMODROME",
+  "x-us-midtown-manhattan-grid": "grid1.gardener.0.2.b|GARDENING MIDTOWN MANHATTAN GRID",
+  "x-es-eixample-barcelona": "grid1.party.12.5.b|BIRTHDAY EIXAMPLE GRID",
+  "x-kr-incheon-international-airp": "plane1.hiphop.2.4.b|HIP-HOP INCHEON INTERNATIONAL AIRPORT",
+  "x-kr-gimpo-international-airpor": "plane1.chef.6.2.b|CHEF GIMPO INTERNATIONAL AIRPORT",
+  "x-jp-haneda-airport": "plane1.astronaut.7.0.b|HANEDA AIRPORT IN SPACE",
+  "x-ru-arbat-street": "doll.detective.6.3.b|DETECTIVE NESTING DOLL, ARBAT",
+  "x-ru-nevsky-prospekt": "doll.skater.14.0.b|ROLLER DISCO NESTING DOLL, NEVSKY",
+  "x-tv-funafuti-lagoon": "fish.vacation.8.3.b|THE BIG ONE ON VACATION, FUNAFUTI",
+  "x-jp-tsukiji-outer-market": "sushi.chef.2.0.b|CHEF NIGIRI, TSUKIJI",
+  "x-es-camp-nou": "ball.champ.15.3.b|CHAMPION BALL, CAMP NOU",
+  "x-ar-estadio-monumental": "ball.hero.11.1.b|SUPER BALL, EL MONUMENTAL",
+  "x-fr-stade-de-france": "ball.party.15.1.b|BIRTHDAY BALL, STADE DE FRANCE",
+  "x-kr-uos-haneul-pond": "fish.scholar.2.3.b|CARP IN A MORTARBOARD, UOS POND",
+  "x-kr-kaist-duck-pond": "duck.bath.3.1.b|DUCK AT BATH TIME, KAIST",
+  "x-kr-kaist-main-gate": "wheel.skater.3.0.b|ROLLER DISCO WHEEL, KAIST",
+  "x-kr-kaist-sports-complex": "poolball.shades.15.1.b|COOL CUE BALL, KAIST",
+  "x-kr-kaist-library": "book.vacation.4.1.s|TEXTBOOK ON VACATION, KAIST",
+  "x-kr-kaist-tae-wul-gwan": "card.hero.15.0.b|MASKED PLAYING CARD, KAIST",
+  "x-kr-kaist-satellite-center": "satellite.astronaut.11.3.b|SATELLITE IN SPACE, KAIST",
+  "x-kr-kaist-creative-learning": "calc.party.4.0.b|BIRTHDAY CALCULATOR, KAIST",
+  "x-kr-kaist-natural-science": "calc.allnighter.10.1.b|ALL-NIGHTER CALCULATOR, KAIST",
+  "x-ca-ubc-university-boulevard": "ramen.chef.15.0.b|CHEF RAMEN, UBC",
+  "x-ca-pacific-spirit-park": "maple.gardener.6.2.b|GARDENING MAPLE LEAF, UBC",
+  "u-kr-seoul-national-university": "book.astronaut.15.5.s|TEXTBOOK IN SPACE, SNU",
+  "u-kr-yonsei-university": "cube.bath.15.2.s|NUMBER CUBE AT BATH TIME, YONSEI",
+  "u-kr-korea-university": "flask.astronaut.13.5.s|FLASK IN SPACE, KOREA UNIV",
+  "u-kr-postech": "bulb.hiphop.0.3.s|HIP-HOP BRIGHT IDEA, POSTECH",
+  "u-kr-sungkyunkwan-university": "cube.bath.14.1.s|NUMBER CUBE AT BATH TIME, SKKU",
+  "u-kr-hanyang-university": "flask.gym.8.1.s|FLASK AT THE GYM, HANYANG",
+  "u-kr-unist": "book.astronaut.12.1.s|TEXTBOOK IN SPACE, UNIST",
+  "u-kr-kyung-hee-university": "calc.chef.3.3.s|CHEF CALCULATOR, KYUNG HEE",
+  "u-kr-gist": "bulb.party.14.0.s|BIRTHDAY BRIGHT IDEA, GIST",
+  "u-kr-university-of-seoul": "book.rainy.13.5.s|TEXTBOOK IN THE RAIN, UOS",
+  "u-us-mit": "cube.vacation.3.5.s|NUMBER CUBE ON VACATION, MIT",
+  "u-us-harvard-university": "bulb.gym.8.3.s|BRIGHT IDEA AT THE GYM, HARVARD",
+  "u-us-stanford-university": "owl.exam.2.4.s|NIGHT OWL IN EXAM WEEK, STANFORD",
+  "u-us-caltech": "bulb.party.8.5.s|BIRTHDAY BRIGHT IDEA, CALTECH",
+  "u-us-uc-berkeley": "campus5.sleepy.3.4.s|SLEEPY BERKELEY",
+  "u-us-princeton-university": "calc.hiphop.4.2.s|HIP-HOP CALCULATOR, PRINCETON",
+  "u-us-yale-university": "book.gym.10.1.s|TEXTBOOK AT THE GYM, YALE",
+  "u-us-columbia-university": "bulb.allnighter.3.5.s|ALL-NIGHTER BRIGHT IDEA, COLUMBIA",
+  "u-us-university-of-chicago": "owl.chef.14.1.s|CHEF NIGHT OWL, UCHICAGO",
+  "u-us-upenn": "owl.allnighter.15.0.s|ALL-NIGHTER NIGHT OWL, PENN",
+  "u-us-cornell-university": "calc.sleepy.7.0.s|SLEEPY CALCULATOR, CORNELL",
+  "u-us-johns-hopkins-university": "calc.allnighter.14.1.s|ALL-NIGHTER CALCULATOR, JOHNS HOPKINS",
+  "u-us-purdue-university": "owl.exam.6.1.s|NIGHT OWL IN EXAM WEEK, PURDUE",
+  "u-gb-university-of-oxford": "pencil.rainy.15.1.s|PENCIL IN THE RAIN, OXFORD",
+  "u-gb-university-of-cambridge": "owl.allnighter.6.5.s|ALL-NIGHTER NIGHT OWL, CAMBRIDGE",
+  "u-gb-imperial-college-london": "owl.sleepy.0.5.s|SLEEPY NIGHT OWL, IMPERIAL",
+  "u-gb-ucl": "campus3.bath.5.3.s|UCL AT BATH TIME",
+  "u-gb-university-of-edinburgh": "book.detective.10.3.s|DETECTIVE TEXTBOOK, EDINBURGH UNI",
+  "u-gb-lse": "flask.tourist.15.1.s|LOST TOURIST FLASK, LSE",
+  "u-gb-university-of-manchester": "calc.allnighter.14.3.s|ALL-NIGHTER CALCULATOR, MANCHESTER UNI",
+  "u-ca-ubc": "flask.vacation.3.3.s|FLASK ON VACATION, UBC",
+  "u-ca-university-of-toronto": "owl.sleepy.10.3.s|SLEEPY NIGHT OWL, U OF T",
+  "u-ca-mcgill-university": "book.astronaut.4.5.s|TEXTBOOK IN SPACE, MCGILL",
+  "u-ca-university-of-waterloo": "campus4.tourist.8.4.s|LOST TOURIST WATERLOO",
+  "u-cn-tsinghua-university": "cube.rainy.13.3.s|NUMBER CUBE IN THE RAIN, TSINGHUA",
+  "u-cn-peking-university": "owl.tourist.0.5.s|LOST TOURIST NIGHT OWL, PEKING UNI",
+  "u-cn-fudan-university": "pencil.gym.7.3.s|PENCIL AT THE GYM, FUDAN",
+  "u-cn-shanghai-jiao-tong": "pencil.detective.13.4.s|DETECTIVE PENCIL, SJTU",
+  "u-cn-zhejiang-university": "flask.gardener.7.1.s|GARDENING FLASK, ZJU",
+  "u-cn-ustc": "pencil.bath.11.1.s|PENCIL AT BATH TIME, USTC",
+  "u-hk-university-of-hong-kong": "cube.tourist.1.2.s|LOST TOURIST NUMBER CUBE, HKU",
+  "u-hk-hkust": "pencil.bath.7.2.s|PENCIL AT BATH TIME, HKUST",
+  "u-jp-university-of-tokyo": "pencil.party.14.0.s|BIRTHDAY PENCIL, UTOKYO",
+  "u-jp-kyoto-university": "book.astronaut.13.3.s|TEXTBOOK IN SPACE, KYOTO UNI",
+  "u-jp-osaka-university": "owl.astronaut.13.3.s|NIGHT OWL IN SPACE, OSAKA UNI",
+  "u-jp-tohoku-university": "flask.astronaut.4.1.s|FLASK IN SPACE, TOHOKU",
+  "u-jp-science-tokyo": "bulb.chef.13.4.s|CHEF BRIGHT IDEA, SCIENCE TOKYO",
+  "u-jp-waseda-university": "owl.allnighter.7.4.s|ALL-NIGHTER NIGHT OWL, WASEDA",
+  "u-sg-nus": "campus3.allnighter.11.1.s|ALL-NIGHTER NUS",
+  "u-sg-ntu": "owl.tourist.15.3.s|LOST TOURIST NIGHT OWL, NTU",
+  "u-in-iit-bombay": "owl.chef.15.1.s|CHEF NIGHT OWL, IIT BOMBAY",
+  "u-in-iisc": "calc.allnighter.3.5.s|ALL-NIGHTER CALCULATOR, IISC",
+  "u-in-iit-madras": "pencil.chef.15.5.s|CHEF PENCIL, IIT MADRAS",
+  "u-in-university-of-delhi": "pencil.tourist.4.2.s|LOST TOURIST PENCIL, DELHI UNI",
+  "u-au-university-of-melbourne": "bulb.gardener.2.1.s|GARDENING BRIGHT IDEA, MELBOURNE UNI",
+  "u-au-university-of-sydney": "pencil.sleepy.7.3.s|SLEEPY PENCIL, SYDNEY UNI",
+  "u-au-anu": "pencil.astronaut.11.3.s|PENCIL IN SPACE, ANU",
+  "u-au-unsw-sydney": "book.gym.0.3.s|TEXTBOOK AT THE GYM, UNSW",
+  "u-nz-university-of-auckland": "pencil.allnighter.4.2.s|ALL-NIGHTER PENCIL, AUCKLAND UNI",
+  "u-de-tu-munich": "bulb.chef.14.1.s|CHEF BRIGHT IDEA, TUM",
+  "u-de-lmu-munich": "owl.party.0.0.s|BIRTHDAY NIGHT OWL, LMU",
+  "u-de-heidelberg-university": "owl.detective.0.3.s|DETECTIVE NIGHT OWL, HEIDELBERG UNI",
+  "u-fr-sorbonne-university": "pencil.rainy.13.1.s|PENCIL IN THE RAIN, SORBONNE",
+  "u-fr-ecole-polytechnique": "flask.sleepy.5.3.s|SLEEPY FLASK, POLYTECHNIQUE",
+  "u-fr-ens-psl": "campus1.allnighter.7.4.s|ALL-NIGHTER ENS",
+  "u-ch-eth-zurich": "calc.hiphop.8.2.s|HIP-HOP CALCULATOR, ETH",
+  "u-ch-epfl": "owl.exam.3.4.s|NIGHT OWL IN EXAM WEEK, EPFL",
+  "u-nl-tu-delft": "owl.exam.4.2.s|NIGHT OWL IN EXAM WEEK, TU DELFT",
+  "u-nl-wageningen-university": "pencil.hiphop.9.0.s|HIP-HOP PENCIL, WAGENINGEN",
+  "u-be-ku-leuven": "flask.hiphop.10.0.s|HIP-HOP FLASK, KU LEUVEN",
+  "u-se-karolinska-institute": "book.exam.0.0.s|TEXTBOOK IN EXAM WEEK, KAROLINSKA",
+  "u-dk-university-of-copenhagen": "bulb.gardener.10.1.s|GARDENING BRIGHT IDEA, COPENHAGEN UNI",
+  "u-fi-aalto-university": "owl.rainy.0.4.s|NIGHT OWL IN THE RAIN, AALTO",
+  "u-no-ntnu": "pencil.detective.15.5.s|DETECTIVE PENCIL, NTNU",
+  "u-ie-trinity-college-dublin": "bulb.hiphop.1.1.s|HIP-HOP BRIGHT IDEA, TRINITY",
+  "u-it-university-of-bologna": "calc.bath.4.5.s|CALCULATOR AT BATH TIME, BOLOGNA UNI",
+  "u-it-politecnico-di-milano": "flask.allnighter.12.5.s|ALL-NIGHTER FLASK, POLIMI",
+  "u-es-university-of-salamanca": "cube.astronaut.5.0.s|NUMBER CUBE IN SPACE, SALAMANCA",
+  "u-es-university-of-barcelona": "grid1.sleepy.9.4.s|SLEEPY BARCELONA UNI",
+  "u-pt-university-of-coimbra": "owl.hiphop.9.4.s|HIP-HOP NIGHT OWL, COIMBRA",
+  "u-at-university-of-vienna": "owl.skater.14.2.s|ROLLER DISCO NIGHT OWL, VIENNA UNI",
+  "u-pl-jagiellonian-university": "book.gardener.2.5.s|GARDENING TEXTBOOK, JAGIELLONIAN",
+  "u-tr-bogazici-university": "bulb.hiphop.6.4.s|HIP-HOP BRIGHT IDEA, BOGAZICI",
+  "u-sa-kaust": "flask.skater.0.3.s|ROLLER DISCO FLASK, KAUST",
+  "u-eg-cairo-university": "book.party.3.3.s|BIRTHDAY TEXTBOOK, CAIRO UNI",
+  "u-za-university-of-cape-town": "bulb.bath.14.1.s|BRIGHT IDEA AT BATH TIME, UCT",
+  "u-za-witwatersrand": "flask.rainy.1.4.s|FLASK IN THE RAIN, WITS",
+  "u-ng-university-of-lagos": "bulb.hiphop.7.4.s|HIP-HOP BRIGHT IDEA, UNILAG",
+  "u-ke-university-of-nairobi": "cube.skater.3.2.s|ROLLER DISCO NUMBER CUBE, NAIROBI UNI",
+  "u-br-university-of-sao-paulo": "flask.vacation.13.4.s|FLASK ON VACATION, USP",
+  "u-mx-unam": "calc.astronaut.0.2.s|CALCULATOR IN SPACE, UNAM",
+  "u-ar-university-of-buenos-aires": "owl.gardener.15.5.s|GARDENING NIGHT OWL, UBA",
+  "u-cl-university-of-chile": "owl.astronaut.0.4.s|NIGHT OWL IN SPACE, U. DE CHILE",
+  "u-co-universidad-de-los-andes": "bulb.rainy.0.1.s|BRIGHT IDEA IN THE RAIN, LOS ANDES",
+  "u-pe-san-marcos": "owl.rainy.3.5.s|NIGHT OWL IN THE RAIN, SAN MARCOS",
+  "u-id-itb-bandung": "flask.hero.3.4.s|SUPER FLASK, ITB",
+  "u-vn-hanoi-univ-sci-tech": "cube.hiphop.6.0.s|HIP-HOP NUMBER CUBE, HUST",
+  "u-ph-up-diliman": "bulb.hiphop.8.2.s|HIP-HOP BRIGHT IDEA, UP DILIMAN",
+  "u-bd-university-of-dhaka": "cube.astronaut.0.0.s|NUMBER CUBE IN SPACE, DHAKA UNI",
+  "u-kr-uos-cheonnong-hall": "bird.scholar.13.3.s|HAWK IN A MORTARBOARD, UOS",
+  "u-kr-korea-tiger-statue": "tiger.champ.13.0.s|CHAMPION TIGER, KOREA UNIV",
+  "u-kr-yonsei-amphitheater": "bird.flagged.0.1.s|EAGLE WITH A FLAG, YONSEI",
+  "u-kr-hanyang-lion-statue": "lion.shades.7.1.s|LION IN SUNGLASSES, HANYANG",
+  "u-us-mit-killian-court": "dome1.reader.11.0.s|DOME WITH A TEXTBOOK, MIT",
+  "u-us-stanford-hoover-tower": "tower2.leafy.2.2.s|TOWER WITH A LEAF, STANFORD",
+  "u-us-berkeley-sather-tower": "tower5.allnighter.15.1.s|ALL-NIGHTER CLOCK TOWER, BERKELEY",
+  "u-jp-tokyo-akamon": "gate.scholar.6.3.s|RED GATE IN A MORTARBOARD, UTOKYO",
+  "u-gb-imperial-queens-tower": "tower5.exam.11.1.s|TOWER IN EXAM WEEK, IMPERIAL",
+  "u-jp-kyoto-clock-tower": "tower5.sleepy.7.0.s|SLEEPY CLOCK TOWER, KYOTO UNI",
+  "u-hk-hku-main-building": "tower5.chef.9.4.s|CHEF HKU",
+  "u-ca-ubc-ladner-clock-tower": "tower5.rainy.0.1.s|CLOCK TOWER IN THE RAIN, UBC",
+  "c-kr-n-seoul-tower": "tower1.rainy.9.0.g|N SEOUL TOWER IN THE RAIN",
+  "c-jp-shibuya-scramble-crossing": "crossing1.skater.2.4.g|ROLLER DISCO SHIBUYA SCRAMBLE CROSSING",
+  "c-cn-national-stadium": "stadium2.detective.12.2.g|DETECTIVE NATIONAL STADIUM",
+  "c-mn-blue-sky-tower": "tower2.party.14.5.g|BIRTHDAY BLUE SKY TOWER",
+  "c-vn-long-bien-bridge": "bridge1.hero.5.1.g|SUPER LONG BIEN BRIDGE",
+  "c-th-chao-phraya-river": "boat1.vacation.3.2.g|CHAO PHRAYA RIVER ON VACATION",
+  "c-kh-central-market": "dome1.bath.7.2.g|CENTRAL MARKET AT BATH TIME",
+  "c-la-wattay-international-airpor": "plane1.gym.11.2.g|WATTAY INTERNATIONAL AIRPORT AT THE GYM",
+  "c-my-petronas-twin-towers": "tower3.sleepy.9.1.g|SLEEPY PETRONAS TWIN TOWERS",
+  "c-sg-esplanade-theatres-on-the-b": "dome2.tourist.7.4.g|LOST TOURIST ESPLANADE - THEATRES ON THE BAY",
+  "c-id-gelora-bung-karno-stadium": "stadium1.gardener.5.3.g|GARDENING GELORA BUNG KARNO STADIUM",
+  "c-ph-national-museum-of-fine-art": "hall3.hiphop.2.5.g|HIP-HOP NATIONAL MUSEUM OF FINE ARTS",
+  "c-bn-kampong-ayer": "boat1.chef.0.0.g|CHEF KAMPONG AYER",
+  "c-tl-presidente-nicolau-lobato-i": "plane1.astronaut.7.0.g|PRESIDENTE NICOLAU LOBATO INTERNATIONAL AIRPORT IN SPACE",
+  "c-in-connaught-place": "ring1.rainy.6.1.g|CONNAUGHT PLACE IN THE RAIN",
+  "c-pk-islamabad-grid-sectors": "grid1.skater.13.5.g|ROLLER DISCO ISLAMABAD GRID SECTORS",
+  "c-bd-national-parliament-house": "hall2.detective.11.3.g|DETECTIVE NATIONAL PARLIAMENT HOUSE",
+  "c-lk-lotus-tower": "tower1.party.5.2.g|BIRTHDAY LOTUS TOWER",
+  "c-np-dharahara-tower": "tower5.hero.14.3.g|SUPER GHANTAGHAR CLOCK TOWER",
+  "c-bt-thimphu-traffic-police-boot": "crossing1.vacation.10.1.g|THIMPHU TRAFFIC POLICE BOOTH ON VACATION",
+  "c-mv-velana-international-airpor": "plane1.bath.1.0.g|VELANA INTERNATIONAL AIRPORT AT BATH TIME",
+  "c-kz-baiterek-tower": "tower1.gym.5.0.g|BAITEREK TOWER AT THE GYM",
+  "c-uz-tashkent-metro": "train1.sleepy.14.3.g|SLEEPY TASHKENT METRO",
+  "c-kg-bishkek-city-grid": "grid1.tourist.6.1.g|LOST TOURIST BISHKEK CITY GRID",
+  "c-tj-kokhi-navruz": "hall1.gardener.9.3.g|GARDENING KOKHI NAVRUZ",
+  "c-tm-ashgabat-olympic-stadium": "stadium1.hiphop.3.0.g|HIP-HOP ASHGABAT OLYMPIC STADIUM",
+  "c-ir-azadi-tower": "arch1.chef.10.3.g|CHEF AZADI TOWER",
+  "c-sa-kingdom-centre": "tower2.astronaut.0.3.g|KINGDOM CENTRE IN SPACE",
+  "c-ae-masdar-city": "plant1.rainy.4.5.g|MASDAR CITY IN THE RAIN",
+  "c-qa-national-museum-of-qatar": "hall3.skater.6.1.g|ROLLER DISCO NATIONAL MUSEUM OF QATAR",
+  "c-kw-kuwait-towers": "dome2.detective.0.3.g|DETECTIVE KUWAIT TOWERS",
+  "c-bh-bahrain-world-trade-center": "plant2.party.12.4.g|BIRTHDAY BAHRAIN WORLD TRADE CENTER",
+  "c-om-mutrah-corniche": "boat2.hero.1.0.g|SUPER MUTRAH CORNICHE",
+  "c-jo-roman-theatre": "stadium1.vacation.13.2.g|ROMAN THEATRE ON VACATION",
+  "c-lb-raouche-rocks": "arch1.bath.14.3.g|RAOUCHE ROCKS AT BATH TIME",
+  "c-tr-atakule-tower": "tower1.gym.0.5.g|ATAKULE TOWER AT THE GYM",
+  "c-ge-bridge-of-peace": "bridge1.sleepy.5.0.g|SLEEPY BRIDGE OF PEACE",
+  "c-am-yerevan-cascade": "stairs2.tourist.13.4.g|LOST TOURIST YEREVAN CASCADE",
+  "c-az-flame-towers": "tower3.gardener.8.2.g|GARDENING FLAME TOWERS",
+  "c-gb-tower-bridge": "bridge2.hiphop.12.2.g|HIP-HOP TOWER BRIDGE",
+  "c-fr-eiffel-tower": "tower4.chef.13.3.g|CHEF EIFFEL TOWER",
+  "c-de-brandenburg-gate": "arch1.astronaut.4.0.g|BRANDENBURG GATE IN SPACE",
+  "c-it-colosseum": "stadium1.rainy.1.1.g|COLOSSEUM IN THE RAIN",
+  "c-es-puerta-de-alcala": "arch1.skater.13.5.g|ROLLER DISCO PUERTA DE ALCALA",
+  "c-pt-tram-28-at-praca-do-comerci": "train2.detective.10.5.g|DETECTIVE TRAM 28 AT PRACA DO COMERCIO",
+  "c-nl-canal-ring": "boat1.party.7.1.g|BIRTHDAY CANAL RING",
+  "c-be-atomium": "dome2.hero.6.3.g|SUPER ATOMIUM",
+  "c-lu-adolphe-bridge": "bridge1.vacation.11.4.g|ADOLPHE BRIDGE ON VACATION",
+  "c-ch-zytglogge": "tower5.bath.5.3.g|ZYTGLOGGE AT BATH TIME",
+  "c-at-vienna-state-opera": "hall2.gym.9.4.g|VIENNA STATE OPERA AT THE GYM",
+  "c-ie-spire-of-dublin": "tower1.sleepy.10.1.g|SLEEPY SPIRE OF DUBLIN",
+  "c-dk-nyhavn": "boat2.tourist.9.4.g|LOST TOURIST NYHAVN",
+  "c-se-avicii-arena": "dome2.gardener.6.2.g|GARDENING AVICII ARENA",
+  "c-no-oslo-opera-house": "stairs1.hiphop.10.0.g|HIP-HOP OSLO OPERA HOUSE",
+  "c-fi-helsinki-central-station": "train2.chef.6.3.g|CHEF HELSINKI CENTRAL STATION",
+  "c-is-harpa-concert-hall": "hall2.astronaut.12.3.g|HARPA CONCERT HALL IN SPACE",
+  "c-pl-palace-of-culture-and-scien": "tower2.rainy.6.3.g|PALACE OF CULTURE AND SCIENCE IN THE RAIN",
+  "c-cz-charles-bridge": "bridge1.skater.12.3.g|ROLLER DISCO CHARLES BRIDGE",
+  "c-sk-ufo-bridge": "bridge2.detective.11.5.g|DETECTIVE UFO BRIDGE",
+  "c-hu-szechenyi-thermal-bath": "dome1.party.7.5.g|BIRTHDAY SZECHENYI THERMAL BATH",
+  "c-ro-palace-of-the-parliament": "hall1.hero.3.4.g|SUPER PALACE OF THE PARLIAMENT",
+  "c-bg-national-palace-of-culture": "hall2.vacation.0.0.g|NATIONAL PALACE OF CULTURE ON VACATION",
+  "c-gr-panathenaic-stadium": "stadium1.bath.11.5.g|PANATHENAIC STADIUM AT BATH TIME",
+  "c-hr-croatian-national-theatre": "hall3.gym.4.4.g|CROATIAN NATIONAL THEATRE AT THE GYM",
+  "c-si-dragon-bridge": "bridge1.sleepy.12.5.g|SLEEPY DRAGON BRIDGE",
+  "c-rs-avala-tower": "tower1.tourist.2.3.g|LOST TOURIST AVALA TOWER",
+  "c-ba-avaz-twist-tower": "tower2.gardener.14.0.g|GARDENING AVAZ TWIST TOWER",
+  "c-me-millennium-bridge": "bridge2.hiphop.6.5.g|HIP-HOP MILLENNIUM BRIDGE",
+  "c-mk-stone-bridge": "bridge1.chef.9.5.g|CHEF STONE BRIDGE",
+  "c-al-pyramid-of-tirana": "stairs2.astronaut.5.2.g|PYRAMID OF TIRANA IN SPACE",
+  "c-md-triumphal-arch": "arch1.rainy.12.3.g|TRIUMPHAL ARCH IN THE RAIN",
+  "c-ee-viru-gate": "arch2.skater.1.3.g|ROLLER DISCO VIRU GATE",
+  "c-lv-riga-central-market": "hall3.detective.6.4.g|DETECTIVE RIGA CENTRAL MARKET",
+  "c-lt-gediminas-tower": "tower5.party.6.1.g|BIRTHDAY GEDIMINAS' TOWER",
+  "c-mt-valletta-street-grid": "grid1.hero.14.2.g|SUPER VALLETTA STREET GRID",
+  "c-mc-port-hercule": "boat2.vacation.1.5.g|PORT HERCULE ON VACATION",
+  "c-ad-caldea": "tower4.bath.8.1.g|CALDEA AT BATH TIME",
+  "c-sm-guaita-tower": "tower5.gym.13.3.g|GUAITA TOWER AT THE GYM",
+  "c-li-kunstmuseum-liechtenstein": "hall2.sleepy.13.3.g|SLEEPY KUNSTMUSEUM LIECHTENSTEIN",
+  "c-eg-cairo-tower": "tower1.tourist.14.1.g|LOST TOURIST CAIRO TOWER",
+  "c-ma-bab-oudaia": "arch2.gardener.6.4.g|GARDENING BAB OUDAIA",
+  "c-dz-grande-poste-d-alger": "hall3.hiphop.15.1.g|HIP-HOP GRANDE POSTE D'ALGER",
+  "c-tn-bab-el-bhar": "arch1.chef.2.1.g|CHEF BAB EL BHAR",
+  "c-et-addis-ababa-light-rail": "train2.astronaut.2.0.g|ADDIS ABABA LIGHT RAIL IN SPACE",
+  "c-ke-kicc-tower": "tower2.rainy.10.2.g|KICC TOWER IN THE RAIN",
+  "c-tz-dodoma-airport": "plane1.skater.4.3.g|ROLLER DISCO DODOMA AIRPORT",
+  "c-ug-old-taxi-park": "crossing1.detective.3.4.g|DETECTIVE OLD TAXI PARK",
+  "c-rw-kigali-convention-centre": "dome1.party.2.3.g|BIRTHDAY KIGALI CONVENTION CENTRE",
+  "c-dj-port-of-djibouti": "boat3.hero.2.0.g|SUPER PORT OF DJIBOUTI",
+  "c-ng-aso-rock": "stairs2.vacation.7.0.g|ASO ROCK ON VACATION",
+  "c-gh-jamestown-lighthouse": "tower6.bath.15.1.g|JAMESTOWN LIGHTHOUSE AT BATH TIME",
+  "c-sn-soumbedioune-fishing-port": "boat1.gym.10.4.g|SOUMBEDIOUNE FISHING PORT AT THE GYM",
+  "c-mr-nouakchott-oumtounsy-intern": "plane1.sleepy.12.5.g|SLEEPY NOUAKCHOTT-OUMTOUNSY INTERNATIONAL AIRPORT",
+  "c-cv-dona-maria-pia-lighthouse": "tower6.tourist.0.4.g|LOST TOURIST DONA MARIA PIA LIGHTHOUSE",
+  "c-cm-yaounde-multipurpose-sports": "stadium1.gardener.10.3.g|GARDENING YAOUNDE MULTIPURPOSE SPORTS COMPLEX",
+  "c-cg-nabemba-tower": "tower2.hiphop.12.1.g|HIP-HOP NABEMBA TOWER",
+  "c-cd-limete-tower": "tower1.chef.9.3.g|CHEF LIMETE TOWER",
+  "c-ao-banco-nacional-de-angola-bu": "hall3.astronaut.15.0.g|BANCO NACIONAL DE ANGOLA BUILDING IN SPACE",
+  "c-zm-findeco-house": "tower2.rainy.6.5.g|FINDECO HOUSE IN THE RAIN",
+  "c-zw-eastgate-centre": "hall2.skater.9.0.g|ROLLER DISCO EASTGATE CENTRE",
+  "c-mz-maputo-central-railway-stat": "train1.detective.0.5.g|DETECTIVE MAPUTO CENTRAL RAILWAY STATION",
+  "c-bw-itowers": "tower3.party.13.4.g|BIRTHDAY ITOWERS",
+  "c-na-windhoek-railway-station": "train1.hero.15.2.g|SUPER WINDHOEK RAILWAY STATION",
+  "c-za-union-buildings": "hall3.vacation.5.0.g|UNION BUILDINGS ON VACATION",
+  "c-mg-soarano-station": "train1.bath.11.2.g|SOARANO STATION AT BATH TIME",
+  "c-mu-caudan-waterfront": "boat3.gym.14.3.g|CAUDAN WATERFRONT AT THE GYM",
+  "c-sc-sir-selwyn-selwyn-clarke-ma": "hall3.sleepy.1.2.g|SLEEPY SIR SELWYN SELWYN-CLARKE MARKET",
+  "c-ci-yamoussoukro-airport": "plane1.tourist.1.5.g|LOST TOURIST YAMOUSSOUKRO AIRPORT",
+  "c-ga-stade-d-angondje": "stadium2.gardener.6.4.g|GARDENING STADE D'ANGONDJE",
+  "c-mw-bingu-national-stadium": "stadium2.hiphop.4.0.g|HIP-HOP BINGU NATIONAL STADIUM",
+  "c-gn-palais-du-peuple": "hall1.chef.6.4.g|CHEF PALAIS DU PEUPLE",
+  "c-tg-hotel-2-fevrier": "tower2.astronaut.12.3.g|HOTEL 2 FEVRIER IN SPACE",
+  "c-gm-banjul-ferry-terminal": "boat3.rainy.9.2.g|BANJUL FERRY TERMINAL IN THE RAIN",
+  "c-us-national-air-and-space-muse": "hall1.skater.9.2.g|ROLLER DISCO NATIONAL AIR AND SPACE MUSEUM",
+  "c-ca-rideau-canal": "boat3.detective.4.0.g|DETECTIVE RIDEAU CANAL",
+  "c-mx-palacio-de-bellas-artes": "hall2.party.4.5.g|BIRTHDAY PALACIO DE BELLAS ARTES",
+  "c-gt-torre-del-reformador": "tower4.hero.4.0.g|SUPER TORRE DEL REFORMADOR",
+  "c-sv-estadio-cuscatlan": "stadium2.vacation.4.1.g|ESTADIO CUSCATLAN ON VACATION",
+  "c-hn-toncontin-international-air": "plane1.bath.3.0.g|TONCONTIN INTERNATIONAL AIRPORT AT BATH TIME",
+  "c-cr-national-theatre-of-costa-r": "hall1.gym.9.4.g|NATIONAL THEATRE OF COSTA RICA AT THE GYM",
+  "c-pa-panama-canal": "boat3.sleepy.15.1.g|SLEEPY PANAMA CANAL",
+  "c-cu-malecon": "crossing1.tourist.13.2.g|LOST TOURIST MALECON",
+  "c-jm-national-stadium": "stadium1.gardener.3.3.g|GARDENING NATIONAL STADIUM",
+  "c-do-obelisco-del-malecon": "tower5.hiphop.1.3.g|HIP-HOP OBELISCO DEL MALECON",
+  "c-bs-paradise-island-bridge": "bridge2.chef.8.4.g|CHEF PARADISE ISLAND BRIDGE",
+  "c-bb-chamberlain-bridge": "bridge1.astronaut.15.4.g|CHAMBERLAIN BRIDGE IN SPACE",
+  "c-tt-queen-s-park-savannah": "ring1.rainy.15.0.g|QUEEN'S PARK SAVANNAH IN THE RAIN",
+  "c-lc-george-f-l-charles-airport": "plane1.skater.5.3.g|ROLLER DISCO GEORGE F. L. CHARLES AIRPORT",
+  "c-gd-the-carenage": "boat3.detective.0.2.g|DETECTIVE THE CARENAGE",
+  "c-co-torre-colpatria": "tower2.party.0.1.g|BIRTHDAY TORRE COLPATRIA",
+  "c-ec-teleferiqo": "stairs1.hero.4.2.g|SUPER TELEFERIQO",
+  "c-pe-costa-verde-cliffs": "stairs1.vacation.14.3.g|COSTA VERDE CLIFFS ON VACATION",
+  "c-bo-mi-teleferico": "train2.bath.6.3.g|MI TELEFERICO AT BATH TIME",
+  "c-cl-gran-torre-costanera": "tower2.gym.4.2.g|GRAN TORRE COSTANERA AT THE GYM",
+  "c-ar-avenida-9-de-julio": "crossing1.sleepy.0.3.g|SLEEPY AVENIDA 9 DE JULIO",
+  "c-uy-estadio-centenario": "stadium1.tourist.3.0.g|LOST TOURIST ESTADIO CENTENARIO",
+  "c-py-estacion-central-del-ferroc": "train2.gardener.15.0.g|GARDENING ESTACION CENTRAL DEL FERROCARRIL",
+  "c-br-superquadras": "grid1.hiphop.8.0.g|HIP-HOP SUPERQUADRAS",
+  "c-gy-stabroek-market": "tower5.chef.9.2.g|CHEF STABROEK MARKET",
+  "c-sr-jules-wijdenbosch-bridge": "bridge2.astronaut.13.0.g|JULES WIJDENBOSCH BRIDGE IN SPACE",
+  "c-au-telstra-tower": "tower1.rainy.10.5.g|TELSTRA TOWER IN THE RAIN",
+  "c-nz-the-beehive": "dome1.skater.14.1.g|ROLLER DISCO THE BEEHIVE",
+  "c-fj-albert-park": "stadium1.detective.3.0.g|DETECTIVE ALBERT PARK",
+  "c-pg-jacksons-international-airp": "plane1.party.15.0.g|BIRTHDAY JACKSONS INTERNATIONAL AIRPORT",
+  "c-ki-bonriki-international-airpo": "plane1.hero.5.4.g|SUPER BONRIKI INTERNATIONAL AIRPORT",
+  "c-nr-nauru-international-airport": "plane1.vacation.8.3.g|NAURU INTERNATIONAL AIRPORT ON VACATION",
+  "c-tv-funafuti-international-airp": "plane1.bath.2.3.g|FUNAFUTI INTERNATIONAL AIRPORT AT BATH TIME",
+  "c-vu-port-vila-harbour": "boat2.gym.13.2.g|PORT VILA HARBOUR AT THE GYM",
+  "c-pw-palau-national-capitol": "dome1.sleepy.7.1.g|SLEEPY PALAU NATIONAL CAPITOL",
+  "c-mh-majuro-bridge": "bridge1.tourist.12.5.g|LOST TOURIST MAJURO BRIDGE",
+  "u-kr-seoul-national-u-ar": "gate.hiker.7.2.s|MAIN GATE IN HIKING GEAR",
+  "u-kr-yonsei-university-ra": "campus1.ivy.11.2.s|MAIN HALL IN AN IVY SWEATER",
+  "u-kr-korea-university-rh": "drum.hoarse.6.3.s|HOARSE CHEERING DRUM",
+  "u-kr-kaist-gr": "goose.labcoat.15.1.s|DR. GOOSE IN A LAB COAT",
+  "u-kr-postech-me": "electron.dizzy.8.0.s|DIZZY ELECTRON",
+  "u-kr-sungkyunkwan-university-fo": "brush.dozing.11.1.s|BRUSH DOZING AT THE EXAM",
+  "u-kr-hanyang-university-cl": "sneaker.spent.15.0.s|SNEAKER GIVING UP ON THE STAIRS",
+  "u-kr-unist-st": "battery.charged.9.3.s|OVERCHARGED BATTERY",
+  "u-kr-kyung-hee-university-ob": "pot.cold.2.0.s|HERB POT WITH A COLD",
+  "u-kr-gist-gr": "fibre.shades.14.4.s|OPTICAL FIBRE IN SUNGLASSES",
+  "u-kr-university-of-seoul-st": "cap.halfprice.3.0.s|HALF-PRICE MORTARBOARD",
+  "u-us-mit-gr": "campus4.bath.13.4.s|MIT AT BATH TIME",
+  "u-us-harvard-university-ra": "campus1.astronaut.4.1.s|HARVARD IN SPACE",
+  "u-us-stanford-university-st": "campus2.rainy.9.1.s|STANFORD IN THE RAIN",
+  "u-us-caltech-fo": "campus3.gym.7.1.s|CALTECH AT THE GYM",
+  "u-us-princeton-university-fo": "campus1.skater.8.1.s|ROLLER DISCO PRINCETON",
+  "u-us-yale-university-rh": "campus3.allnighter.9.0.s|ALL-NIGHTER YALE",
+  "u-us-columbia-university-me": "campus5.tourist.3.5.s|LOST TOURIST COLUMBIA",
+  "u-us-university-of-chicago-fo": "campus1.detective.13.0.s|DETECTIVE UCHICAGO",
+  "u-us-upenn-gr": "campus3.party.3.4.s|BIRTHDAY PENN",
+  "u-us-cornell-university-hp": "campus2.gardener.6.3.s|GARDENING CORNELL",
+  "u-us-johns-hopkins-university-ob": "campus3.hiphop.7.2.s|HIP-HOP JOHNS HOPKINS",
+  "u-us-purdue-university-sp": "plane1.hero.2.4.s|SUPER PURDUE",
+  "u-gb-university-of-oxford-rh": "campus5.vacation.13.0.s|OXFORD ON VACATION",
+  "u-gb-university-of-cambridge-fo": "campus1.chef.7.5.s|CHEF CAMBRIDGE",
+  "u-gb-imperial-college-london-gr": "campus5.exam.15.5.s|IMPERIAL IN EXAM WEEK",
+  "u-gb-university-of-edinburgh-cl": "stairs1.astronaut.14.2.s|EDINBURGH UNI IN SPACE",
+  "u-gb-lse-ra": "campus3.rainy.9.4.s|LSE IN THE RAIN",
+  "u-gb-university-of-manchester-gr": "campus1.gym.10.5.s|MANCHESTER UNI AT THE GYM",
+  "u-ca-ubc-hp": "salmon.umbrella.6.1.s|SALMON WITH AN UMBRELLA",
+  "u-ca-university-of-toronto-ob": "campus4.skater.10.5.s|ROLLER DISCO U OF T",
+  "u-ca-mcgill-university-ra": "campus4.allnighter.5.3.s|ALL-NIGHTER MCGILL",
+  "u-cn-tsinghua-university-gr": "campus4.detective.4.0.s|DETECTIVE TSINGHUA",
+  "u-cn-peking-university-st": "tower5.party.3.1.s|BIRTHDAY PEKING UNI",
+  "u-cn-fudan-university-ra": "campus1.gardener.3.1.s|GARDENING FUDAN",
+  "u-cn-shanghai-jiao-tong-me": "train1.hiphop.8.5.s|HIP-HOP SJTU",
+  "u-cn-zhejiang-university-rh": "boat1.hero.15.5.s|SUPER ZJU",
+  "u-cn-ustc-fo": "campus1.vacation.14.1.s|USTC ON VACATION",
+  "u-hk-hkust-cl": "stairs1.exam.9.2.s|HKUST IN EXAM WEEK",
+  "u-jp-university-of-tokyo-ar": "gate.bath.10.4.s|UTOKYO AT BATH TIME",
+  "u-jp-kyoto-university-fo": "campus2.astronaut.2.2.s|KYOTO UNI IN SPACE",
+  "u-jp-osaka-university-ob": "campus2.rainy.12.0.s|OSAKA UNI IN THE RAIN",
+  "u-jp-tohoku-university-gr": "campus4.gym.15.5.s|TOHOKU AT THE GYM",
+  "u-jp-science-tokyo-st": "tower2.sleepy.7.1.s|SLEEPY SCIENCE TOKYO",
+  "u-jp-waseda-university-rh": "boat1.skater.4.0.s|ROLLER DISCO WASEDA",
+  "u-sg-ntu-st": "tower2.tourist.14.1.s|LOST TOURIST NTU",
+  "u-in-iit-bombay-fo": "campus1.detective.8.5.s|DETECTIVE IIT BOMBAY",
+  "u-in-iisc-gr": "campus4.party.8.1.s|BIRTHDAY IISC",
+  "u-in-iit-madras-hp": "campus1.gardener.12.1.s|GARDENING IIT MADRAS",
+  "u-in-university-of-delhi-ra": "campus1.hiphop.5.5.s|HIP-HOP DELHI UNI",
+  "u-au-university-of-melbourne-me": "train2.hero.13.5.s|SUPER MELBOURNE UNI",
+  "u-au-university-of-sydney-wl": "hall1.vacation.1.0.s|SYDNEY UNI ON VACATION",
+  "u-au-anu-fo": "campus2.chef.1.2.s|CHEF ANU",
+  "u-au-unsw-sydney-gr": "plant1.exam.7.4.s|UNSW IN EXAM WEEK",
+  "u-nz-university-of-auckland-rh": "boat1.bath.15.1.s|AUCKLAND UNI AT BATH TIME",
+  "u-de-tu-munich-gr": "campus2.astronaut.7.1.s|TUM IN SPACE",
+  "u-de-lmu-munich-fo": "campus1.rainy.5.4.s|LMU IN THE RAIN",
+  "u-de-heidelberg-university-cl": "stairs1.gym.15.4.s|HEIDELBERG UNI AT THE GYM",
+  "u-fr-sorbonne-university-ra": "campus1.sleepy.8.4.s|SLEEPY SORBONNE",
+  "u-fr-ecole-polytechnique-fo": "campus3.skater.12.0.s|ROLLER DISCO POLYTECHNIQUE",
+  "u-ch-eth-zurich-fo": "campus5.tourist.7.0.s|LOST TOURIST ETH",
+  "u-ch-epfl-gr": "flask.detective.8.5.s|DETECTIVE EPFL",
+  "u-nl-tu-delft-cl": "stairs1.party.15.0.s|BIRTHDAY TU DELFT",
+  "u-nl-wageningen-university-ob": "campus5.gardener.5.0.s|GARDENING WAGENINGEN",
+  "u-be-ku-leuven-st": "tower2.hiphop.6.2.s|HIP-HOP KU LEUVEN",
+  "u-se-karolinska-institute-ob": "campus3.hero.15.0.s|SUPER KAROLINSKA",
+  "u-dk-university-of-copenhagen-me": "ring1.vacation.3.2.s|COPENHAGEN UNI ON VACATION",
+  "u-fi-aalto-university-st": "tower2.chef.10.4.s|CHEF AALTO",
+  "u-no-ntnu-ar": "arch1.exam.15.4.s|NTNU IN EXAM WEEK",
+  "u-ie-trinity-college-dublin-wl": "hall3.bath.4.4.s|TRINITY AT BATH TIME",
+  "u-it-university-of-bologna-ar": "arch1.astronaut.7.0.s|BOLOGNA UNI IN SPACE",
+  "u-it-politecnico-di-milano-st": "tower5.rainy.2.1.s|POLIMI IN THE RAIN",
+  "u-es-university-of-salamanca-hp": "frog.scholar.9.3.s|LUCKY FROG IN A MORTARBOARD",
+  "u-pt-university-of-coimbra-ob": "bat.reader.5.3.s|LIBRARY BAT READING A BOOK",
+  "u-at-university-of-vienna-ra": "campus2.allnighter.6.1.s|ALL-NIGHTER VIENNA UNI",
+  "u-pl-jagiellonian-university-me": "ring1.tourist.6.2.s|LOST TOURIST JAGIELLONIAN",
+  "u-tr-bogazici-university-rh": "boat1.detective.4.0.s|DETECTIVE BOGAZICI",
+  "u-sa-kaust-gr": "plant1.party.5.2.s|BIRTHDAY KAUST",
+  "u-eg-cairo-university-cl": "dome1.gardener.4.0.s|GARDENING CAIRO UNI",
+  "u-za-university-of-cape-town-cl": "stairs1.hiphop.8.2.s|HIP-HOP UCT",
+  "u-za-witwatersrand-wl": "hall1.hero.13.1.s|SUPER WITS",
+  "u-ng-university-of-lagos-rh": "boat1.vacation.14.4.s|UNILAG ON VACATION",
+  "u-ke-university-of-nairobi-me": "train2.chef.4.1.s|CHEF NAIROBI UNI",
+  "u-br-university-of-sao-paulo-me": "snake.scarf.12.0.s|GENTLE SNAKE IN A SCARF",
+  "u-mx-unam-wl": "hall3.bath.8.5.s|UNAM AT BATH TIME",
+  "u-ar-u-of-buenos-aires-ra": "campus4.astronaut.12.4.s|UBA IN SPACE",
+  "u-cl-university-of-chile-ob": "campus4.rainy.4.0.s|U. DE CHILE IN THE RAIN",
+  "u-co-universidad-de-los-andes-cl": "stairs2.gym.13.0.s|LOS ANDES AT THE GYM",
+  "u-pe-san-marcos-fo": "campus2.sleepy.15.2.s|SLEEPY SAN MARCOS",
+  "u-id-itb-bandung-gr": "campus4.skater.5.4.s|ROLLER DISCO ITB",
+  "u-vn-hanoi-univ-sci-tech-gr": "campus5.allnighter.12.2.s|ALL-NIGHTER HUST",
+  "u-ph-up-diliman-me": "train1.tourist.6.5.s|LOST TOURIST UP DILIMAN",
+  "u-bd-university-of-dhaka-wl": "hall1.detective.9.5.s|DETECTIVE DHAKA UNI"
+};
 
 /* The universities of the arcade (data for games4.js, read before it).
      ARC_CAMPUS  a Sudoku at each of 99 universities of a list the owner of the site had made (KAIST, the hundredth, has its own at its library, in
                  games4.js): country code | name for the id | name | longitude | latitude | 1 for the hard board | other words to find it by.
                  The hard board, with a ladder of 20 stages, stands at the 24 of them that are in the first 25 of the QS World University
-                 Rankings 2027 (published in June 2026). A point is the middle of a campus as OpenStreetMap draws it, or a library or a
+                 Rankings 2027 (published in June 2026) and at three more that the owner of the site named: Seoul National University,
+                 Yonsei University and Korea University (KAIST's own, the fourth, is hard as well). A point is the middle of a campus as OpenStreetMap draws it, or a library or a
                  hall of the university; each was looked up there in December 2026 and stands 100 m or more from every place of worship,
                  burial ground, tomb and war memorial that the map shows (a plaque, a bust or a statue of a person was not counted).
      ARC_CREST   a second game at some of them, where the landmark is the symbol of the university: id | game | symbol | name | longitude |
                  latitude | other words. A landmark that the map itself finds near a campus stays the building it is.
      ARC_SYM     the symbols, drawn here of pixels. They are plain shapes of their kind (a gate, a tower, a tiger), not the crest, the logo
-                 or the mascot of a university and not a copy of a statue. deck: the row that lies on the line of the game. */
+                 or the mascot of a university and not a copy of a statue; a hall and a bridge with a saucer on its pylon serve the
+                 landmark games of the capitals (world.js). deck: the row that lies on the line of the game. */
 const ARC_SYM = {
   redgate: { deck: 0, rows: ['tttttttttttttttttttttttt', '.uuuuuuuuuuuuuuuuuuuuuu.', '..rrrrrrrrrrrrrrrrrrrr..', '..rr.wr..........rw.rr..', '..rr.wr..........rw.rr..', '..rr.wr..........rw.rr..', '..rr.wr..........rw.rr..', '..dd.wd..........dw.dd..'], pal: { t: '#3a3f4a', u: '#59606e', r: '#c0392b', d: '#7d1f16', w: '#f2ead8' } },
   tiger: { deck: 2, rows: ['..o...............o...o.', '..o...............ooooo.', '.oo.okookookookooooekoe.', '.o..okookookookooookooow', '.ookokookookookookooowww', '..ooooooooooooooooo.ww..', '..kok.oko...oko.kok.....', '..ooo.ooo...ooo.ooo.....', '..www.www...www.www.....'], pal: { o: '#f08a24', k: '#1c1410', w: '#fff3dc', e: '#ffe14d', p: '#ff8fa3' } },
@@ -3795,12 +4500,14 @@ const ARC_SYM = {
   goose: { deck: 9, rows: ['..........ww............', '.........wkwoo..........', '.........www............', '.........ww.............', '.........ww.............', '....wwwwwww.............', '...wwwwgggww............', '...wwwgggwww............', '....wwwwwww.............', 'nnnnnnoonnoonnnnnnnnnnnn', 'mnmnmnmnmnmnmnmnmnmnmnmn', 'mmmmmmmmmmmmmmmmmmmmmmmm'], pal: { w: '#ffffff', g: '#d9dee6', o: '#ff9f1a', k: '#1c1410', n: '#3f9b4a', m: '#2c7a3a' } },
   tower: { deck: 9, rows: ['...........rr...........', '..........rrrr..........', '..........rrrr..........', '..........ssss..........', '..........sks...........', '..........ssss..........', '..........sks...........', '..........ssss..........', '..........sks...........', 'rrrrrrrrrrssssrrrrrrrrrr', 'ssssssssssssssssssssssss', 'sksksksksksskssksksksks.', 'ssssssssssssssssssssssss'], pal: { s: '#e6dcc6', d: '#b3a487', r: '#b5533c', k: '#1c2233', y: '#ffd84d' } },
   clock: { deck: 9, rows: ['...........rr...........', '..........rrrr..........', '.........rrrrrr.........', '.........ssssss.........', '.........swwwws.........', '.........swkwws.........', '.........swkkws.........', '.........swwwws.........', '.........ssssss.........', 'dddddddddssssssddddddddd', 'ssssssssssskkssssssssss.', 'sykysykyssskkssykysykys.', 'ssssssssssskkssssssssss.'], pal: { s: '#d9cdb4', d: '#a8997c', r: '#7a4b3a', w: '#ffffff', k: '#1c2233', y: '#ffd84d' } },
-  dome: { deck: 5, rows: ['..........gggg..........', '........gggggggg........', '.......gggggggggg.......', '.......gggggggggg.......', '......ssssssssssss......', 'dddddddddddddddddddddddd', 'ssssssssssssssssssssssss', 's.s.s.s.s.s..s.s.s.s.s.s', 's.s.s.s.s.s..s.s.s.s.s.s', 'dddddddddddddddddddddddd'], pal: { s: '#e9e3d5', d: '#b9b09c', g: '#9fb6a8', k: '#1c2233' } }
+  dome: { deck: 5, rows: ['..........gggg..........', '........gggggggg........', '.......gggggggggg.......', '.......gggggggggg.......', '......ssssssssssss......', 'dddddddddddddddddddddddd', 'ssssssssssssssssssssssss', 's.s.s.s.s.s..s.s.s.s.s.s', 's.s.s.s.s.s..s.s.s.s.s.s', 'dddddddddddddddddddddddd'], pal: { s: '#e9e3d5', d: '#b9b09c', g: '#9fb6a8', k: '#1c2233' } },
+  hall: { deck: 5, rows: ['...........dd...........', '.........dddddd.........', '.......dddddddddd.......', '.....dddddddddddddd.....', '...dddddddddddddddddd...', 'dddddddddddddddddddddddd', 'ssssssssssssssssssssssss', 's.ss.ss.ss.ss.ss.ss.ss.s', 's.ss.ss.ss.ss.ss.ss.ss.s', 'dddddddddddddddddddddddd'], pal: { s: '#e9e3d5', d: '#b9b09c', k: '#1c2233' } },
+  ufo: { deck: 7, rows: ['........gggggggg........', '......ssssssssssss......', '.....sksksksksksksk.....', '......ssssssssssss......', '.........dd..dd.........', '........dd....dd........', '.......dd......dd.......', 'dddddddddddddddddddddddd', 'ssssssssssssssssssssssss', '.dd........dd........dd.'], pal: { g: '#9fd8f0', s: '#cfd6e4', d: '#8d99ad', k: '#1c2233' } }
 };
 const ARC_CAMPUS = [
-  "kr|seoul-national-university|Seoul National University|126.9522|37.4581|0|서울대 서울대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea snu gwanak",
-  "kr|yonsei-university|Yonsei University|126.9394|37.5678|0|연세대 연세대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
-  "kr|korea-university|Korea University|127.0313|37.5878|0|고려대 고려대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
+  "kr|seoul-national-university|Seoul National University|126.9522|37.4581|1|서울대 서울대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea snu gwanak",
+  "kr|yonsei-university|Yonsei University|126.9394|37.5678|1|연세대 연세대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
+  "kr|korea-university|Korea University|127.0313|37.5878|1|고려대 고려대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
   "kr|postech|POSTECH|129.3209|36.0181|0|포스텍 포항공과대학교 POSTECH 포항 한국 수도쿠 스도쿠 sudoku pohang korea university of science and technology",
   "kr|sungkyunkwan-university|Sungkyunkwan University|126.9906|37.5870|0|성균관대 성균관대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea skku",
   "kr|hanyang-university|Hanyang University|127.0471|37.5570|0|한양대 한양대학교 서울 한국 수도쿠 스도쿠 sudoku seoul korea",
@@ -3917,6 +4624,265 @@ function arcCampus() {                               /* the places these lists m
   ARC_CAMPUS.forEach(function (row) { const f = row.split('|'), p = { id: 'u-' + f[0] + '-' + f[1], g: f[5] === '1' ? 'quadx' : 'quad', name: f[2], lon: +f[3], lat: +f[4], aka: f[6] }; if (f[5] === '1') p.n = 20; out.push(p); });
   ARC_CREST.forEach(function (row) { const f = row.split('|'); out.push({ id: f[0], g: f[1], sym: f[2], name: f[3], lon: +f[4], lat: +f[5], aka: f[6] }); });
   return out;
+}
+
+/* Climate Crisis Globe: the places of the long list. A landmark in each of 150 capitals, and at each university of the list a second game
+   beside its Sudoku, each with the game the list gives it. Made by a program from the research list and from points checked on the map
+   (OpenStreetMap; Nominatim and Overpass, December 2026): do not edit by hand.
+   A row: id | game | skin, or the symbol of a landmark game, or the runway (length in metres : bearing) | name | lon | lat | other words to find it by.
+   Like the rest of the list, none stands at a place of worship or of remembrance, and none at a palace; three halls of the list carry the
+   word in their names (a house of culture and science, a congress centre and a parliament building). */
+const ARC_WORLD = [
+  "c-kr-n-seoul-tower|stack|tower|N Seoul Tower, Seoul|126.98828|37.55127|N서울타워 서울 한국 seoul korea 쌓기 탑쌓기 stack",
+  "c-jp-shibuya-scramble-crossing|hop|crossing|Shibuya Scramble Crossing, Tokyo|139.70050|35.65950|시부야 스크램블 교차로 도쿄 일본 tokyo japan 길건너기 건너기 hop crossing",
+  "c-cn-national-stadium|rally|court|National Stadium, Beijing|116.39029|39.99140|국가체육장 냐오차오 베이징 중국 beijing china 랠리 공치기 rally",
+  "c-mn-blue-sky-tower|stack|tower|Blue Sky Tower, Ulaanbaatar|106.91893|47.91631|블루스카이 타워 울란바토르 몽골 ulaanbaatar mongolia 쌓기 탑쌓기 stack",
+  "c-vn-long-bien-bridge|hop|crossing|Long Bien Bridge, Hanoi|105.85817|21.04314|롱비엔 다리 하노이 베트남 hanoi vietnam 길건너기 건너기 hop crossing",
+  "c-th-chao-phraya-river|rhythm|row|Chao Phraya River, Bangkok|100.51220|13.71846|짜오프라야강 방콕 태국 bangkok thailand 리듬 박자 rhythm",
+  "c-kh-central-market|climb|dome|Central Market, Phnom Penh|104.92108|11.56958|중앙시장 프사 트마이 프놈펜 캄보디아 phnom penh cambodia 오르기 등반 climb",
+  "c-la-wattay-international-airpor|strip|3002:315.4|Wattay Airport, Vientiane|102.56326|17.98832|왓따이 국제공항 비엔티안 라오스 vientiane laos 비행 조종 pilot airport 공항",
+  "c-my-petronas-twin-towers|stack|tower|Petronas Twin Towers, Kuala Lumpur|101.71120|3.15797|페트로나스 트윈타워 쿠알라룸푸르 말레이시아 kuala lumpur malaysia 쌓기 탑쌓기 stack",
+  "c-sg-esplanade-theatres-on-the-b|climb|dome|Esplanade, Singapore|103.85595|1.28964|에스플러네이드 두리안 돔 싱가포르 singapore 오르기 등반 climb",
+  "c-id-gelora-bung-karno-stadium|rally|court|Gelora Bung Karno Stadium, Jakarta|106.80261|-6.21860|겔로라 붕 카르노 경기장 자카르타 인도네시아 jakarta indonesia 랠리 공치기 rally",
+  "c-ph-national-museum-of-fine-art|orbit|hall|National Museum of Fine Arts, Manila|120.98126|14.58690|국립미술관 마닐라 필리핀 manila philippines 인베이더 invaders",
+  "c-bn-kampong-ayer|rhythm|row|Kampong Ayer, Bandar Seri Begawan|114.94390|4.88186|캄퐁 아에르 수상마을 반다르스리브가완 브루나이 bandar seri begawan brunei 리듬 박자 rhythm",
+  "c-tl-presidente-nicolau-lobato-i|strip|1880:76.8|Nicolau Lobato Airport, Dili|125.52462|-8.54646|니콜라우 로바투 국제공항 딜리 동티모르 dili timor-leste east timor 비행 조종 pilot airport 공항",
+  "c-in-connaught-place|metro|ring|Connaught Place, New Delhi|77.21938|28.63177|코넛 플레이스 뉴델리 인도 new delhi india 지하철 열차 metro train",
+  "c-pk-islamabad-grid-sectors|quad||F-7 Sector Grid, Islamabad|73.06288|33.72463|계획도시 격자 구역 F-7 이슬라마바드 파키스탄 islamabad pakistan 수도쿠 스도쿠 sudoku",
+  "c-bd-national-parliament-house|rally|court|National Parliament House, Dhaka|90.37855|23.76229|국회의사당 다카 방글라데시 dhaka bangladesh 랠리 공치기 rally",
+  "c-lk-lotus-tower|climb|tower|Lotus Tower, Colombo|79.85831|6.92703|로터스 타워 콜롬보 스리랑카 colombo sri lanka 오르기 등반 climb",
+  "c-np-dharahara-tower|stack|tower|Ghantaghar Clock Tower, Kathmandu|85.31684|27.70747|간타가르 시계탑 카트만두 네팔 kathmandu nepal 쌓기 탑쌓기 stack",
+  "c-bt-thimphu-traffic-police-boot|hop|crossing|Traffic Police Booth, Thimphu|89.63887|27.47338|교통경찰 초소 교차로 팀푸 부탄 thimphu bhutan 길건너기 건너기 hop crossing",
+  "c-mv-velana-international-airpor|strip|2611:179.9|Velana Airport, Male|73.53100|4.19690|벨라나 국제공항 말레 몰디브 male maldives 비행 조종 pilot airport 공항",
+  "c-kz-baiterek-tower|climb|tower|Baiterek Tower, Astana|71.43046|51.12829|바이테렉 타워 아스타나 카자흐스탄 astana kazakhstan 오르기 등반 climb",
+  "c-uz-tashkent-metro|metro|metro|Kosmonavtlar Station, Tashkent|69.26472|41.30516|타슈켄트 지하철 코스모나브틀라르 역 우즈베키스탄 tashkent uzbekistan 열차 metro train",
+  "c-kg-bishkek-city-grid|quad||Chuy Avenue Grid, Bishkek|74.61181|42.87617|추이 대로 격자 시가지 비슈케크 키르기스스탄 bishkek kyrgyzstan 수도쿠 스도쿠 sudoku",
+  "c-tj-kokhi-navruz|wall|hall|Kokhi Navruz, Dushanbe|68.76855|38.58277|코히 나브루즈 두샨베 타지키스탄 dushanbe tajikistan 벽돌깨기 breaker",
+  "c-tm-ashgabat-olympic-stadium|rally|court|Ashgabat Olympic Stadium|58.37713|37.90440|아시가바트 올림픽 경기장 투르크메니스탄 ashgabat turkmenistan 랠리 공치기 rally",
+  "c-ir-azadi-tower|arch|stone|Azadi Tower, Tehran|51.33806|35.69974|아자디 타워 테헤란 이란 tehran iran 아치 비행 arch",
+  "c-sa-kingdom-centre|stack|tower|Kingdom Centre, Riyadh|46.67435|24.71138|킹덤 센터 리야드 사우디아라비아 riyadh saudi arabia 쌓기 탑쌓기 stack",
+  "c-ae-masdar-city|grid|grid|Masdar City, Abu Dhabi|54.62349|24.42748|마스다르 시티 아부다비 아랍에미리트 abu dhabi united arab emirates uae 전력망 회로 잇기 power grid",
+  "c-qa-national-museum-of-qatar|orbit|hall|National Museum of Qatar, Doha|51.54951|25.28789|카타르 국립박물관 도하 doha qatar 인베이더 invaders",
+  "c-kw-kuwait-towers|climb|dome|Kuwait Towers|48.00329|29.38992|쿠웨이트 타워 쿠웨이트시티 kuwait city 오르기 등반 climb",
+  "c-bh-bahrain-world-trade-center|grid|grid|Bahrain World Trade Center|50.58153|26.23969|바레인 세계무역센터 풍력 터빈 마나마 manama bahrain 전력망 회로 잇기 power grid",
+  "c-om-mutrah-corniche|rhythm|row|Mutrah Corniche, Muscat|58.56453|23.62018|무트라 코르니쉬 무스카트 오만 muscat oman 리듬 박자 rhythm",
+  "c-jo-roman-theatre|rally|court|Roman Theatre, Amman|35.93929|31.95162|로마 원형극장 암만 요르단 amman jordan 랠리 공치기 rally",
+  "c-lb-raouche-rocks|arch|stone|Raouche Rocks, Beirut|35.47004|33.89023|라우셰 바위 비둘기 베이루트 레바논 beirut lebanon 아치 비행 arch",
+  "c-tr-atakule-tower|stack|tower|Atakule Tower, Ankara|32.85614|39.88614|아타쿨레 타워 앙카라 튀르키예 ankara turkey turkiye 쌓기 탑쌓기 stack",
+  "c-ge-bridge-of-peace|hop|crossing|Bridge of Peace, Tbilisi|44.80806|41.69298|평화의 다리 트빌리시 조지아 tbilisi georgia 길건너기 건너기 hop crossing",
+  "c-am-yerevan-cascade|climb|stairs|Cascade, Yerevan|44.51559|40.19146|캐스케이드 계단 예레반 아르메니아 yerevan armenia 오르기 등반 climb",
+  "c-az-flame-towers|stack|tower|Flame Towers, Baku|49.82635|40.36036|플레임 타워 바쿠 아제르바이잔 baku azerbaijan 쌓기 탑쌓기 stack",
+  "c-gb-tower-bridge|hop|crossing|Tower Bridge, London|-0.07537|51.50552|타워 브리지 런던 영국 london uk england britain 길건너기 건너기 hop crossing",
+  "c-fr-eiffel-tower|stack|tower|Eiffel Tower, Paris|2.29450|48.85826|에펠탑 파리 프랑스 paris france 쌓기 탑쌓기 stack",
+  "c-de-brandenburg-gate|arch|stone|Brandenburg Gate, Berlin|13.37740|52.51600|브란덴부르크 문 베를린 독일 berlin germany 아치 비행 arch",
+  "c-it-colosseum|rally|court|Colosseum, Rome|12.49238|41.89026|콜로세움 로마 이탈리아 rome italy 랠리 공치기 rally",
+  "c-es-puerta-de-alcala|arch|stone|Puerta de Alcala, Madrid|-3.68873|40.41998|알칼라 문 마드리드 스페인 madrid spain 아치 비행 arch",
+  "c-pt-tram-28-at-praca-do-comerci|metro|metro|Praca do Comercio, Lisbon|-9.13652|38.70772|28번 트램 코메르시우 광장 리스본 포르투갈 lisbon portugal 지하철 열차 metro train",
+  "c-nl-canal-ring|rhythm|row|Canal Ring, Amsterdam|4.89601|52.36281|운하 지구 암스테르담 네덜란드 amsterdam netherlands 리듬 박자 rhythm",
+  "c-be-atomium|climb|dome|Atomium, Brussels|4.34138|50.89492|아토미움 브뤼셀 벨기에 brussels belgium 오르기 등반 climb",
+  "c-lu-adolphe-bridge|hop|crossing|Adolphe Bridge, Luxembourg|6.12692|49.60846|아돌프 다리 룩셈부르크 luxembourg 길건너기 건너기 hop crossing",
+  "c-ch-zytglogge|stack|tower|Zytglogge, Bern|7.44780|46.94795|치트글로게 시계탑 베른 스위스 bern switzerland 쌓기 탑쌓기 stack",
+  "c-at-vienna-state-opera|orbit|hall|Vienna State Opera|16.36919|48.20329|빈 국립 오페라극장 오스트리아 vienna austria 인베이더 invaders",
+  "c-ie-spire-of-dublin|stack|tower|Spire of Dublin|-6.26025|53.34980|더블린 스파이어 아일랜드 dublin ireland 쌓기 탑쌓기 stack",
+  "c-dk-nyhavn|rhythm|row|Nyhavn, Copenhagen|12.59089|55.68001|뉘하운 코펜하겐 덴마크 copenhagen denmark 리듬 박자 rhythm",
+  "c-se-avicii-arena|climb|dome|Avicii Arena, Stockholm|18.08321|59.29362|아비치 아레나 글로벤 스톡홀름 스웨덴 stockholm sweden 오르기 등반 climb",
+  "c-no-oslo-opera-house|climb|stairs|Oslo Opera House|10.75268|59.90752|오슬로 오페라하우스 노르웨이 oslo norway 오르기 등반 climb",
+  "c-fi-helsinki-central-station|metro|metro|Helsinki Central Station|24.94059|60.17155|헬싱키 중앙역 핀란드 helsinki finland 지하철 열차 metro train",
+  "c-is-harpa-concert-hall|wall|hall|Harpa Concert Hall, Reykjavik|-21.93285|64.15043|하르파 콘서트홀 레이캬비크 아이슬란드 reykjavik iceland 벽돌깨기 breaker",
+  "c-pl-palace-of-culture-and-scien|stack|tower|Palace of Culture and Science, Warsaw|21.00580|52.23177|문화과학궁전 바르샤바 폴란드 warsaw poland 쌓기 탑쌓기 stack",
+  "c-cz-charles-bridge|hop|crossing|Charles Bridge, Prague|14.41015|50.08663|카를교 프라하 체코 prague czechia czech republic 길건너기 건너기 hop crossing",
+  "c-sk-ufo-bridge|orbit|ufo|Most SNP, Bratislava|17.10460|48.13827|UFO 다리 브라티슬라바 슬로바키아 bratislava slovakia 인베이더 invaders",
+  "c-hu-szechenyi-thermal-bath|climb|dome|Szechenyi Thermal Bath, Budapest|19.08252|47.51844|세체니 온천 부다페스트 헝가리 budapest hungary 오르기 등반 climb",
+  "c-ro-palace-of-the-parliament|wall|hall|Palace of the Parliament, Bucharest|26.08725|44.42751|의회궁 부쿠레슈티 루마니아 bucharest romania 벽돌깨기 breaker",
+  "c-bg-national-palace-of-culture|orbit|hall|National Palace of Culture, Sofia|23.31894|42.68476|국립문화궁전 NDK 소피아 불가리아 sofia bulgaria 인베이더 invaders",
+  "c-gr-panathenaic-stadium|rally|court|Panathenaic Stadium, Athens|23.74095|37.96844|파나티나이코 경기장 아테네 그리스 athens greece 랠리 공치기 rally",
+  "c-hr-croatian-national-theatre|wall|hall|Croatian National Theatre, Zagreb|15.97003|45.80946|크로아티아 국립극장 자그레브 zagreb croatia 벽돌깨기 breaker",
+  "c-si-dragon-bridge|hop|crossing|Dragon Bridge, Ljubljana|14.51041|46.05193|용의 다리 류블랴나 슬로베니아 ljubljana slovenia 길건너기 건너기 hop crossing",
+  "c-rs-avala-tower|stack|tower|Avala Tower, Belgrade|20.51444|44.69611|아발라 타워 베오그라드 세르비아 belgrade serbia 쌓기 탑쌓기 stack",
+  "c-ba-avaz-twist-tower|stack|tower|Avaz Twist Tower, Sarajevo|18.40202|43.86108|아바즈 트위스트 타워 사라예보 보스니아 헤르체고비나 sarajevo bosnia and herzegovina 쌓기 탑쌓기 stack",
+  "c-me-millennium-bridge|hop|crossing|Millennium Bridge, Podgorica|19.25835|42.44513|밀레니엄 다리 포드고리차 몬테네그로 podgorica montenegro 길건너기 건너기 hop crossing",
+  "c-mk-stone-bridge|hop|crossing|Stone Bridge, Skopje|21.43325|41.99712|돌다리 스코페 북마케도니아 skopje north macedonia 길건너기 건너기 hop crossing",
+  "c-al-pyramid-of-tirana|climb|stairs|Pyramid of Tirana|19.82159|41.32302|티라나 피라미드 알바니아 tirana albania 오르기 등반 climb",
+  "c-md-triumphal-arch|arch|stone|Triumphal Arch, Chisinau|28.83260|47.02473|개선문 키시너우 몰도바 chisinau moldova 아치 비행 arch",
+  "c-ee-viru-gate|arch|stone|Viru Gate, Tallinn|24.75025|59.43646|비루 문 탈린 에스토니아 tallinn estonia 아치 비행 arch",
+  "c-lv-riga-central-market|wall|hall|Riga Central Market|24.11673|56.94396|리가 중앙시장 라트비아 riga latvia 벽돌깨기 breaker",
+  "c-lt-gediminas-tower|stack|tower|Gediminas' Tower, Vilnius|25.29068|54.68676|게디미나스 탑 빌뉴스 리투아니아 vilnius lithuania 쌓기 탑쌓기 stack",
+  "c-mt-valletta-street-grid|quad||Republic Street Grid, Valletta|14.50933|35.89646|발레타 격자 시가지 리퍼블릭 거리 몰타 valletta malta 수도쿠 스도쿠 sudoku",
+  "c-mc-port-hercule|rhythm|row|Port Hercule, Monaco|7.42674|43.73516|에르퀼 항구 모나코 monaco 리듬 박자 rhythm",
+  "c-ad-caldea|stack|tower|Caldea, Andorra la Vella|1.53759|42.51152|칼데아 온천 타워 안도라라베야 안도라 andorra la vella 쌓기 탑쌓기 stack",
+  "c-sm-guaita-tower|stack|tower|Guaita Tower, San Marino|12.44924|43.93522|과이타 탑 산마리노 san marino 쌓기 탑쌓기 stack",
+  "c-li-kunstmuseum-liechtenstein|wall|hall|Kunstmuseum Liechtenstein, Vaduz|9.52211|47.13950|리히텐슈타인 미술관 파두츠 vaduz liechtenstein 벽돌깨기 breaker",
+  "c-eg-cairo-tower|stack|tower|Cairo Tower|31.22431|30.04601|카이로 타워 이집트 cairo egypt 쌓기 탑쌓기 stack",
+  "c-ma-bab-oudaia|arch|stone|Bab Oudaia, Rabat|-6.83667|34.03103|우다야 카스바 문 라바트 모로코 rabat morocco 아치 비행 arch",
+  "c-dz-grande-poste-d-alger|wall|hall|Grande Poste, Algiers|3.05958|36.77308|알제 중앙우체국 알제리 algiers algeria 벽돌깨기 breaker",
+  "c-tn-bab-el-bhar|arch|stone|Bab el Bhar, Tunis|10.17562|36.79920|바브 엘 바르 튀니스 튀니지 tunis tunisia 아치 비행 arch",
+  "c-et-addis-ababa-light-rail|metro|metro|Light Rail at Stadium, Addis Ababa|38.75768|9.01204|아디스아바바 경전철 에티오피아 addis ababa ethiopia 지하철 열차 metro train",
+  "c-ke-kicc-tower|climb|tower|KICC Tower, Nairobi|36.82343|-1.28853|케냐타 국제컨벤션센터 KICC 나이로비 케냐 nairobi kenya 오르기 등반 climb",
+  "c-tz-dodoma-airport|strip|2739:91.5|Dodoma Airport|35.75603|-6.17052|도도마 공항 탄자니아 dodoma tanzania 비행 조종 pilot airport",
+  "c-ug-old-taxi-park|hop|crossing|Old Taxi Park, Kampala|32.57696|0.31223|올드 택시 파크 캄팔라 우간다 kampala uganda 길건너기 건너기 hop crossing",
+  "c-rw-kigali-convention-centre|climb|dome|Kigali Convention Centre|30.09378|-1.95529|키갈리 컨벤션센터 르완다 kigali rwanda 오르기 등반 climb",
+  "c-dj-port-of-djibouti|rhythm|row|Port of Djibouti|43.13545|11.60701|지부티 항 djibouti 리듬 박자 rhythm",
+  "c-ng-aso-rock|climb|stairs|Aso Rock, Abuja|7.53604|9.08039|아소 바위 아부자 나이지리아 abuja nigeria 오르기 등반 climb",
+  "c-gh-jamestown-lighthouse|stack|tower|Jamestown Lighthouse, Accra|-0.21213|5.53309|제임스타운 등대 아크라 가나 accra ghana 쌓기 탑쌓기 stack",
+  "c-sn-soumbedioune-fishing-port|rhythm|row|Soumbedioune fishing port, Dakar|-17.46085|14.67871|숨베디운 어항 다카르 세네갈 dakar senegal 리듬 박자 rhythm",
+  "c-mr-nouakchott-oumtounsy-intern|strip|3400:149.8|Oumtounsy Airport, Nouakchott|-15.96546|18.30310|움툰시 국제공항 누악쇼트 모리타니 nouakchott mauritania 비행 조종 pilot airport 공항",
+  "c-cv-dona-maria-pia-lighthouse|stack|tower|Dona Maria Pia Lighthouse, Praia|-23.50908|14.90044|도나 마리아 피아 등대 프라이아 카보베르데 praia cabo verde cape 쌓기 탑쌓기 stack",
+  "c-cm-yaounde-multipurpose-sports|rally|court|Sports Complex, Yaounde|11.51201|3.87422|야운데 종합체육관 카메룬 yaounde cameroon 랠리 공치기 rally",
+  "c-cg-nabemba-tower|stack|tower|Nabemba Tower, Brazzaville|15.28949|-4.27216|나벰바 타워 브라자빌 콩고 공화국 brazzaville congo republic 쌓기 탑쌓기 stack",
+  "c-cd-limete-tower|stack|tower|Limete Tower, Kinshasa|15.34505|-4.37226|리메테 타워 킨샤사 콩고민주공화국 kinshasa dr congo democratic republic 쌓기 탑쌓기 stack",
+  "c-ao-banco-nacional-de-angola-bu|wall|hall|Banco Nacional de Angola, Luanda|13.23398|-8.81085|앙골라 국립은행 건물 루안다 luanda angola 벽돌깨기 breaker",
+  "c-zm-findeco-house|stack|tower|FINDECO House, Lusaka|28.28377|-15.42433|핀데코 하우스 루사카 잠비아 lusaka zambia 쌓기 탑쌓기 stack",
+  "c-zw-eastgate-centre|grid|grid|Eastgate Centre, Harare|31.05260|-17.83150|이스트게이트 센터 하라레 짐바브웨 harare zimbabwe 전력망 회로 잇기 power grid",
+  "c-mz-maputo-central-railway-stat|metro|metro|Maputo Central Railway Station|32.56416|-25.97084|마푸투 중앙역 모잠비크 maputo mozambique 지하철 열차 metro train",
+  "c-bw-itowers|stack|tower|iTowers, Gaborone|25.90601|-24.64763|아이타워 가보로네 보츠와나 gaborone botswana 쌓기 탑쌓기 stack",
+  "c-na-windhoek-railway-station|metro|metro|Windhoek Railway Station|17.08125|-22.55948|빈트후크 기차역 나미비아 windhoek namibia 지하철 열차 metro train",
+  "c-za-union-buildings|wall|hall|Union Buildings, Pretoria|28.21254|-25.74061|유니언 빌딩 프리토리아 남아프리카공화국 pretoria south africa 벽돌깨기 breaker",
+  "c-mg-soarano-station|metro|metro|Soarano Station, Antananarivo|47.52078|-18.90354|소아라노 역 안타나나리보 마다가스카르 antananarivo madagascar 지하철 열차 metro train",
+  "c-mu-caudan-waterfront|rhythm|row|Caudan Waterfront, Port Louis|57.49854|-20.16095|코단 워터프런트 포트루이스 모리셔스 port louis mauritius 리듬 박자 rhythm",
+  "c-sc-sir-selwyn-selwyn-clarke-ma|wall|hall|Selwyn-Clarke Market, Victoria|55.45135|-4.62134|셀윈 클라크 시장 빅토리아 세이셸 victoria seychelles 벽돌깨기 breaker",
+  "c-ci-yamoussoukro-airport|strip|3000:41.5|Yamoussoukro Airport|-5.36608|6.90314|야무수크로 공항 코트디부아르 yamoussoukro ivory coast cote d ivoire 비행 조종 pilot airport",
+  "c-ga-stade-d-angondje|rally|court|Stade d'Angondje, Libreville|9.39294|0.52188|앙곤제 경기장 리브르빌 가봉 libreville gabon 랠리 공치기 rally",
+  "c-mw-bingu-national-stadium|rally|court|Bingu National Stadium, Lilongwe|33.75320|-13.94386|빙구 국립경기장 릴롱궤 말라위 lilongwe malawi 랠리 공치기 rally",
+  "c-gn-palais-du-peuple|wall|hall|Palais du Peuple, Conakry|-13.69309|9.51988|인민궁전 코나크리 기니 conakry guinea 벽돌깨기 breaker",
+  "c-tg-hotel-2-fevrier|stack|tower|Hotel 2 Fevrier, Lome|1.21510|6.12864|2월 2일 호텔 타워 로메 토고 lome togo 쌓기 탑쌓기 stack",
+  "c-gm-banjul-ferry-terminal|rhythm|row|Banjul Ferry Terminal|-16.57210|13.44653|반줄 페리 선착장 감비아 banjul gambia 리듬 박자 rhythm",
+  "c-us-national-air-and-space-muse|orbit|hall|Air and Space Museum, Washington|-77.01982|38.88813|스미스소니언 항공우주박물관 워싱턴 D.C. 미국 washington dc usa united states 인베이더 invaders",
+  "c-ca-rideau-canal|rhythm|row|Rideau Canal, Ottawa|-75.68453|45.42055|리도 운하 오타와 캐나다 ottawa canada 리듬 박자 rhythm",
+  "c-mx-palacio-de-bellas-artes|wall|hall|Palacio de Bellas Artes, Mexico City|-99.14126|19.43550|예술궁전 멕시코시티 멕시코 mexico city 벽돌깨기 breaker",
+  "c-gt-torre-del-reformador|stack|tower|Torre del Reformador, Guatemala City|-90.51662|14.61300|레포르마도르 탑 과테말라시티 과테말라 guatemala city 쌓기 탑쌓기 stack",
+  "c-sv-estadio-cuscatlan|rally|court|Estadio Cuscatlan, San Salvador|-89.22235|13.68113|쿠스카틀란 경기장 산살바도르 엘살바도르 san salvador el 랠리 공치기 rally",
+  "c-hn-toncontin-international-air|strip|1665:18.9|Toncontin Airport, Tegucigalpa|-87.21688|14.06177|톤콘틴 공항 테구시갈파 온두라스 tegucigalpa honduras 비행 조종 pilot airport",
+  "c-cr-national-theatre-of-costa-r|orbit|hall|National Theatre, San Jose|-84.07697|9.93316|코스타리카 국립극장 산호세 san jose costa rica 인베이더 invaders",
+  "c-pa-panama-canal|rhythm|row|Miraflores Locks, Panama City|-79.59046|8.99575|파나마 운하 미라플로레스 갑문 파나마시티 panama city 리듬 박자 rhythm",
+  "c-cu-malecon|hop|crossing|Malecon, Havana|-82.40830|23.13681|말레콘 해안도로 아바나 쿠바 havana cuba 길건너기 건너기 hop crossing",
+  "c-jm-national-stadium|rally|court|National Stadium, Kingston|-76.77263|18.00142|국립경기장 킹스턴 자메이카 kingston jamaica 랠리 공치기 rally",
+  "c-do-obelisco-del-malecon|stack|tower|Obelisco del Malecon, Santo Domingo|-69.88996|18.46730|말레콘 오벨리스크 산토도밍고 도미니카 공화국 santo domingo dominican republic 쌓기 탑쌓기 stack",
+  "c-bs-paradise-island-bridge|hop|crossing|Paradise Island Bridge, Nassau|-77.32124|25.07945|파라다이스 아일랜드 다리 나소 바하마 nassau bahamas 길건너기 건너기 hop crossing",
+  "c-bb-chamberlain-bridge|hop|crossing|Chamberlain Bridge, Bridgetown|-59.61410|13.09606|체임벌린 다리 브리지타운 바베이도스 bridgetown barbados 길건너기 건너기 hop crossing",
+  "c-tt-queen-s-park-savannah|metro|ring|Queen's Park Savannah, Port of Spain|-61.51432|10.66896|퀸스 파크 사바나 세계 최대 로터리 포트오브스페인 트리니다드 토바고 port of spain trinidad and tobago 지하철 열차 metro train",
+  "c-lc-george-f-l-charles-airport|strip|1459:254.9|G. F. L. Charles Airport, Castries|-60.99372|14.01984|조지 찰스 공항 캐스트리스 세인트루시아 castries saint lucia 비행 조종 pilot airport",
+  "c-gd-the-carenage|rhythm|row|The Carenage, St. George's|-61.75258|12.04950|카리나지 항구 세인트조지스 그레나다 st george's grenada 리듬 박자 rhythm",
+  "c-co-torre-colpatria|stack|tower|Torre Colpatria, Bogota|-74.07025|4.61099|콜파트리아 타워 보고타 콜롬비아 bogota colombia 쌓기 탑쌓기 stack",
+  "c-ec-teleferiqo|climb|stairs|TeleferiQo, Quito|-78.51956|-0.19225|텔레페리코 케이블카 키토 에콰도르 quito ecuador 오르기 등반 climb",
+  "c-pe-costa-verde-cliffs|climb|stairs|Costa Verde Cliffs, Lima|-77.03023|-12.13222|코스타 베르데 절벽 미라플로레스 리마 페루 lima peru 오르기 등반 climb",
+  "c-bo-mi-teleferico|metro|metro|Mi Teleferico, La Paz|-68.14459|-16.49165|미 텔레페리코 케이블카 지하철 라파스 볼리비아 la paz bolivia 열차 metro train",
+  "c-cl-gran-torre-costanera|stack|tower|Gran Torre Costanera, Santiago|-70.60679|-33.41693|그란 토레 코스타네라 산티아고 칠레 santiago chile 쌓기 탑쌓기 stack",
+  "c-ar-avenida-9-de-julio|hop|crossing|Avenida 9 de Julio, Buenos Aires|-58.38163|-34.60371|7월 9일 대로 부에노스아이레스 아르헨티나 buenos aires argentina 길건너기 건너기 hop crossing",
+  "c-uy-estadio-centenario|rally|court|Estadio Centenario, Montevideo|-56.15268|-34.89454|센테나리오 경기장 몬테비데오 우루과이 montevideo uruguay 랠리 공치기 rally",
+  "c-py-estacion-central-del-ferroc|metro|metro|Old Railway Station, Asuncion|-57.62982|-25.28356|옛 중앙역 아순시온 파라과이 asuncion paraguay 지하철 열차 metro train",
+  "c-br-superquadras|quad||Superquadra 308 South, Brasilia|-47.90532|-15.81472|수페르콰드라 계획도시 격자 브라질리아 브라질 brasilia brazil 수도쿠 스도쿠 sudoku",
+  "c-gy-stabroek-market|stack|tower|Stabroek Market, Georgetown|-58.16780|6.80987|스타브룩 시장 시계탑 조지타운 가이아나 georgetown guyana 쌓기 탑쌓기 stack",
+  "c-sr-jules-wijdenbosch-bridge|hop|crossing|Jules Wijdenbosch Bridge, Paramaribo|-55.16375|5.80558|베이덴보스 다리 파라마리보 수리남 paramaribo suriname 길건너기 건너기 hop crossing",
+  "c-au-telstra-tower|climb|tower|Telstra Tower, Canberra|149.09777|-35.27554|텔스트라 타워 캔버라 호주 canberra australia 오르기 등반 climb",
+  "c-nz-the-beehive|climb|dome|The Beehive, Wellington|174.77663|-41.27844|비하이브 벌집 모양 정부청사 웰링턴 뉴질랜드 wellington new zealand 오르기 등반 climb",
+  "c-fj-albert-park|rally|court|Albert Park, Suva|178.42506|-18.14722|앨버트 공원 수바 피지 suva fiji 랠리 공치기 rally",
+  "c-pg-jacksons-international-airp|strip|2752:148.5|Jacksons Airport, Port Moresby|147.22043|-9.44150|잭슨스 국제공항 포트모르즈비 파푸아뉴기니 port moresby papua new guinea 비행 조종 pilot airport 공항",
+  "c-ki-bonriki-international-airpo|strip|2009:97.2|Bonriki Airport, Tarawa|173.14704|1.38163|본리키 국제공항 타라와 키리바시 tarawa kiribati 비행 조종 pilot airport 공항",
+  "c-nr-nauru-international-airport|strip|2006:130.4|Nauru International Airport|166.91901|-0.54746|나우루 국제공항 야렌 yaren nauru 비행 조종 pilot airport 공항",
+  "c-tv-funafuti-international-airp|strip|1540:42.9|Funafuti International Airport|179.19678|-8.52398|푸나푸티 국제공항 투발루 funafuti tuvalu 비행 조종 pilot airport 공항",
+  "c-vu-port-vila-harbour|rhythm|row|Port Vila Harbour|168.31395|-17.74011|포트빌라 항구 바누아투 port vila vanuatu 리듬 박자 rhythm",
+  "c-pw-palau-national-capitol|climb|dome|Palau National Capitol|134.62427|7.50022|팔라우 국회의사당 응게룰무드 ngerulmud palau 오르기 등반 climb",
+  "c-mh-majuro-bridge|hop|crossing|Majuro Bridge|171.35502|7.08299|마주로 다리 마셜 제도 majuro marshall islands 길건너기 건너기 hop crossing",
+  "u-kr-seoul-national-u-ar|arch|steel|Seoul National University|126.95363|37.45811|서울대 서울대학교 서울 한국 seoul korea snu gwanak 아치 비행 arch",
+  "u-kr-yonsei-university-ra|rally|blue|Yonsei University|126.94084|37.56784|연세대 연세대학교 서울 한국 seoul korea 랠리 공치기 rally",
+  "u-kr-korea-university-rh|rhythm|cheer|Korea University|127.03274|37.58777|고려대 고려대학교 서울 한국 seoul korea 리듬 박자 rhythm",
+  "u-kr-kaist-gr|grid|neuron|KAIST|127.36384|36.36915|KAIST 대전 한국 카이스트 한국과학기술원 daejeon korea 전력망 회로 잇기 power grid",
+  "u-kr-postech-me|metro|ring|POSTECH|129.32231|36.01808|포스텍 포항공과대학교 POSTECH 포항 한국 pohang korea university of science and technology 지하철 열차 metro train",
+  "u-kr-sungkyunkwan-university-fo|form|exam|Sungkyunkwan University|126.99063|37.58840|성균관대 성균관대학교 서울 한국 seoul korea skku 암산 계산 formula",
+  "u-kr-hanyang-university-cl|climb|stairs|Hanyang University|127.04856|37.55699|한양대 한양대학교 서울 한국 seoul korea 오르기 등반 climb",
+  "u-kr-unist-st|stack|cell|UNIST|129.19130|35.57353|UNIST 울산 한국 ulsan korea national institute of science and technology 쌓기 탑쌓기 stack",
+  "u-kr-kyung-hee-university-ob|orbit|hall|Kyung Hee University|127.05347|37.59766|경희대 경희대학교 서울 한국 seoul korea 인베이더 invaders",
+  "u-kr-gist-gr|grid|fiber|GIST|126.84360|35.22816|GIST 광주 한국 gwangju korea institute of science and technology 전력망 회로 잇기 power grid",
+  "u-kr-university-of-seoul-st|stack|city|University of Seoul|127.06067|37.58304|서울시립대 서울시립대학교 서울 한국 seoul korea uos sirip 쌓기 탑쌓기 stack",
+  "u-us-mit-gr|grid|grid|MIT|-71.09663|42.35708|MIT 케임브리지 미국 cambridge usa united states massachusetts institute of technology boston 전력망 회로 잇기 power grid",
+  "u-us-harvard-university-ra|rally|crimson|Harvard University|-71.11644|42.37757|하버드대학교 하버드 대학교 케임브리지 미국 cambridge usa united states boston 랠리 공치기 rally",
+  "u-us-stanford-university-st|stack|city|Stanford University|-122.16790|37.43131|스탠퍼드대학교 스탠퍼드 대학교 미국 stanford usa united states 쌓기 탑쌓기 stack",
+  "u-us-caltech-fo|form|chalk|Caltech|-118.12388|34.13701|캘리포니아공과대학교 칼텍 캘리포니아 공과대학교 Caltech 패서디나 미국 pasadena usa united states california institute of technology 암산 계산 formula",
+  "u-us-princeton-university-fo|form|chalk|Princeton University|-74.65089|40.34580|프린스턴대학교 프린스턴 대학교 미국 princeton usa united states 암산 계산 formula",
+  "u-us-yale-university-rh|rhythm|row|Yale University|-72.92990|41.31001|예일대학교 예일 대학교 뉴헤이븐 미국 new haven usa united states 리듬 박자 rhythm",
+  "u-us-columbia-university-me|metro|metro|Columbia University|-73.96317|40.80900|컬럼비아대학교 컬럼비아 대학교 뉴욕 미국 new york usa united states manhattan 지하철 열차 metro train",
+  "u-us-university-of-chicago-fo|form|chalk|University of Chicago|-87.60057|41.79108|시카고대학교 시카고대 시카고 대학교 미국 chicago usa united states 암산 계산 formula",
+  "u-us-upenn-gr|grid|grid|University of Pennsylvania|-75.19404|39.95221|펜실베이니아대학교 유펜 펜실베이니아 대학교 필라델피아 미국 philadelphia usa united states upenn penn 전력망 회로 잇기 power grid",
+  "u-us-cornell-university-hp|hop|crossing|Cornell University|-76.48252|42.44900|코넬대학교 코넬 대학교 이타카 미국 ithaca usa united states 길건너기 건너기 hop crossing",
+  "u-us-johns-hopkins-university-ob|orbit|hall|Johns Hopkins University|-76.62034|39.33020|존스홉킨스대학교 존스홉킨스 존스 홉킨스 대학교 볼티모어 미국 baltimore usa united states jhu 인베이더 invaders",
+  "u-us-purdue-university-sp|strip|2089:99.1|Purdue University|-86.93937|40.41254|퍼듀대학교 퍼듀 대학교 웨스트라피엣 미국 west lafayette usa united states 비행 조종 pilot airport 공항",
+  "u-gb-university-of-oxford-rh|rhythm|row|University of Oxford|-1.25339|51.75981|옥스퍼드대학교 옥스퍼드 대학교 영국 oxford uk england britain 리듬 박자 rhythm",
+  "u-gb-university-of-cambridge-fo|form|chalk|University of Cambridge|0.10832|52.20271|케임브리지대학교 케임브리지 대학교 영국 cambridge uk england britain 암산 계산 formula",
+  "u-gb-imperial-college-london-gr|grid|grid|Imperial College London|-0.17564|51.50013|임페리얼칼리지런던 임페리얼 칼리지 런던 영국 london uk england britain icl 전력망 회로 잇기 power grid",
+  "u-gb-university-of-edinburgh-cl|climb|stairs|University of Edinburgh|-3.18837|55.94291|에든버러대학교 에든버러대 에든버러 대학교 영국 edinburgh uk england britain 오르기 등반 climb",
+  "u-gb-lse-ra|rally|court|London School of Economics|-0.11819|51.51416|런던정경대학교 LSE 런던 정경대학교 영국 london uk england britain lse 랠리 공치기 rally",
+  "u-gb-university-of-manchester-gr|grid|grid|University of Manchester|-2.23448|53.46519|맨체스터대학교 맨체스터대 맨체스터 대학교 영국 manchester uk england britain 전력망 회로 잇기 power grid",
+  "u-ca-ubc-hp|hop|salmon|University of British Columbia|-123.25334|49.26620|브리티시컬럼비아대학교 UBC 브리티시컬럼비아 대학교 밴쿠버 캐나다 vancouver canada ubc 길건너기 건너기 hop crossing",
+  "u-ca-university-of-toronto-ob|orbit|hall|University of Toronto|-79.39518|43.66292|토론토대학교 토론토대 토론토 대학교 캐나다 toronto canada 인베이더 invaders",
+  "u-ca-mcgill-university-ra|rally|court|McGill University|-73.57989|45.50606|맥길대학교 맥길 대학교 몬트리올 캐나다 montreal canada 랠리 공치기 rally",
+  "u-cn-tsinghua-university-gr|grid|grid|Tsinghua University|116.32204|40.00146|칭화대 칭화대학교 베이징 중국 beijing china qinghua 전력망 회로 잇기 power grid",
+  "u-cn-peking-university-st|stack|tower|Peking University|116.30491|39.98977|베이징대 베이징대학교 베이징 중국 beijing china pku beida 쌓기 탑쌓기 stack",
+  "u-cn-fudan-university-ra|rally|court|Fudan University|121.49884|31.30117|푸단대 푸단대학교 상하이 중국 shanghai china 랠리 공치기 rally",
+  "u-cn-shanghai-jiao-tong-me|metro|metro|Shanghai Jiao Tong University|121.42724|31.19981|상하이자오퉁대학교 자오퉁대 상하이 자오퉁 대학교 중국 shanghai china sjtu 지하철 열차 metro train",
+  "u-cn-zhejiang-university-rh|rhythm|row|Zhejiang University|120.07438|30.30591|저장대 저장대학교 항저우 중국 hangzhou china zju 리듬 박자 rhythm",
+  "u-cn-ustc-fo|form|chalk|USTC|117.26559|31.83907|USTC 중국과학기술대학교 허페이 중국 hefei china university of science and technology 암산 계산 formula",
+  "u-hk-hkust-cl|climb|stairs|HKUST|114.26694|22.33608|HKUST 홍콩과학기술대학교 홍콩 중국 hong kong china university of science and technology ust 오르기 등반 climb",
+  "u-jp-university-of-tokyo-ar|arch|red|University of Tokyo|139.76528|35.71224|도쿄대 도쿄대학교 도쿄 일본 tokyo japan utokyo todai 아치 비행 arch",
+  "u-jp-kyoto-university-fo|form|chalk|Kyoto University|135.78276|35.02750|교토대 교토대학교 교토 일본 kyoto japan kyodai 암산 계산 formula",
+  "u-jp-osaka-university-ob|orbit|hall|Osaka University|135.52392|34.82028|오사카대 오사카대학교 오사카 일본 osaka japan handai 인베이더 invaders",
+  "u-jp-tohoku-university-gr|grid|grid|Tohoku University|140.87524|38.25250|도호쿠대 도호쿠대학교 센다이 일본 sendai japan 전력망 회로 잇기 power grid",
+  "u-jp-science-tokyo-st|stack|tower|Institute of Science Tokyo|139.68145|35.60501|도쿄과학대 도쿄과학대학교 옛 도쿄공업대 도쿄 일본 tokyo japan tech institute of technology 쌓기 탑쌓기 stack",
+  "u-jp-waseda-university-rh|rhythm|row|Waseda University|139.71706|35.70918|와세다 와세다대학교 도쿄 일본 tokyo japan 리듬 박자 rhythm",
+  "u-sg-ntu-st|stack|city|Nanyang Technological University|103.68410|1.34841|NTU 난양공과대학교 싱가포르 singapore ntu 쌓기 탑쌓기 stack",
+  "u-in-iit-bombay-fo|form|exam|IIT Bombay|72.91621|19.13262|인도공과대학교봄베이 IIT 봄베이 인도공과대학교 뭄바이 인도 mumbai india indian institute of technology bombay iitb 암산 계산 formula",
+  "u-in-iisc-gr|grid|grid|Indian Institute of Science|77.56838|13.02223|IISc 인도과학원 벵갈루루 인도 bengaluru india iisc bangalore 전력망 회로 잇기 power grid",
+  "u-in-iit-madras-hp|hop|crossing|IIT Madras|80.23548|12.99416|인도공과대학교마드라스 IIT 마드라스 인도공과대학교 첸나이 인도 chennai india indian institute of technology madras iitm 길건너기 건너기 hop crossing",
+  "u-in-university-of-delhi-ra|rally|court|University of Delhi|77.20976|28.68483|델리대학교 델리대 델리 대학교 인도 delhi india 랠리 공치기 rally",
+  "u-au-university-of-melbourne-me|metro|metro|University of Melbourne|144.95933|-37.79970|멜버른대학교 멜버른대 멜버른 대학교 호주 melbourne australia 지하철 열차 metro train",
+  "u-au-university-of-sydney-wl|wall|hall|University of Sydney|151.18941|-33.89008|시드니대학교 시드니대 시드니 대학교 호주 sydney australia 벽돌깨기 breaker",
+  "u-au-anu-fo|form|chalk|Australian National University|149.11863|-35.28127|ANU 호주국립대학교 캔버라 호주 canberra australia anu 암산 계산 formula",
+  "u-au-unsw-sydney-gr|grid|grid|UNSW Sydney|151.23265|-33.91760|뉴사우스웨일스대학교 UNSW 뉴사우스웨일스 대학교 시드니 호주 sydney australia university of new south wales 전력망 회로 잇기 power grid",
+  "u-nz-university-of-auckland-rh|rhythm|row|University of Auckland|174.77030|-36.85205|오클랜드대학교 오클랜드대 오클랜드 대학교 뉴질랜드 auckland new zealand 리듬 박자 rhythm",
+  "u-de-tu-munich-gr|grid|grid|Technical University of Munich|11.56920|48.14907|뮌헨공과대학교 TUM 뮌헨 공과대학교 독일 munich germany tum technische universitat munchen 전력망 회로 잇기 power grid",
+  "u-de-lmu-munich-fo|form|chalk|LMU Munich|11.57161|48.14728|뮌헨대학교 LMU 뮌헨 대학교 독일 munich germany ludwig maximilians universitat munchen 암산 계산 formula",
+  "u-de-heidelberg-university-cl|climb|stairs|Heidelberg University|8.67104|49.41860|하이델베르크대학교 하이델베르크대 하이델베르크 대학교 독일 heidelberg germany 오르기 등반 climb",
+  "u-fr-sorbonne-university-ra|rally|court|Sorbonne University|2.35923|48.84690|소르본대학교 소르본 대학교 파리 프랑스 paris france sorbonne universite jussieu 랠리 공치기 rally",
+  "u-fr-ecole-polytechnique-fo|form|chalk|Ecole Polytechnique|2.20814|48.71232|에콜폴리테크니크 폴리테크니크 에콜 팔레조 프랑스 palaiseau france x polytechnique 암산 계산 formula",
+  "u-ch-eth-zurich-fo|form|chalk|ETH Zurich|8.54905|47.37650|취리히연방공과대학교 ETH 취리히 연방공과대학교 스위스 zurich switzerland eth zuerich 암산 계산 formula",
+  "u-ch-epfl-gr|grid|grid|EPFL|6.56826|46.51866|로잔연방공과대학교 EPFL 로잔 연방공과대학교 스위스 lausanne switzerland ecole polytechnique federale de 전력망 회로 잇기 power grid",
+  "u-nl-tu-delft-cl|climb|stairs|TU Delft|4.37530|51.99800|델프트공과대학교 델프트공대 델프트 공과대학교 네덜란드 delft netherlands university of technology 오르기 등반 climb",
+  "u-nl-wageningen-university-ob|orbit|hall|Wageningen University|5.66511|51.98544|바헤닝언대학교 바헤닝언대 바헤닝언 대학교 네덜란드 wageningen netherlands 인베이더 invaders",
+  "u-be-ku-leuven-st|stack|tower|KU Leuven|4.68533|50.86163|루뱅대학교 루뱅대 루뱅 대학교 KU Leuven 벨기에 leuven belgium katholieke universiteit louvain 쌓기 탑쌓기 stack",
+  "u-se-karolinska-institute-ob|orbit|hall|Karolinska Institute|18.02973|59.34874|카롤린스카연구소 카롤린스카 연구소 스톡홀름 스웨덴 stockholm sweden karolinska institutet ki 인베이더 invaders",
+  "u-dk-university-of-copenhagen-me|metro|ring|University of Copenhagen|12.56327|55.70072|코펜하겐대학교 코펜하겐대 코펜하겐 대학교 덴마크 copenhagen denmark 지하철 열차 metro train",
+  "u-fi-aalto-university-st|stack|city|Aalto University|24.83045|60.18608|알토대학교 알토대 알토 대학교 에스포 핀란드 espoo finland 쌓기 탑쌓기 stack",
+  "u-no-ntnu-ar|arch|stone|NTNU|10.40443|63.41931|노르웨이과학기술대학교 NTNU 노르웨이 과학기술대학교 트론헤임 trondheim norway norwegian university of science and technology 아치 비행 arch",
+  "u-ie-trinity-college-dublin-wl|wall|hall|Trinity College Dublin|-6.25234|53.34319|트리니티칼리지더블린 트리니티 칼리지 더블린 아일랜드 dublin ireland tcd 벽돌깨기 breaker",
+  "u-it-university-of-bologna-ar|arch|stone|University of Bologna|11.35051|44.49779|볼로냐대학교 볼로냐대 볼로냐 대학교 이탈리아 bologna italy unibo 아치 비행 arch",
+  "u-it-politecnico-di-milano-st|stack|city|Politecnico di Milano|9.22824|45.47866|밀라노공과대학교 밀라노공대 밀라노 공과대학교 이탈리아 milan italy polimi polytechnic 쌓기 탑쌓기 stack",
+  "u-es-university-of-salamanca-hp|hop|frog|University of Salamanca|-5.67614|40.96672|살라망카대학교 살라망카대 살라망카 대학교 스페인 salamanca spain 길건너기 건너기 hop crossing",
+  "u-pt-university-of-coimbra-ob|orbit|hall|University of Coimbra|-8.42147|40.20802|코임브라대학교 코임브라대 코임브라 대학교 포르투갈 coimbra portugal 인베이더 invaders",
+  "u-at-university-of-vienna-ra|rally|court|University of Vienna|16.35992|48.21188|빈대학교 빈대 빈 대학교 오스트리아 vienna austria 랠리 공치기 rally",
+  "u-pl-jagiellonian-university-me|metro|ring|Jagiellonian University|19.90922|50.03060|야기엘론스키대학교 야기엘론스키대 야기엘론스키 대학교 크라쿠프 폴란드 krakow poland uniwersytet jagiellonski cracow 지하철 열차 metro train",
+  "u-tr-bogazici-university-rh|rhythm|row|Bogazici University|29.05216|41.08493|보아지치대학교 보아지치대 보아지치 대학교 이스탄불 튀르키예 istanbul turkey turkiye bosphorus university bogazici 리듬 박자 rhythm",
+  "u-sa-kaust-gr|grid|grid|KAUST|39.10346|22.30771|킹압둘라과학기술대학교 KAUST 킹 압둘라 과학기술대학교 투왈 사우디아라비아 thuwal saudi arabia king abdullah university of science and technology 전력망 회로 잇기 power grid",
+  "u-eg-cairo-university-cl|climb|dome|Cairo University|31.20810|30.02681|카이로대학교 카이로대 카이로 대학교 기자 이집트 giza egypt 오르기 등반 climb",
+  "u-za-university-of-cape-town-cl|climb|stairs|University of Cape Town|18.46899|-33.95676|케이프타운대학교 케이프타운대 케이프타운 대학교 남아프리카공화국 cape town south africa 오르기 등반 climb",
+  "u-za-witwatersrand-wl|wall|hall|University of the Witwatersrand|28.02609|-26.18888|비트바테르스란트대학교 비츠 비트바테르스란트 대학교 요하네스버그 남아프리카공화국 johannesburg south africa wits 벽돌깨기 breaker",
+  "u-ng-university-of-lagos-rh|rhythm|row|University of Lagos|3.39471|6.51203|라고스대학교 라고스대 라고스 대학교 나이지리아 lagos nigeria 리듬 박자 rhythm",
+  "u-ke-university-of-nairobi-me|metro|metro|University of Nairobi|36.81732|-1.27966|나이로비대학교 나이로비대 나이로비 대학교 케냐 nairobi kenya 지하철 열차 metro train",
+  "u-br-university-of-sao-paulo-me|metro|snake|University of Sao Paulo|-46.72247|-23.55906|상파울루대학교 USP 상파울루 대학교 브라질 sao paulo brazil usp universidade de 지하철 열차 metro train",
+  "u-mx-unam-wl|wall|hall|UNAM|-99.18733|19.33223|멕시코국립자치대학교 UNAM 멕시코 국립자치대학교 멕시코시티 mexico city universidad nacional autonoma de 벽돌깨기 breaker",
+  "u-ar-u-of-buenos-aires-ra|rally|court|University of Buenos Aires|-58.43838|-34.54490|부에노스아이레스대학교 UBA 부에노스아이레스 대학교 아르헨티나 buenos aires argentina uba universidad de 랠리 공치기 rally",
+  "u-cl-university-of-chile-ob|orbit|hall|University of Chile|-70.64996|-33.44539|칠레대학교 칠레대 칠레 대학교 산티아고 santiago chile universidad de 인베이더 invaders",
+  "u-co-universidad-de-los-andes-cl|climb|stairs|Universidad de los Andes|-74.06373|4.60140|로스안데스대학교 안데스대 로스안데스 대학교 보고타 콜롬비아 bogota colombia uniandes los andes 오르기 등반 climb",
+  "u-pe-san-marcos-fo|form|exam|National University of San Marcos|-77.08313|-12.05642|산마르코스국립대학교 산마르코스대 산마르코스 국립대학교 리마 페루 lima peru unmsm universidad nacional mayor de san marcos 암산 계산 formula",
+  "u-id-itb-bandung-gr|grid|grid|Bandung Institute of Technology|107.61094|-6.88928|반둥공과대학교 ITB 반둥 공과대학교 인도네시아 bandung indonesia itb institut teknologi 전력망 회로 잇기 power grid",
+  "u-vn-hanoi-univ-sci-tech-gr|grid|grid|Hanoi University of Science and Technology|105.84484|21.00553|하노이과학기술대학교 하노이공대 하노이 과학기술대학교 HUST 베트남 hanoi vietnam hust bach khoa 전력망 회로 잇기 power grid",
+  "u-ph-up-diliman-me|metro|metro|University of the Philippines Diliman|121.06752|14.65472|필리핀대학교딜리만 UP 딜리만 필리핀 대학교 케손시티 quezon city philippines upd 지하철 열차 metro train",
+  "u-bd-university-of-dhaka-wl|wall|hall|University of Dhaka|90.39153|23.73322|다카대학교 다카대 다카 대학교 방글라데시 dhaka bangladesh du 벽돌깨기 breaker"
+];
+function arcWorld() {                                /* the places this list makes */
+  return ARC_WORLD.map(function (row) {
+    const f = row.split('|'), p = { id: f[0], g: f[1], name: f[3], lon: +f[4], lat: +f[5], aka: f[6] };
+    if (f[1] === 'strip') { const q = f[2].split(':'); p.len = +q[0]; p.brg = +q[1]; p.range = 0.002; } else if (f[1] === 'wall' || f[1] === 'orbit') p.sym = f[2]; else if (f[2]) p.skin = f[2];
+    return p;
+  });
 }
 
 /* Six more games that were asked for by name, for three campuses. Like those of games2.js and games3.js they need nothing from the map: a game
@@ -4535,7 +5501,7 @@ function arcadeGames4(K, A, games, places, kit) {
     orbit: { rows: ['.w.......w.', '...........', '..aa.bb.cc.', '..aa.bb.cc.', '...........', '.....o.....', '...........', '....www....', '..wwwwwww..', '....www....', '.....w.....'], pal: { a: '#ff5d5d', b: '#ffd84d', c: '#6be675', o: '#fff', w: '#cfd6e4' } }
   });
   if (K.icons && K.icons.sudoku) { K.icons.quad = K.icons.sudoku; K.icons.quadx = { rows: K.icons.sudoku.rows, pal: { w: '#ffd84d', y: '#ff5d5d', c: '#ffffff' } }; }
-  if (K.icons && K.icons.paddle) K.icons.wall = K.icons.paddle;   /* the hard board has a golden sign */
+  if (K.icons && K.icons.paddle) K.icons.wall = K.icons.paddle; if (K.icons && K.icons.pilot) K.icons.strip = K.icons.pilot;   /* the hard board has a golden sign */
 
   /* ---- their places. The owner of the site named the campuses and the games: a pond of the University of Seoul, eight spots of KAIST in
      Daejeon (its duck pond, main gate and buildings; the positions are those of the map), and two by the University of British Columbia
@@ -4546,7 +5512,7 @@ function arcadeGames4(K, A, games, places, kit) {
     { id: 'x-kr-kaist-duck-pond', g: 'duck', name: 'Duck Pond, KAIST', lon: 127.3628, lat: 36.3683, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 오리연못 오리 거위 korea' },
     { id: 'x-kr-kaist-main-gate', g: 'bike', name: 'Main Gate, KAIST', lon: 127.3638, lat: 36.3661, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 정문 자전거 bicycle bike korea' },
     { id: 'x-kr-kaist-sports-complex', g: 'pool', name: 'Sports Complex, KAIST', lon: 127.3616, lat: 36.3725, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 스포츠컴플렉스 당구 billiards pool korea' },
-    { id: 'x-kr-kaist-library', g: 'quad', name: 'Library, KAIST', lon: 127.3625, lat: 36.3696, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 도서관 학술문화관 수도쿠 스도쿠 sudoku korea' },
+    { id: 'x-kr-kaist-library', g: 'quadx', n: 20, name: 'Library, KAIST', lon: 127.3625, lat: 36.3696, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 도서관 학술문화관 수도쿠 스도쿠 sudoku korea' },
     { id: 'x-kr-kaist-tae-wul-gwan', g: 'poker', name: 'Tae Wul Gwan, KAIST', lon: 127.3599, lat: 36.3732, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 태울관 포커 poker cards korea' },
     { id: 'x-kr-kaist-satellite-center', g: 'orbit', sym: 'goose', name: 'Satellite Research Center, KAIST', lon: 127.3663, lat: 36.3726, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 인공위성연구소 인베이더 invaders satrec 거위 goose korea' },
     { id: 'x-kr-kaist-creative-learning', g: 'plus', name: 'Creative Learning Building, KAIST', lon: 127.3625, lat: 36.3703, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 창의학습관 덧셈 더하기 addition korea' },
@@ -4557,12 +5523,15 @@ function arcadeGames4(K, A, games, places, kit) {
   /* ---- the universities (campus.js): a Sudoku at each, the hard one at those at the top of a world ranking, and at some a second game whose
      landmark is the symbol of the university ---- */
   if (typeof arcCampus === 'function') arcCampus().forEach(function (p) { places.push(p); });
+  /* ---- the long list (world.js): a landmark in each of 150 capitals, and a second game at each university ---- */
+  if (typeof arcWorld === 'function') arcWorld().forEach(function (p) { places.push(p); });
   if (typeof location !== 'undefined' && /[?&]lab=1/.test(location.search)) {      /* the lab: a test bench for each by Seoul City Hall (?lab=1); ?sym=tiger gives the two benches of the landmark games that symbol */
     const sy = (/[?&]sym=([a-z]+)/.exec(location.search) || [])[1];
-    ['pond', 'duck', 'bike', 'pool', 'poker', 'maple', 'ramen', 'plus', 'times', 'orbit', 'quad', 'quadx', 'wall'].forEach(function (g, i) {
+    ['pond', 'duck', 'bike', 'pool', 'poker', 'maple', 'ramen', 'plus', 'times', 'orbit', 'quad', 'quadx', 'wall', 'climb'].forEach(function (g, i) {
       const p = { id: 'lab-' + g, g: g, name: 'Test bench ' + (13 + i) + ' (' + g + ')', lon: 126.9779 + ((i % 6) - 2.5) * 0.0022, lat: 37.5663 - 0.0084 - Math.floor(i / 6) * 0.0028 };
       if (sy && (g === 'orbit' || g === 'wall')) p.sym = sy; places.push(p);
     });
+    places.push({ id: 'lab-strip', g: 'strip', name: 'Test bench 27 (strip)', lon: 126.9779 - 0.011, lat: 37.5663 - 0.0084, len: 2400, brg: 60, range: 0.002 });
   }
   return { maplePlan: maplePlan, pondFish: POND_FISH, birdAt: birdAt, birdOn: birdOn, duckJudge: duckJudge, NETFLY: NETFLY, bikeBusy: bikeBusy, bikeSeg: bikeSeg, poolSim: poolSim, poolBox: poolBox, poolPt: poolPt, poolAt: poolAt, POCK: POCK, RB: RB, pokerRank: pokerRank, pokerHold: pokerHold, pokerPlay: pokerPlay, PAY: PAY, mapleSeen: mapleSeen, mapleReach: mapleReach, mapleBox: mapleBox, MAPLE: [MW, MH] };
 }
@@ -5006,7 +5975,7 @@ function arcadeGames3(K, A, games, places, kit) {
 }
 
 /* The games that need nothing from the map. Each stands at a place of the list, holds the camera over it and plays on a field of its own,
-   drawn over the dimmed map. Eight kinds: SKY STACK, ARCH FLIGHT, STREET HOP, GREAT RALLY, METRO LINE, POWER GRID, FORMULA RUSH, RHYTHM ROW.
+   drawn over the dimmed map. Nine kinds: SKY STACK, ARCH FLIGHT, STREET HOP, TOWER CLIMB, GREAT RALLY, METRO LINE, POWER GRID, FORMULA RUSH, RHYTHM ROW.
    A kind has skins, so that it can wear what suits its place (a city, a battery, a salmon run, a school's cheer).
    The interface is that of games.js: stage(state, lv) lays stage lv on a state; over, won and score speak of that one stage; focus says
    where the thing the player steers stands (under the field where two lines over it would hide what the player has to see). */
@@ -5209,6 +6178,80 @@ function arcadeGames2(K, A, games, places) {
       K.hud(st.score, st.lives, 'ACROSS ' + st.home + '/' + st.need);
     },
     focus: function (st) { return [st.bx + (st.col + 0.5) * st.cs, st.by + (st.L + 2) * st.cs + K.u + 4, 6]; }      /* below the field, under the hopper's column */
+  });
+
+  /* ================= TOWER CLIMB: up the face of a landmark, square by square, past closed shutters, while things come down it and the water comes up ================= */
+  const CLIMB_SKIN = {
+    tower: { wall: '#27324c', rib: '#35446a', win: '#141c33', lit: '#ffd84d', shut: '#3d4d74', top: '#ff5d5d' },
+    stairs: { wall: '#3f3a31', rib: '#5d5547', win: '#2a261f', lit: '#e9c46a', shut: '#6b6252', top: '#7dff9b' },
+    dome: { wall: '#1c444b', rib: '#2c6670', win: '#102c35', lit: '#7dfff2', shut: '#33737e', top: '#ffd84d' }
+  };
+  const CLIMBER = { rows: ['..yyy..', 'r.yyy.r', 'rrbbbrr', '..bbb..', '..bbb..', '.b...b.', 'kk...kk'], pal: { y: '#ffd9a8', r: '#ff5d5d', b: '#4d7cff', k: '#1c2233' } };
+  const POT = { rows: ['.g.g.g.', '..ggg..', 'ppppppp', '.ppppp.', '.ppppp.', '..ppp..'], pal: { g: '#6be675', p: '#c8553d' } };
+  function climbGeom(st) { field(st, 0.62); st.cs = Math.floor(Math.min(st.fw / st.C, st.fh / st.V)); st.bx = Math.round(st.fx + (st.fw - st.C * st.cs) / 2); st.by = Math.round(st.fy + (st.fh - st.V * st.cs) / 2); }
+  function climbOpen(st, col, row) { return col >= 0 && col < st.C && row >= 0 && (row >= st.H || row === 0 || (st.open[row] >> col & 1) === 1); }   /* the ground and the top are open all along; in between, the squares the stage left open */
+  function climbStep(st, dc, dr) {                   /* one square sideways, up or down, when that square is open; what lies on it is taken */
+    const nc = st.col + dc, nr = Math.min(st.H, st.row + dr); if (!climbOpen(st, nc, nr) || nr < 0 || (nc === st.col && nr === st.row)) { if (dc || dr) K.snd('tick', 0.6); return false; }
+    st.col = nc; st.row = nr; st.stepT = 0.09; K.snd('step', 1.4 + (nr % 12) * 0.05); if (nr > st.top) { st.top = nr; st.score += 10; }
+    for (let i = st.loots.length - 1; i >= 0; i--) if (st.loots[i].row === nr && st.loots[i].col === nc) { arcTake(K, st, st.loots[i].kind, st.bx + (nc + 0.5) * st.cs, st.by + (st.V - 1 - (nr - st.cam)) * st.cs); st.loots.splice(i, 1); }
+    return true;
+  }
+  games.climb = game({
+    title: 'TOWER CLIMB', how: 'CLIMB TO THE TOP AHEAD OF THE WATER. STEP ASIDE FROM WHAT FALLS.', icon: 'climb', pads: 'lrud',
+    stage: function (st, lv) {                         /* a taller face with fewer open squares, more things falling faster, and water that rises sooner, the higher the stage */
+      const rand = arcRand(lv.seed), C = 5, H = 16 + Math.round(26 * lv.p) + (lv.boss ? 4 : 0), loots = [], open = [31], free = 0.75 - 0.5 * lv.p; let c0 = 2;
+      for (let r = 1; r < H; r++) {                      /* a way up is always left: it goes up one column, and now and then a step or two aside on a floor */
+        let c1 = c0; if (rand() < 0.35 + 0.35 * lv.p) c1 = clamp(c0 + (rand() < 0.5 ? -1 : 1) * (rand() < 0.3 * lv.p ? 2 : 1), 0, C - 1);
+        let m = 0; for (let i = 0; i < C; i++) if ((i >= Math.min(c0, c1) && i <= Math.max(c0, c1)) || rand() < free) m |= 1 << i; open.push(m); c0 = c1;
+      }
+      for (let i = arcLootN(lv, 3), guard = 0; i > 0 && guard < 400; guard++) { const row = 3 + Math.floor(rand() * (H - 4)), col = Math.floor(rand() * C); if (!(open[row] >> col & 1) || loots.some(function (q) { return q.row === row && q.col === col; })) continue; loots.push({ row: row, col: col, kind: arcLoot(lv, rand()) }); i--; }
+      Object.assign(st, { lv: lv, t: 0, time: 0, C: C, H: H, V: 11, open: open, row: 0, col: 2, top: 0, cam: 0, pots: [], next: 1.4, rate: 0.5 + 1.1 * lv.p, fall: 2.6 + 2.4 * lv.p, sea: -3.5, rise: 0.5 + 0.6 * lv.p + (lv.boss ? 0.08 : 0), loots: loots, lives: 3, score: 0, dead: false, cleared: false, safe: 0, stepT: 0, held: 0, limit: 14 + H * 1.1 });
+      climbGeom(st);
+    },
+    start: function (v, k, lv) { const st = { v: v, skin: CLIMB_SKIN[v.skin] || CLIMB_SKIN.tower }; games.climb.stage(st, lv); return st; },
+    resize: function (st) { climbGeom(st); },
+    update: function (st, dt) {
+      st.t += dt; st.time += dt; st.safe = Math.max(0, st.safe - dt); st.stepT = Math.max(0, st.stepT - dt); st.held = K.keys.up ? st.held + dt : 0;
+      if (K.hit('left')) climbStep(st, -1, 0); else if (K.hit('right')) climbStep(st, 1, 0); else if (K.hit('down')) climbStep(st, 0, -1); else if (K.hit('up') || K.hit('a') || (st.held > 0.28 && st.stepT <= 0)) climbStep(st, 0, 1);
+      else if (K.ptr.tap) {                              /* a tap beside the climber steps aside, one below steps down, anywhere else climbs */
+        const dx = K.ptr.x - (st.bx + (st.col + 0.5) * st.cs), dy = K.ptr.y - (st.by + (st.V - 0.5 - (st.row - st.cam)) * st.cs);
+        if (Math.abs(dx) > st.cs * 0.6 && Math.abs(dx) > Math.abs(dy) * 0.8) climbStep(st, dx > 0 ? 1 : -1, 0); else if (dy > st.cs * 0.8) climbStep(st, 0, -1); else climbStep(st, 0, 1);
+      }
+      if (st.row >= st.H) { st.cleared = true; st.score += 200 + st.lives * 100 + Math.round(Math.max(0, st.limit - st.time) * 6); K.snd('good'); K.burst(st.bx + (st.col + 0.5) * st.cs, st.by + st.cs, ['#7dff9b', '#fff', '#ffd84d'], 18, 200); return; }
+      st.cam += (Math.max(0, Math.min(st.H - st.V + 2, st.row - 3)) - st.cam) * Math.min(1, dt * 8);
+      if (st.time > 1.5) st.sea += st.rise * dt;         /* the water comes up from below, steadily; it must not reach the climber */
+      const hurt = function (c1, c2) { st.lives--; st.safe = 1.4; K.snd('boom', 1.5); K.shake(10); K.burst(st.bx + (st.col + 0.5) * st.cs, st.by + (st.V - 0.5 - (st.row - st.cam)) * st.cs, [c1, c2], 16, 220); if (st.lives <= 0) st.dead = true; };
+      if (st.sea > st.row - 0.15 && st.safe <= 0) { hurt('#4dd0ff', '#fff'); if (st.dead) return; st.sea = st.row - 5; }   /* caught: a life is gone and the water falls back five floors */
+      st.next -= dt; if (st.next <= 0) { st.pots.push({ col: Math.floor(Math.random() * st.C), y: st.cam + st.V + 0.5 }); st.next = (0.7 + Math.random() * 0.6) / st.rate; }
+      for (let i = st.pots.length - 1; i >= 0; i--) {
+        const q = st.pots[i]; q.y -= st.fall * dt;
+        if (st.safe <= 0 && q.col === st.col && Math.abs(q.y - st.row) < 0.6) { st.pots.splice(i, 1); hurt('#ff6b6b', '#fff'); if (st.dead) return; }
+        else if (q.y < Math.max(st.cam - 1.5, st.sea - 0.5)) st.pots.splice(i, 1);
+      }
+    },
+    draw: function (st) {
+      const u = K.u, S = st.skin, cs = st.cs, C = st.C, V = st.V, bx = st.bx, by = st.by, RY = function (r) { return by + (V - 1 - (r - st.cam)) * cs; }, g = Math.max(1, Math.round(cs * 0.06));
+      K.dim(0.55); K.rect(bx - u, by - u, C * cs + 2 * u, V * cs + 2 * u, '#ffe7b5'); K.rect(bx, by, C * cs, V * cs, S.wall);
+      const c = K.ctx; c.save(); c.beginPath(); c.rect(bx, by, C * cs, V * cs); c.clip();
+      for (let r = Math.floor(st.cam) - 1; r <= st.cam + V + 1; r++) {
+        if (r < 0) continue; const y = RY(r);
+        if (r >= st.H) { K.rect(bx, y, C * cs, cs, S.top); if (r === st.H) K.text('TOP', bx + C * cs / 2, y + cs / 2 - 3.5 * u, { a: 'c', s: u, c: '#0a1020', sh: null }); continue; }
+        K.rect(bx, y + cs - Math.max(1, u - 1), C * cs, Math.max(1, u - 1), S.rib);
+        for (let i = 0; i < C; i++) {
+          if (climbOpen(st, i, r)) K.rect(bx + i * cs + cs * 0.24, y + cs * 0.2, cs * 0.52, cs * 0.5, arcCrc(r + ':' + i + ':' + st.lv.seed) % 5 === 0 ? S.lit : S.win);
+          else { K.rect(bx + i * cs + g, y + g, cs - 2 * g, cs - 2 * g - Math.max(1, u - 1), S.shut); K.rect(bx + i * cs + g, y + cs * 0.3, cs - 2 * g, Math.max(1, u - 1), S.wall); K.rect(bx + i * cs + g, y + cs * 0.58, cs - 2 * g, Math.max(1, u - 1), S.wall); }   /* a closed shutter: no way through */
+        }
+      }
+      st.loots.forEach(function (q) { loot(q.kind, bx + (q.col + 0.5) * cs, RY(q.row) + cs / 2, Math.max(1, Math.floor(cs / 10))); });
+      st.pots.forEach(function (q) { K.spr(POT, bx + (q.col + 0.5) * cs, RY(q.y) + cs / 2, Math.max(1, Math.floor(cs / 9))); });
+      if (!(st.safe > 0 && Math.floor(st.t * 14) % 2)) K.spr(CLIMBER, bx + (st.col + 0.5) * cs, RY(st.row) + cs / 2 - (st.stepT > 0 ? cs * 0.14 : 0), Math.max(1, Math.floor(cs / 9)));
+      const wy = RY(st.sea) + cs; if (wy < by + V * cs) { K.rect(bx, wy, C * cs, by + V * cs - wy, 'rgba(46,140,220,0.62)'); for (let x = 0; x < C * cs; x += 4 * u) K.rect(bx + x + (Math.floor(st.t * 3) % 2 ? 2 * u : 0), wy - u, 2 * u, u, '#bfe6ff'); }   /* the water, with a line of foam on it */
+      c.restore();
+      const up = clamp(st.row / st.H, 0, 1), wet = clamp((st.sea + 1) / st.H, 0, 1); K.rect(bx + C * cs + 2 * u, by, 2 * u, V * cs, '#0a1020'); K.rect(bx + C * cs + 2 * u, by + V * cs * (1 - wet), 2 * u, V * cs * wet, '#2e8cdc'); K.rect(bx + C * cs + 2 * u, by + V * cs * (1 - up) - u, 2 * u, 2 * u, '#7dff9b');   /* how far up the face the climber is, and the water */
+      if (st.time > 1.5 && st.time < 4 && st.row < 2 && Math.floor(st.t * 2.5) % 2) K.text(K.coarse ? 'TAP ABOVE: CLIMB. TAP BESIDE: STEP' : 'UP  LEFT  RIGHT', K.W / 2, by + V * cs * 0.62, { a: 'c', s: u, c: '#7fe0ff' });
+      K.hud(st.score, st.lives, 'FLOOR ' + st.row + '/' + st.H);
+    },
+    focus: function (st) { return [st.bx + (st.col + 0.5) * st.cs, st.by + st.V * st.cs + K.u + 4, 6]; }      /* below the field, under the climber's column */
   });
 
   /* ================= GREAT RALLY: first to three points over the net ================= */
@@ -5496,6 +6539,7 @@ function arcadeGames2(K, A, games, places) {
 
   /* ---- the coins of these games, eleven dots square ---- */
   if (K.icons) Object.assign(K.icons, {
+    climb: { rows: ['....rrr....', '...wwwww...', '...w.w.w...', '...wwwww...', '...w.wyw...', '...wwwyw...', '...w.wbw...', '...wwwww...', '...w.w.w...', '..wwwwwww..', '.ggggggggg.'], pal: { r: '#ff5d5d', w: '#9fb6d4', y: '#ffd9a8', b: '#4d7cff', g: '#3a4c66' } },
     stack: { rows: ['...........', '....ccc....', '...........', '...bbbbb...', '...b.b.b...', '..aaaaaaa..', '..a.a.a.a..', '.bbbbbbbbb.', '.b.b.b.b.b.', 'aaaaaaaaaaa', 'a.a.a.a.a.a'], pal: { a: '#cfd6e4', b: '#8ecae6', c: '#ffd84d' } },
     arch: { rows: ['ss.......ss', 'ss.......ss', 'ss.......ss', 'sss.....sss', '...........', '.....ww....', '..wwwwww...', '....ww.....', 'sss.....sss', 'ss.......ss', 'ss.......ss'], pal: { s: '#cbbf9f', w: '#f4f1e6' } },
     hop: { rows: ['ggggggggggg', '...........', 'rrr...yyy..', '...........', '..bbbb...ww', '...........', '.....p.....', '....ppp....', '.....p.....', 'ggggggggggg', 'ggggggggggg'], pal: { g: '#2f6e4a', r: '#ff5d5d', y: '#ffd84d', b: '#4dd0ff', w: '#f4f1e6', p: '#ff8fa3' } },
@@ -5511,7 +6555,7 @@ function arcadeGames2(K, A, games, places) {
   if (typeof location !== 'undefined' && /[?&]lab=1/.test(location.search)) [['stack', 'city'], ['grid', 'neuron'], ['hop', 'salmon'], ['arch', 'steel'], ['rally', 'blue'], ['rhythm', 'cheer'], ['form', 'exam'], ['metro', 'ring']].forEach(function (g, i) {
     places.push({ id: 'lab-' + g[0], g: g[0], name: 'Test bench ' + (i + 1) + ' (' + g[1] + ')', lon: 126.9779 + ((i % 4) - 1.5) * 0.0022, lat: 37.5663 + (i < 4 ? 0.0028 : -0.0028), skin: g[1] });
   });
-  return { hopHit: hopHit, gridPower: gridPower, turn: turn, kit: { stand: stand, tapped: tapped, field: field, ground: ground, clip: clip, game: game, loot: loot, seed: LOOTSEED } };
+  return { hopHit: hopHit, gridPower: gridPower, turn: turn, skins: { stack: Object.keys(STACK_SKIN), arch: Object.keys(ARCH_SKIN), hop: Object.keys(HOP_SKIN), climb: Object.keys(CLIMB_SKIN), rally: Object.keys(RALLY_SKIN), metro: Object.keys(METRO_SKIN), grid: Object.keys(GRID_SKIN), form: Object.keys(FORM_SKIN), rhythm: Object.keys(RHY_SKIN) }, kit: { stand: stand, tapped: tapped, field: field, ground: ground, clip: clip, game: game, loot: loot, seed: LOOTSEED } };
 }
 
 /* The games of the arcade. Each is an object with a title, one line of how to play, an icon, the buttons it wants for fingers, and:
@@ -6173,7 +7217,7 @@ function arcadeGames(K, A) {
   });
   finders.push(function (v, near, b, out) {              /* the places of the list whose games need nothing from the map */
     if (v.range > 0.004) return;
-    places.forEach(function (p) { const g = games[p.g]; if (!g || !g.free) return; const d = near(p.lon, p.lat); if (d < 5000) out.push({ key: 'pl' + p.id, id: p.g, d: d - 300, venue: { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: p.h || 30, pid: p.id, n: p.n, skin: p.skin, sym: p.sym } }); });
+    places.forEach(function (p) { const g = games[p.g]; if (!g || !g.free) return; const d = near(p.lon, p.lat); if (d < 5000) out.push({ key: 'pl' + p.id, id: p.g, d: d - 300, venue: p.len ? { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: 0, pid: p.id, n: p.n, len: clamp(p.len, 1500, 4200), brg: p.brg } : { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: p.h || 30, pid: p.id, n: p.n, skin: p.skin, sym: p.sym } }); });
   });
   /* The list: places with a name, a ladder and a board of their own. A place the map finds near one of them (a landmark, a grid, a runway)
      takes the list's name for it; without a number of stages (n) a place has the number its name gives (arcStages). */
@@ -6196,16 +7240,27 @@ function arcadeGames(K, A) {
     if (c.venue.pid) return; const ic = games[c.id].icon;
     for (let i = 0; i < places.length; i++) { const p = places[i]; if (!games[p.g] || games[p.g].icon !== ic) continue; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); if (Math.hypot(d[0], d[1]) > (REACH[ic] || 500)) continue; c.venue.pid = p.id; c.venue.n = p.n; c.venue.label = p.name; c.id = p.g; return; }
   }
-  function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim); return out; }
+  /* Where the list has a runway of its own (strip) or the landmark of a capital as a game of its own (wall, orbit), what the map finds at the
+     same spot would be the same thing twice: it is left out. */
+  let own = null;
+  function venues(g, v, near, b) {
+    const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim);
+    if (!own || own.n !== places.length) { own = places.filter(function (p) { return p.g === 'strip' || (/^c-/.test(p.id) && (p.g === 'wall' || p.g === 'orbit')); }); own.n = places.length; }
+    return out.filter(function (c) {
+      if (c.venue.pid) return true; const ic = games[c.id].icon; if (ic !== 'pilot' && ic !== 'paddle') return true;
+      return !own.some(function (p) { if ((ic === 'pilot') !== (p.g === 'strip')) return false; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); return Math.hypot(d[0], d[1]) < (ic === 'pilot' ? 4500 : 200); });
+    });
+  }
   /* Two of the games above also stand at a place of the list where the map has no wide landmark and no street grid to offer: the place itself
      is then the venue. A building of pixels stands in for the landmark, or the symbol the place names, and the board lies square to the north.
-     They are games of their own in the list (orbit, wall, quad, quadx), so that what the map finds nearby is not taken for them. */
+     They are games of their own in the list (orbit, wall, quad, quadx, strip), so that what the map finds nearby is not taken for them. */
   function paddleSpot(v) { if (v.clon == null) { v.clon = v.lon; v.clat = v.lat; v.axis = 0; v.len = 90; v.wid = 40; if (v.h == null) v.h = 24; } return v; }
   games.orbit = Object.assign({}, games.invaders, { free: true, icon: 'orbit', frame: function (v) { return paddleFrame(paddleSpot(v)); }, ready: function () { return true; },
     start: function (v, k, lv) { const st = paddleBase(paddleSpot(v), 'invaders'); games.invaders.stage(st, lv); return st; } });
   games.wall = Object.assign({}, games.breaker, { free: true, icon: 'wall', frame: function (v) { return paddleFrame(paddleSpot(v)); }, ready: function () { return true; },
     start: function (v, k, lv) { const st = paddleBase(paddleSpot(v), 'breaker'); games.breaker.stage(st, lv); return st; } });
   games.quad = Object.assign({}, games.sudoku, { free: true, icon: 'quad' });
+  games.strip = Object.assign({}, games.pilot, { free: true, icon: 'strip' });   /* the flying game on a runway the list gives (its middle, its length and its bearing, taken from the map ahead of time) */
   games.quadx = Object.assign({}, games.sudoku, { free: true, icon: 'quadx', hard: true, title: 'HARD SUDOKU', how: 'CLICK A SQUARE. TYPE 1 TO 9. FEW DIGITS ARE GIVEN.' });   /* the hard board: the time bonus runs out half as fast, and there is a heart less */
   const more = typeof arcadeGames2 === 'function' ? arcadeGames2(K, A, games, places) : {};   /* the games that need nothing from the map (games2.js) */
   if (more.kit && typeof arcadeGames3 === 'function') Object.assign(more, arcadeGames3(K, A, games, places, more.kit));   /* the four that were asked for by name (games3.js) */
@@ -6960,7 +8015,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag }) : null;
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
-  if (playQ) setTimeout(function () { try { arcade.play(decodeURIComponent(playQ[1])); } catch (e) { /* an address that names no place */ } }, 2600);
+  if (playQ) setTimeout(function () { try { const vs = /[?&]vs=([^&#]+)/.exec(location.search); arcade.play(decodeURIComponent(playQ[1]), vs ? decodeURIComponent(vs[1]) : null); } catch (e) { /* an address that names no place */ } }, 2600);
   /* ---- the search box: type the name of a city, a landmark, a stadium or a campus, and fly there. The places of the arcade are found at once
      (in English or in Korean); the list of the world's larger towns is read when the box is first opened. A place with a game is flown to
      as a trip is, and its game starts there; a town without one is simply flown to ---- */
