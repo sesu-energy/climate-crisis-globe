@@ -613,8 +613,7 @@ function arcadeGames4(K, A, games, places, kit) {
     times: { rows: ['...........', '.ww.ww.....', '..w..w.....', '.ww.ww.y.y.', '........y..', '.ww.ww.y.y.', '..w..w.....', '.ww.ww.....', '...........', '.ggggggggg.', '...........'], pal: { w: '#2a2118', y: '#b3261e', g: '#b3261e' } },
     orbit: { rows: ['.w.......w.', '...........', '..aa.bb.cc.', '..aa.bb.cc.', '...........', '.....o.....', '...........', '....www....', '..wwwwwww..', '....www....', '.....w.....'], pal: { a: '#ff5d5d', b: '#ffd84d', c: '#6be675', o: '#fff', w: '#cfd6e4' } }
   });
-  if (K.icons && K.icons.sudoku) { K.icons.quad = K.icons.sudoku; K.icons.quadx = { rows: K.icons.sudoku.rows, pal: { w: '#ffd84d', y: '#ff5d5d', c: '#ffffff' } }; }
-  if (K.icons && K.icons.paddle) K.icons.wall = K.icons.paddle;   /* the hard board has a golden sign */
+  if (K.icons && K.icons.sudoku) K.icons.quad = K.icons.sudoku;
 
   /* ---- their places. The owner of the site named the campuses and the games: a pond of the University of Seoul, eight spots of KAIST in
      Daejeon (its duck pond, main gate and buildings; the positions are those of the map), and two by the University of British Columbia
@@ -627,21 +626,14 @@ function arcadeGames4(K, A, games, places, kit) {
     { id: 'x-kr-kaist-sports-complex', g: 'pool', name: 'Sports Complex, KAIST', lon: 127.3616, lat: 36.3725, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 스포츠컴플렉스 당구 billiards pool korea' },
     { id: 'x-kr-kaist-library', g: 'quad', name: 'Library, KAIST', lon: 127.3625, lat: 36.3696, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 도서관 학술문화관 수도쿠 스도쿠 sudoku korea' },
     { id: 'x-kr-kaist-tae-wul-gwan', g: 'poker', name: 'Tae Wul Gwan, KAIST', lon: 127.3599, lat: 36.3732, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 태울관 포커 poker cards korea' },
-    { id: 'x-kr-kaist-satellite-center', g: 'orbit', sym: 'goose', name: 'Satellite Research Center, KAIST', lon: 127.3663, lat: 36.3726, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 인공위성연구소 인베이더 invaders satrec 거위 goose korea' },
+    { id: 'x-kr-kaist-satellite-center', g: 'orbit', name: 'Satellite Research Center, KAIST', lon: 127.3663, lat: 36.3726, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 인공위성연구소 인베이더 invaders satrec korea' },
     { id: 'x-kr-kaist-creative-learning', g: 'plus', name: 'Creative Learning Building, KAIST', lon: 127.3625, lat: 36.3703, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 창의학습관 덧셈 더하기 addition korea' },
     { id: 'x-kr-kaist-natural-science', g: 'times', name: 'Natural Science Building, KAIST', lon: 127.3646, lat: 36.3699, aka: 'kaist daejeon 카이스트 한국과학기술원 대전 자연과학동 곱셈 곱하기 multiplication korea' },
     { id: 'x-ca-ubc-university-boulevard', g: 'ramen', name: 'University Boulevard, UBC', lon: -123.2483, lat: 49.2661, aka: 'ubc vancouver university of british columbia 밴쿠버 브리티시컬럼비아 라멘 ramen canada 캐나다' },
     { id: 'x-ca-pacific-spirit-park', g: 'maple', name: 'Pacific Spirit Park, by UBC', lon: -123.2300, lat: 49.2625, aka: 'ubc vancouver university of british columbia 밴쿠버 메이플 단풍 maple syrup canada 캐나다' }
   );
-  /* ---- the universities (campus.js): a Sudoku at each, the hard one at those at the top of a world ranking, and at some a second game whose
-     landmark is the symbol of the university ---- */
-  if (typeof arcCampus === 'function') arcCampus().forEach(function (p) { places.push(p); });
-  if (typeof location !== 'undefined' && /[?&]lab=1/.test(location.search)) {      /* the lab: a test bench for each by Seoul City Hall (?lab=1); ?sym=tiger gives the two benches of the landmark games that symbol */
-    const sy = (/[?&]sym=([a-z]+)/.exec(location.search) || [])[1];
-    ['pond', 'duck', 'bike', 'pool', 'poker', 'maple', 'ramen', 'plus', 'times', 'orbit', 'quad', 'quadx', 'wall'].forEach(function (g, i) {
-      const p = { id: 'lab-' + g, g: g, name: 'Test bench ' + (13 + i) + ' (' + g + ')', lon: 126.9779 + ((i % 6) - 2.5) * 0.0022, lat: 37.5663 - 0.0084 - Math.floor(i / 6) * 0.0028 };
-      if (sy && (g === 'orbit' || g === 'wall')) p.sym = sy; places.push(p);
-    });
-  }
+  if (typeof location !== 'undefined' && /[?&]lab=1/.test(location.search)) ['pond', 'duck', 'bike', 'pool', 'poker', 'maple', 'ramen', 'plus', 'times', 'orbit', 'quad'].forEach(function (g, i) {      /* the lab: a test bench for each by Seoul City Hall (?lab=1) */
+    places.push({ id: 'lab-' + g, g: g, name: 'Test bench ' + (13 + i) + ' (' + g + ')', lon: 126.9779 + ((i % 6) - 2.5) * 0.0022, lat: 37.5663 - 0.0084 - Math.floor(i / 6) * 0.0028 });
+  });
   return { maplePlan: maplePlan, pondFish: POND_FISH, birdAt: birdAt, birdOn: birdOn, duckJudge: duckJudge, NETFLY: NETFLY, bikeBusy: bikeBusy, bikeSeg: bikeSeg, poolSim: poolSim, poolBox: poolBox, poolPt: poolPt, poolAt: poolAt, POCK: POCK, RB: RB, pokerRank: pokerRank, pokerHold: pokerHold, pokerPlay: pokerPlay, PAY: PAY, mapleSeen: mapleSeen, mapleReach: mapleReach, mapleBox: mapleBox, MAPLE: [MW, MH] };
 }

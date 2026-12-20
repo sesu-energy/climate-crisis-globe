@@ -134,13 +134,6 @@ function arcKm(lon1, lat1, lon2, lat2) {             /* kilometres along the gre
   const D = Math.PI / 180, a = Math.pow(Math.sin((lat2 - lat1) * D / 2), 2) + Math.cos(lat1 * D) * Math.cos(lat2 * D) * Math.pow(Math.sin((lon2 - lon1) * D / 2), 2);
   return 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
 }
-/* the rows of the menu, now that the list is long: the places the visitor has begun come first, then the nearest to where the globe looks;
-   more counts the rest, which the search box finds by name */
-function arcMenu(places, begun, lon, lat, max) {
-  const rows = places.map(function (p) { return { p: p, km: arcKm(lon, lat, p.lon, p.lat), mine: !!(begun && begun[p.id]) }; });
-  rows.sort(function (a, b) { return (b.mine - a.mine) || (a.km - b.km); });
-  return { rows: rows.slice(0, max), more: Math.max(0, rows.length - max) };
-}
 /* the next stop: the nearest place of the list that this trip has not been to; when it has been to all, the nearest of the others, and a new round begins (lap) */
 function arcNext(places, from, seen) {
   let best = null, any = null; seen = seen || {};
@@ -778,14 +771,11 @@ function createArcade(globe, O) {
       const row = el('div', 'arc-row'), t = el('button', 'go trip'); t.appendChild(el('span', null, '✈ TRIP · nearest game: ' + nx.p.name)); t.appendChild(el('b', null, far(nx.km).toLowerCase()));
       t.addEventListener('click', function () { store.trip = true; saveStore(); flyOn(here); }); row.appendChild(t); box.appendChild(row);
     }
-    const begun = {}; Object.keys(store.places).forEach(function (id) { const pr = store.places[id]; if (pr && (pr.k > 1 || pr.done)) begun[id] = true; });
-    const menu = arcMenu(ARC.places, begun, v0.lon, v0.lat, 24);
-    menu.rows.forEach(function (r) {                   /* a place: how far it is, the stage that is due there, and its board */
-      const p = r.p, pl = info(p), pr = store.places[p.id], row = el('div', 'arc-row'), b = el('button', 'go'), bd = el('button', 'brd', 'BOARD');
-      b.appendChild(el('span', null, p.name + ' · ' + pl.game)); b.appendChild(el('i', null, far(r.km).toLowerCase())); b.appendChild(el('b', null, pr && pr.done && pr.k > pl.n ? 'ALL ' + pl.n : pr && pr.k > 1 ? 'ST ' + pr.k + '/' + pl.n : '▶'));
+    ARC.places.forEach(function (p) {                  /* a place: the stage that is due there, and its board */
+      const pl = info(p), pr = store.places[p.id], row = el('div', 'arc-row'), b = el('button', 'go'), bd = el('button', 'brd', 'BOARD');
+      b.appendChild(el('span', null, pl.game + ' · ' + p.name)); b.appendChild(el('b', null, pr && pr.done && pr.k > pl.n ? 'ALL ' + pl.n : pr && pr.k > 1 ? 'ST ' + pr.k + '/' + pl.n : '▶'));
       b.addEventListener('click', function () { go(p); }); bd.setAttribute('aria-label', 'Board of ' + p.name); bd.addEventListener('click', function () { openBoard(pl); }); row.appendChild(b); row.appendChild(bd); box.appendChild(row);
     });
-    if (menu.more) box.appendChild(el('p', 'arc-note', 'These are the places you have begun and the nearest to where the globe looks. ' + menu.more + ' more are farther away: the magnifier finds any of them by its name.'));
     const note = el('p', 'arc-note', 'Every place has a ladder of 10 to 20 stages, each harder than the last and worth a quarter more; the stage you reached is kept in this browser. Pick up what lies about in a game, win a souvenir with every cleared stage, and the prize of the place with the last. After a cleared stage a card says something about the climate there, and you can stay for the next stage or fly on to the nearest place. Coins also wait on the map: zoom in on a wide landmark, an airport, a street grid or a launch pad. The magnifier finds a place by its name and flies you there.' + (store.name ? ' You play as @' + store.name + '.' : '')); box.appendChild(note);
     if (store.name) {                                /* another name: the lines already on the boards of this browser go with it */
       const ch = el('button', 'arc-btn', 'Change name'); ch.addEventListener('click', function () { ch.replaceWith(nameForm(openMenu)); }); box.appendChild(ch);
