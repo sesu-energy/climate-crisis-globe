@@ -27,6 +27,12 @@ function stopColor(s, v) {
   }
 }
 function tempColor(v) { return stopColor(TEMP_STOPS, v); }
+/* the air temperature now, in degrees Celsius: blues below freezing, a pale neutral at 0, warm colours above */
+const NOW_T_STOPS = [[-50, '#2a1c6e'], [-35, '#3742ae'], [-20, '#3c7fd6'], [-10, '#74b3ec'], [-3, '#c3def6'], [0, '#f0f1ec'], [5, '#f7e9b6'], [12, '#f8d27e'], [20, '#f4a650'], [28, '#e86e36'], [35, '#d13d2b'], [42, '#a0202f'], [50, '#60112e']];
+/* rain and snow now, by the square root of the rate from 0 to 30 mm an hour: one blue, dim where it is light and bright where it pours */
+const NOW_R_STOPS = [[0, '#1d4f8f'], [0.18, '#2f7fd0'], [0.37, '#45a9ee'], [0.58, '#7fd0fb'], [0.8, '#c4ecff'], [1, '#ffffff']];
+function nowTColor(v) { return stopColor(NOW_T_STOPS, v); }
+function nowRColor(v) { return stopColor(NOW_R_STOPS, v); }
 function rainColor(v) { return stopColor(RAIN_STOPS, v); }
 
 /* ---- satellite imagery: NASA GIBS tiles in geographic (EPSG:4326) tile matrices ----
@@ -105,6 +111,11 @@ function createGlobe(canvas, A, stageEl) {
   const lutP = new Uint8Array(256 * 4);
   for (let i = 0; i < 256; i++) { const c = rainColor(-40 + 80 * i / 255); lutP[i * 4] = c[0]; lutP[i * 4 + 1] = c[1]; lutP[i * 4 + 2] = c[2]; lutP[i * 4 + 3] = 255; }
   const cmapP = new THREE.DataTexture(lutP, 256, 1, THREE.RGBAFormat); cmapP.minFilter = cmapP.magFilter = THREE.LinearFilter; cmapP.needsUpdate = true;
+  /* the live maps: one row of colours for the temperature now (-60 to +60 degrees) and under it one for rain; the picture itself arrives later */
+  const lutW = new Uint8Array(256 * 2 * 4);
+  for (let i = 0; i < 256; i++) { const c = nowTColor(-60 + 120 * i / 255), d = nowRColor(i / 255); lutW.set([c[0], c[1], c[2], 255], i * 4); lutW.set([d[0], d[1], d[2], 255], (256 + i) * 4); }
+  const cmapW = new THREE.DataTexture(lutW, 256, 2, THREE.RGBAFormat); cmapW.minFilter = cmapW.magFilter = THREE.LinearFilter; cmapW.needsUpdate = true;
+  const liveTex = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat); liveTex.needsUpdate = true; let liveOn = false;
 
   /* ---- particle trails are drawn into an equirectangular texture that the globe samples ---- */
   const TW = 2048, TH = 1024;
@@ -444,7 +455,7 @@ function createGlobe(canvas, A, stageEl) {
   /* ---- globe surface ---- */
   const U = {
     tBase: { value: baseRT.texture }, tNight: { value: tex.night }, tTopo: { value: tex.topo }, tPattern: { value: tex.pattern }, tPrecip: { value: tex.precip }, tMask: { value: tex.mask },
-    tCmap: { value: cmap }, tCmapP: { value: cmapP }, uMode: { value: 1 }, tTrail: { value: rtA.texture }, uSun: { value: new THREE.Vector3(1, 0.4, 0.6).normalize() }, uCam: { value: new THREE.Vector3() },
+    tCmap: { value: cmap }, tCmapP: { value: cmapP }, tCmapW: { value: cmapW }, tLive: { value: liveTex }, uLiveN: { value: new THREE.Vector2(1, 1) }, uMode: { value: 1 }, tTrail: { value: rtA.texture }, uSun: { value: new THREE.Vector3(1, 0.4, 0.6).normalize() }, uCam: { value: new THREE.Vector3() },
     uT: { value: 1.4 }, uNight: { value: 0 }, uTrailOn: { value: 1 }, uIceOn: { value: 1 }, uIceR: { value: 0.2 },
     uIceC: { value: ll2v(-75, 84.5, 1) }, uPlume: { value: new THREE.Vector3(0.80, 0.52, 1.0) },
     tL0: { value: lenses[0].rt.texture }, tL1: { value: lenses[1].rt.texture }, tL2: { value: lenses[2].rt.texture },
@@ -464,7 +475,7 @@ function createGlobe(canvas, A, stageEl) {
     return [
       '#define LC ' + LC.toFixed(1), '#define LR ' + LR.toFixed(1), '#define SC ' + SC.toFixed(1), '#define SR ' + SR.toFixed(1),
       'uniform sampler2D tBase, tL0, tL1, tL2, tI0, tI1, tI2;',
-      G('uniform sampler2D tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tTrail;'),
+      G('uniform sampler2D tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tCmapW, tLive, tTrail; uniform vec2 uLiveN;'),
       P('uniform sampler2D tS0, tS1, tS2, tJ0, tJ1, tJ2; uniform vec4 uS0, uS1, uS2; uniform vec2 uO0, uO1, uO2; uniform float uStreet, uStreetBg, uFog; varying vec2 vM; varying vec3 vV;'),
       'uniform vec4 uL0, uL1, uL2; uniform vec3 uLs, uSun, uCam, uIceC, uPlume, uOpenAx;',
       'uniform float uT, uMode, uNight, uTrailOn, uIceOn, uIceR, uOpen, uData, uBump, uAtmH, uHazeK; varying vec2 vUv; varying vec3 vW;',
@@ -537,7 +548,14 @@ function createGlobe(canvas, A, stageEl) {
       G('  float dv = uData;'),
       G('  if (uData > 0.001 && uData < 0.999) { float dn = vnoise3(P * 9.0) * 0.62 + vnoise3(P * 33.0) * 0.38; dv = smoothstep(dn - 0.1, dn + 0.1, uData * 1.22 - 0.11); }'),
       G('  float lum = dot(col, vec3(0.299, 0.587, 0.114)); vec3 tc = vec3(0.0); float a = 0.0;'),
-      G('  if (uMode > 1.5) {'),
+      G('  float keep = 0.0;'),
+      G('  if (uMode > 2.5) {'),                              /* the weather now: a value at every grid point of the model, the first row at the North Pole */
+      G('    vec4 lv = texture2D(tLive, vec2(vUv.x + 0.5 / uLiveN.x, ((1.0 - vUv.y) * (uLiveN.y - 1.0) + 0.5) / uLiveN.y));'),
+      G('    if (uMode > 3.5) {'),                            /* cloud as a white veil, and over it what falls: rain in blue, snow in a pale lilac */
+      G('      float cl = smoothstep(0.10, 0.92, lv.b) * 0.80, ra = smoothstep(0.04, 0.15, lv.g) * 0.94;'),
+      G('      tc = mix(vec3(0.95, 0.97, 1.0), mix(texture2D(tCmapW, vec2(lv.g, 0.75)).rgb, vec3(0.93, 0.86, 1.0), lv.a * 0.8), ra); a = cl + ra * (1.0 - cl); keep = 1.0;'),
+      G('    } else { tc = texture2D(tCmapW, vec2(lv.r, 0.25)).rgb; a = 0.82; }'),
+      G('  } else if (uMode > 1.5) {'),
       G('    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;'),
       G('    tc = texture2D(tCmapP, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.5)).rgb;'),
       G('    a = smoothstep(1.5, 9.0, abs(dP)) * 0.86 * mix(0.28, 1.0, smoothstep(0.66, 0.80, pp.g));'),
@@ -546,7 +564,7 @@ function createGlobe(canvas, A, stageEl) {
       G('    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.5)).rgb;'),
       G('    a = smoothstep(0.15, 2.3, abs(dT)) * 0.84;'),
       G('  }'),
-      G('  col = mix(col, tc * (0.50 + 0.85 * lum) * (0.80 + 0.35 * diff), a * dv);'),
+      G('  col = mix(col, tc * mix(0.50 + 0.85 * lum, 0.92, keep) * (0.80 + 0.35 * diff), a * dv);'),
       G('  float land = texture2D(tMask, vUv).r; float ang = acos(clamp(dot(P, uIceC), -1.0, 1.0));'),
       G('  float ice = (1.0 - smoothstep(uIceR - 0.035, uIceR + 0.02, ang)) * (1.0 - smoothstep(0.35, 0.65, land)) * uIceOn * step(0.001, uIceR);'),
       G('  col = mix(col, vec3(0.88, 0.94, 1.0) * (0.70 + 0.36 * diff), ice * 0.88 * dv);'),
@@ -756,7 +774,7 @@ function createGlobe(canvas, A, stageEl) {
 
   /* ---- camera: a point on the ground (lon, lat), the distance to it, a tilt toward the horizon and a heading ---- */
   const view = { lon: 104, lat: 27, range: 3.5, goal: { lon: 104, lat: 27, range: 3.5 }, tilt: 0, tiltUser: 0, heading: 0, zoom: 1, vlon: 0, vlat: 0, auto: true, idle: 0, baseDist: 4.5, fly: null, minRange: 0.0075 };
-  const layers = { temp: true, rain: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, night: false, borders: true, emitters: true };
+  const layers = { temp: true, rain: false, nowT: false, nowC: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, night: false, borders: true, emitters: true };
   let width = 1, height = 1, dpr = 1, dprCap = 2, paused = false, sized = false;
   const focus = { cx: 0, cy: 0, x: 0, y: 0, tx: null, ty: null, ox: -1, oy: -1 };   /* where on screen the point in view sits: the stage centre, or a spot beside a story */
   function defaultRange() { return view.baseDist - 1; }
@@ -1299,9 +1317,18 @@ function createGlobe(canvas, A, stageEl) {
   const api = {
     view: view, layers: layers, pick: pick, project: project, resize: resize, renderer: renderer,
     setLayers: function () {
-      U.uMode.value = layers.temp ? 1 : layers.rain ? 2 : 0; U.uNight.value = layers.night ? 1 : 0; U.uIceOn.value = layers.ice ? 1 : 0;
+      U.uMode.value = liveOn && layers.nowT ? 3 : liveOn && layers.nowC ? 4 : layers.temp ? 1 : layers.rain ? 2 : 0; U.uNight.value = layers.night ? 1 : 0; U.uIceOn.value = layers.ice ? 1 : 0;
       coast.visible = layers.borders; borders.visible = layers.borders; reefPts.visible = layers.reefs; emitters.visible = layers.co2 && layers.emitters;
     },
+    /* the wind the streaks follow, a value a degree (360 by 181, the first row at the North Pole, the first column at 180 degrees west) */
+    setWind: function (u, v) { if (u && v && u.length === 360 * 181 && v.length === u.length) { W.u = u; W.v = v; return true; } return false; },
+    /* the picture of the weather now (src/wx.js: wxPicture): four bytes a grid point */
+    setLive: function (px, nx, ny) {
+      if (!px || px.length !== nx * ny * 4) return false;
+      const t = new THREE.DataTexture(px, nx, ny, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+      const old = U.tLive.value; U.tLive.value = t; U.uLiveN.value.set(nx, ny); if (old && old !== t) old.dispose(); liveOn = true; api.setLayers(); return true;
+    },
+    liveReady: function () { return liveOn; },
     setClimate: function (T, iceArea) { U.uT.value = T; rMat.uniforms.uT.value = T; U.uIceR.value = iceRadius(iceArea); },
     setEmitters: function (mt, totalGt) {            /* mt: per-country fossil CO2 in Mt for the current year */
       let sum = 0;

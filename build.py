@@ -38,6 +38,7 @@ html = src('index.html')
 engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('globe.js'), src('levers.js'), src('app.js')
 facts = src('facts.js')                           # the cards about the climate of a place, shown by the arcade
 find = src('search.js')                           # finding a place by its name, for the search box
+wx = src('grib.js') + '\n' + src('wx.js')        # the weather now, the local hour and signals of disaster: reading NOAA's fields, and the line on the page
 guard = src('guard.js')                           # where the page may start: at the site, not as a copy elsewhere or in a stranger's frame
 keeper = src('keeper.js')                         # the keeper's view of the boards (?keeper=1): every line, and taking one off with the service's key
 more = [h.strip().lower() for h in args.hosts.split(',') if h.strip()]
@@ -65,10 +66,10 @@ if args.preview:                                  # a page one folder down: noin
     assert app.count("const AP = '';") == 1
     app = app.replace("const AP = '';", "const AP = '../';")
     html = html.replace('<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"', 1).replace('src="img/', 'src="../img/').replace('content="{{SITE_URL}}og.png"', 'content="' + args.site_url.rstrip('/') + '/og.png"')
-for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('arcade', arcade), ('keeper', keeper), ('guard', guard), ('app', app)):
+for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('weather', wx), ('arcade', arcade), ('keeper', keeper), ('guard', guard), ('app', app)):
     assert '</script' not in code.lower(), name
 scripts = ('<script>\n' + engine + '\n</script>\n<script type="module">\n/* three.js (r187) comes from cdnjs; it is imported inside main() so the page can still show its charts if that fails */\nlet THREE = null;\nconst THREE_URL = \'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js\';\n'
-           + streets + '\n' + globe + '\n' + levers + '\n' + facts + '\n' + find + '\n' + arcade + '\n' + keeper + '\n' + guard + '\n' + app + '\n</script>')
+           + streets + '\n' + globe + '\n' + levers + '\n' + facts + '\n' + find + '\n' + wx + '\n' + arcade + '\n' + keeper + '\n' + guard + '\n' + app + '\n</script>')
 if tag:                                           # the line Cloudflare gives for the site, as it gives it, before the end of the body
     assert re.match(r'^[0-9a-f]{32}$', tag), 'the site tag of Cloudflare Web Analytics is 32 hex digits'
     scripts += "\n<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"" + tag + "\"}'></script><!-- End Cloudflare Web Analytics -->"

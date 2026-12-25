@@ -34,7 +34,7 @@ const LEVERS = [
   { id: 'other', label: 'N₂O and F-gases', hint: 'Fertiliser management, refrigerants' },
   { id: 'delay', label: 'Delay before action starts', hint: 'Years lost before the levers begin to move', years: true }
 ];
-const LAYERS = [['temp', 'Temperature', '#e87a40'], ['rain', 'Rainfall', '#1f8f86'], ['wind', 'Winds', '#9edbff'], ['ocean', 'Ocean currents', '#40ffd1'], ['co2', 'CO₂ plumes', '#c98bff'],
+const LAYERS = [['temp', 'Temperature', '#e87a40'], ['rain', 'Rainfall', '#1f8f86'], ['nowC', 'Clouds & rain now', '#dfeaf6'], ['nowT', 'Temperature now', '#f4a650'], ['wind', 'Winds', '#9edbff'], ['ocean', 'Ocean currents', '#40ffd1'], ['co2', 'CO₂ plumes', '#c98bff'],
   ['ice', 'Sea ice', '#dcecff'], ['reefs', 'Coral reefs', '#1af2cc'], ['tipping', 'Tipping elements', '#fbb315'], ['night', 'Night lights', '#ffd27a'], ['borders', 'Borders', '#ffffff']];
 /* threshold ranges: Armstrong McKay et al. 2022, except warm-water coral reefs from the Global Tipping Points Report 2025;
    global warming in degC, central estimate (minimum to maximum) */
@@ -73,6 +73,12 @@ const SOURCES = [
   ['NASA Earth Observatory: Blue Marble Next Generation (April 2004) and topography, used if the imagery service cannot be reached', 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'],
   ['NASA Earth Observatory: Earth at Night (Black Marble) 2016', 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps'],
   ['NOAA GFS wind and OSCAR ocean-current samples, as packaged in cambecc/earth', 'https://github.com/cambecc/earth'],
+  ['MET Norway, Locationforecast 2.0: the weather shown for the place in view (data from MET Norway, CC BY 4.0)', 'https://api.met.no/doc/License'],
+  ['NOAA Global Forecast System, read from NOAA Open Data Dissemination: the winds now and the live maps of temperature, cloud, rain and snow (open data; this page reads and redraws it, and is not affiliated with NOAA)', 'https://registry.opendata.aws/noaa-gfs-bdp-pds/'],
+  ['GDACS, the Global Disaster Alert and Coordination System of the United Nations and the European Commission: orange and red alerts', 'https://www.gdacs.org/'],
+  ['U.S. Geological Survey, Earthquake Hazards Program: earthquakes of magnitude 6 and more', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php'],
+  ['U.S. National Weather Service: severe and extreme warnings in force, for places in the United States', 'https://www.weather.gov/documentation/services-web-api'],
+  ['Time zones of places: tz-lookup by PhotoStructure (CC0), made from timezone-boundary-builder, which is built on OpenStreetMap data (ODbL)', 'https://github.com/photostructure/tz-lookup'],
   ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
   ['three.js r187 (MIT licence), loaded from cdnjs', 'https://threejs.org/'],
 ];
@@ -200,7 +206,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   function runLevers(lv) { const p = LM.build(lv); return makeSeries(p, eng.run(p)); }
   const S = {
     year: TODAY, playing: false, speed: 9, scen: 'trend', lv: Object.assign({}, LM.presets.trend),
-    layers: { temp: true, rain: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, tipping: true, night: false, borders: true },
+    layers: { temp: true, rain: false, nowT: false, nowC: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, tipping: true, night: false, borders: true },
     series: {}
   };
   for (const k of ['trend', 'max', 'plan']) { S.series[k] = runLevers(LM.presets[k]); await breathe(); }
@@ -283,12 +289,13 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
 
   /* ---- static interface ---- */
-  const layerBox = $('layers'), chipEl = {};
+  const layerBox = $('layers'), chipEl = {}, COLOURED = ['temp', 'rain', 'nowT', 'nowC'];
+  let weather = null;                             /* the weather now and the signals of disaster, made further down (src/wx.js) */
   LAYERS.forEach(function (L) {
     const b = el('button', 'chip'); b.type = 'button'; b.style.setProperty('--c', L[2]); b.appendChild(el('i')); b.appendChild(document.createTextNode(L[1]));
     b.addEventListener('click', function () {
       S.layers[L[0]] = !S.layers[L[0]];
-      if (L[0] === 'temp' && S.layers.temp) S.layers.rain = false; if (L[0] === 'rain' && S.layers.rain) S.layers.temp = false;
+      if (COLOURED.indexOf(L[0]) >= 0 && S.layers[L[0]]) COLOURED.forEach(function (k) { if (k !== L[0]) S.layers[k] = false; });      /* one colour over the globe at a time */
       applyLayers();
     });
     layerBox.appendChild(b); chipEl[L[0]] = b;
@@ -489,8 +496,21 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   function applyLayers() {
     Object.keys(S.layers).forEach(function (k) { if (k in globe.layers) globe.layers[k] = S.layers[k]; if (chipEl[k]) chipEl[k].setAttribute('aria-pressed', String(!!S.layers[k])); });
     globe.setLayers();
-    const mode = S.layers.temp ? 'temp' : S.layers.rain ? 'rain' : null; $('templegend').style.display = mode ? '' : 'none';
-    if (mode) {
+    const live = S.layers.nowT ? 'nowT' : S.layers.nowC ? 'nowC' : null, pic = weather ? weather.wantPicture(!!live) : null, wxBtn = $('btn-wx');
+    if (wxBtn) wxBtn.setAttribute('aria-pressed', String(!!live));
+    const mode = live ? (pic ? live : null) : S.layers.temp ? 'temp' : S.layers.rain ? 'rain' : null; $('templegend').style.display = mode || live ? '' : 'none';
+    if (live) {
+      const bar = $('tempbar'), tk = $('tempticks'), hour = pic ? utcHour(pic.valid) : ''; tk.textContent = '';
+      const tick = function (at, text, last) { const e = el('span', null, text); e.style.left = at + '%'; if (last) e.style.transform = 'translateX(-100%)'; tk.appendChild(e); };
+      if (live === 'nowT') {
+        bar.style.background = 'linear-gradient(90deg,' + NOW_T_STOPS.filter(function (q) { return q[0] >= -40 && q[0] <= 45; }).map(function (q) { return q[1] + ' ' + ((q[0] + 40) / 85 * 100).toFixed(1) + '%'; }).join(',') + ')';
+        [[-40, '−40'], [-20, '−20'], [0, '0'], [20, '20'], [40, '40']].forEach(function (q, i, arr) { tick((q[0] + 40) / 85 * 100, q[1], i === arr.length - 1); });
+      } else {
+        bar.style.background = 'linear-gradient(90deg,' + NOW_R_STOPS.map(function (q) { return q[1] + ' ' + (q[0] * 100).toFixed(0) + '%'; }).join(',') + ')';
+        [[0.5, '0.5'], [2, '2'], [8, '8'], [30, '30']].forEach(function (q, i, arr) { tick(Math.sqrt(q[0] / 30) * 100, q[1], i === arr.length - 1); });
+      }
+      $('tempcap').textContent = !pic ? 'Reading the fields of the hour from NOAA…' : (live === 'nowT' ? 'Air temperature now, °C, 2 m above the ground' : 'Rain and snow now, mm an hour (snow in lilac), under the model’s cloud in white') + ' · NOAA GFS for ' + hour + ' · a model, not a measurement';
+    } else if (mode) {
       const stops = mode === 'temp' ? TEMP_STOPS.filter(function (s) { return s[0] >= -1; }) : RAIN_STOPS, a = mode === 'temp' ? -1 : -40, w = mode === 'temp' ? 9 : 80;
       $('tempbar').style.background = 'linear-gradient(90deg,' + stops.map(function (s) { return s[1] + ' ' + ((s[0] - a) / w * 100).toFixed(1) + '%'; }).join(',') + ')';
       const tk = $('tempticks'); tk.textContent = '';
@@ -501,7 +521,8 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     }
     const fk = $('flowkey'); fk.textContent = '';
     function key(color, text, cls) { const s = el('span'), i = el('i', cls); i.style.setProperty('--c', color); s.appendChild(i); s.appendChild(document.createTextNode(text)); fk.appendChild(s); }
-    if (S.layers.wind) key('#9edbff', 'Winds: NOAA GFS, 31 Jan 2014');
+    const wnd = weather ? weather.wind() : null;
+    if (S.layers.wind) key('#9edbff', wnd ? 'Winds now: NOAA GFS for ' + utcHour(wnd.valid) : 'Winds: NOAA GFS, 31 Jan 2014');
     if (S.layers.ocean) key('#40ffd1', 'Currents: OSCAR, 31 Jan 2014');
     if (S.layers.co2) key('#c98bff', 'CO₂ plumes: illustrative, scaled to national emissions');
     if (S.layers.tipping) { key('#b9c5d2', 'Tipping element: below range', 'dm'); key('#fbb315', 'in range', 'dm f'); key('#dc3c3d', 'past central estimate', 'dm f'); }
@@ -577,7 +598,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   function setPlaying(p) { S.playing = p; $('play').textContent = p ? '❚❚' : '▶'; $('play').setAttribute('aria-label', p ? 'Pause timeline' : 'Play timeline'); }
   globe.onFrame(function (dt) {
     if (S.playing) { S.year += S.speed * dt; if (S.year >= Y1) { S.year = Y1; setPlaying(false); } render(false); }
-    placeMarkers();
+    placeMarkers(); if (weather) weather.frame();
     if (++story.tick % 12 === 0) storyWatch(); if (story.tick % 20 === 0) { credit(); veilLegend(); tiltHint(); }
     if (hoverAt && !hov.hidden && ++hoverTick % 8 === 0) regionInfo(hoverAt[0], hoverAt[1]);       /* keep the card true while the globe turns or the year runs */
   });
@@ -746,6 +767,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
 
   /* ---- the arcade: retro games on the map ---- */
   let ARC_API = '';                               /* the address of the board service of the arcade, once there is one */
+  const WX_RELAY = '';                            /* another address for the weather of a point: a relay of the site's own that keeps answers for a while; empty, the page asks MET Norway itself */
   /*PRIVATE*/ ARC_API = decodeURIComponent((/[?&]api=([^&#]+)/.exec(location.search) || ['', ''])[1]);
   const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag, site: /\/next\/(index\.html)?$/.test(location.pathname) ? location.origin + location.pathname.replace(/index\.html$/, '') : null }) : null;   /* a card made on the preview page leads back to the preview, where its place is known */
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
@@ -768,8 +790,25 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
   function findShow(on) {
     findBox.hidden = !on; findBtn.setAttribute('aria-expanded', String(on)); if (!on) return; showMenu(false); findQ.value = ''; findFill(); setTimeout(function () { findQ.focus(); }, 20);
-    if (!townsAsked) { townsAsked = true; fetch(AP + 'data/cities.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.towns)) { towns = j.towns; if (!findBox.hidden) findFill(); } }).catch(function () { /* the places of the arcade can still be found */ }); }
+    askTowns();
   }
+  function askTowns() { if (townsAsked) return; townsAsked = true; fetch(AP + 'data/cities.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.towns)) { towns = j.towns; if (!findBox.hidden) findFill(); } }).catch(function () { /* the places of the arcade can still be found */ }); }
+  /* ---- the weather now, the local hour and signals of disaster (src/wx.js). The line at the top names the place in view: a place of the
+     arcade when the view stands on one, otherwise the largest town close by ---- */
+  function utcHour(ms) { const d = new Date(ms), p2 = function (v) { return (v < 10 ? '0' : '') + v; }; return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' UTC'; }
+  function nameHere(lon, lat) {
+    if (arcade) { let best = null, bd = 1.0; arcade.places.forEach(function (p) { if (/^lab-/.test(p.id)) return; const km = wxKm(lon, lat, p.lon, p.lat); if (km < bd) { bd = km; best = p; } }); if (best) return best.name; }
+    if (!towns) { askTowns(); return undefined; }
+    const t = wxTown(towns, lon, lat); return t ? (t.at ? t.name : 'near ' + t.name) : null;
+  }
+  weather = globe.at && typeof createWeather === 'function' && !/[?&]weather=off/.test(location.search) ? createWeather({ box: $('stage'), markers: markerBox, globe: globe, base: AP, nameOf: nameHere, met: WX_RELAY,
+    busy: function () { return tour.on || !!story.cur || document.body.classList.contains('arcade') || document.body.classList.contains('cinema'); },
+    onWind: function (w) { if (globe.setWind(w.u, w.v)) applyLayers(); }, onPicture: function (p) { if (globe.setLive(p.px, p.nx, p.ny)) applyLayers(); } }) : null;
+  const wxBtn = $('btn-wx');
+  if (wxBtn && weather) wxBtn.addEventListener('click', function () {      /* the cloud in the top bar: the live map of cloud, rain and snow, on and off */
+    const on = !(S.layers.nowC || S.layers.nowT); COLOURED.forEach(function (k) { S.layers[k] = false; }); if (on) S.layers.nowC = true; else S.layers.temp = true;
+    document.body.classList.toggle('show-layers', on || menu.querySelector('[data-act=layers]').getAttribute('aria-pressed') === 'true'); applyLayers(); window.dispatchEvent(new Event('resize'));
+  }); else if (wxBtn) wxBtn.hidden = true;
   function findGo(r) {
     findShow(false); if (tour.on) endTour(false); closeStory(true);
     if (r.kind === 'game' && arcade) arcade.flyTo(r.id); else if (arcade) arcade.cruise({ name: r.name, lon: r.lon, lat: r.lat }); else globe.flyTo(r.lon, r.lat, 0.0045);
@@ -815,6 +854,6 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   fetch(AP + 'data/stars.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && globe.setStars) globe.setStars(j.stars); }).catch(function () {});
   setTimeout(showHint, reduce ? 600 : 5600);
   if (bigScreen && !reduce) setTimeout(function () { globe.loadSky(AP + 'img/sky_4k.jpg'); }, 7000);
-  window.__sim = { arcade: arcade, S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
+  window.__sim = { arcade: arcade, weather: weather, S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (v && COLOURED.indexOf(k) >= 0) COLOURED.forEach(function (q) { if (q !== k) S.layers[q] = false; }); applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
   } catch (e) { fail('The page hit a problem while starting (' + (e && e.message ? e.message : e) + '). Reload to try again.'); throw e; }
 })();
