@@ -79,6 +79,7 @@ const SOURCES = [
   ['U.S. Geological Survey, Earthquake Hazards Program: earthquakes of magnitude 6 and more', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php'],
   ['U.S. National Weather Service: severe and extreme warnings in force, for places in the United States', 'https://www.weather.gov/documentation/services-web-api'],
   ['Time zones of places: tz-lookup by PhotoStructure (CC0), made from timezone-boundary-builder, which is built on OpenStreetMap data (ODbL)', 'https://github.com/photostructure/tz-lookup'],
+  ['Copernicus Sentinel-2 cloud-free mosaic at 10 m and terrain heights (Copernicus GLO-30 and national surveys), as tiles by Mapterhorn: the photograph from about 600 km down, and the relief of the ground. Contains modified Copernicus Sentinel data; the sources and their licences are listed by Mapterhorn', 'https://mapterhorn.com/attribution'],
   ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
   ['three.js r187 (MIT licence), loaded from cdnjs', 'https://threejs.org/'],
 ];
@@ -217,7 +218,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   const bigScreen = Math.min(window.innerWidth, window.innerHeight) >= 600 && (navigator.hardwareConcurrency || 8) > 4;
   let globe = null, noGlobe = THREE ? '' : 'the three.js library could not be loaded from cdnjs.cloudflare.com';
   if (THREE) try {
-    globe = createGlobe($('gl'), { img: im, wind: wind, cur: cur, vector: vector, countries: countries, maskData: maskData, baseTiles: baseTiles, tileBase: TILE_BASE,
+    globe = createGlobe($('gl'), { img: im, wind: wind, cur: cur, vector: vector, countries: countries, maskData: maskData, baseTiles: baseTiles, tileBase: TILE_BASE, imagery: /[?&]imagery=plain(&|#|$)/.test(location.search) ? 'plain' : '', noRelief: /[?&]relief=off(&|#|$)/.test(location.search),
       fallbackDay: AP + 'img/earth_day.jpg', sky: [AP + 'img/sky_2k.jpg'], reduceMotion: reduce, labelCanvas: $('lbl'), noPatch: /[?&]patch=off/.test(location.search), noBuildings: /[?&]buildings=off/.test(location.search),
       /* the street map below the imagery: OpenStreetMap data from OpenFreeMap; ?tiles=local reads a local copy for tests, ?streets=off leaves it out */
       streets: /[?&]streets=off/.test(location.search) ? null : { json: STREETS.json, tpl: TILE_BASE ? new URL('tiles/streets/', location.href).href + '{z}/{x}/{y}.pbf' : null,
@@ -682,19 +683,21 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const im = globe.imagery(); if (!im) return;
     const st = globe.streets ? globe.streets() : null, map = !!(st && st.on), alt = globe.altitudeKm();
     const at = alt < 0.995 ? Math.round(alt * 100) * 10 + ' m' : alt < 9.95 ? alt.toFixed(1) + ' km' : alt < 1000 ? Math.round(alt) + ' km' : (Math.round(alt / 10) * 10).toLocaleString('en-US') + ' km';
-    let t;
+    let t; const s2 = !!(im.src && im.src.merc) && !im.offline;
     if (im.offline || (im.fallback && im.level <= 2)) t = 'NASA Blue Marble, April 2004';
+    else if (s2) t = 'Sentinel-2';
     else if (im.src && im.src.sparse) t = map ? 'Landsat, about 2000' : 'Landsat (Global WELD, about 2000), 30 m';
     else t = im.src.label + (im.level >= 6 ? ', ' + im.src.res : '');
-    const key = (map ? 'map|' : '') + t, box = $('imgcred');
+    const key = (map ? 'map|' : '') + t + (globe.relief && globe.relief().on ? '|relief' : ''), box = $('imgcred');
     if (key !== credKey) {                        /* the credits are rebuilt only when they change, so their links stay clickable */
       credKey = key; box.textContent = '';
-      if (map) {
-        const a = function (txt, href) { const e = el('a', null, txt); e.href = href; e.target = '_blank'; e.rel = 'noopener'; return e; };
-        box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'));
-      }
+      const a = function (txt, href) { const e = el('a', null, txt); e.href = href; e.target = '_blank'; e.rel = 'noopener'; return e; };
+      if (map) box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'));
       /* the imagery and the altitude are a part of their own: a game on the street map keeps the map's credit and leaves this part out */
-      const im2 = el('span', 'im', (map ? ' · ' : '') + 'Imagery: ' + t + ' · altitude '); credAlt = document.createTextNode(''); im2.append(credAlt); box.append(im2);
+      const im2 = el('span', 'im'); im2.append((map ? ' · ' : '') + 'Imagery: ');
+      if (s2) im2.append('contains modified ', a('Copernicus Sentinel', 'https://dataspace.copernicus.eu/'), ' data, 10 m, tiles ', a('© Mapterhorn', 'https://mapterhorn.com/attribution')); else im2.append(t);
+      if (/\|relief$/.test(key)) im2.append(' · terrain ', a('© Mapterhorn', 'https://mapterhorn.com/attribution'));
+      im2.append(' · altitude '); credAlt = document.createTextNode(''); im2.append(credAlt); box.append(im2);
     }
     if (credAlt.nodeValue !== at) credAlt.nodeValue = at;
   }

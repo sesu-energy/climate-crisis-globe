@@ -35,7 +35,7 @@ COUNT = '4c06c49fb60d42d7beb8021ba19e66ff'        # the site tag of Cloudflare W
 tag = (COUNT if args.public else '') if args.analytics is None else ('' if args.analytics.strip().lower() in ('', 'none', 'off') else args.analytics.strip())
 src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
-engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('globe.js'), src('levers.js'), src('app.js')
+engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('relief.js') + '\n' + src('globe.js'), src('levers.js'), src('app.js')      # the relief of the ground belongs to the globe
 facts = src('facts.js')                           # the cards about the climate of a place, shown by the arcade
 find = src('search.js')                           # finding a place by its name, for the search box
 wx = src('grib.js') + '\n' + src('wx.js')        # the weather now, the local hour and signals of disaster: reading NOAA's fields, and the line on the page
@@ -68,6 +68,11 @@ if args.preview:                                  # a page one folder down: noin
     html = html.replace('<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"', 1).replace('src="img/', 'src="../img/').replace('content="{{SITE_URL}}og.png"', 'content="' + args.site_url.rstrip('/') + '/og.png"')
 for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('weather', wx), ('arcade', arcade), ('keeper', keeper), ('guard', guard), ('app', app)):
     assert '</script' not in code.lower(), name
+names = {}                                        # the scripts of the page share one scope: a name declared twice at the top of two files would stop the page
+for name, code in (('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('weather', wx), ('arcade', arcade), ('keeper', keeper), ('guard', guard), ('app', app)):
+    for m in re.finditer(r'^(?:async )?(?:function\*?|const|let|class) ([A-Za-z_$][\w$]*)', code, flags=re.M):
+        assert m.group(1) not in names or names[m.group(1)] == name, 'declared twice: ' + m.group(1) + ' in ' + names[m.group(1)] + ' and ' + name
+        names[m.group(1)] = name
 scripts = ('<script>\n' + engine + '\n</script>\n<script type="module">\n/* three.js (r187) comes from cdnjs; it is imported inside main() so the page can still show its charts if that fails */\nlet THREE = null;\nconst THREE_URL = \'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js\';\n'
            + streets + '\n' + globe + '\n' + levers + '\n' + facts + '\n' + find + '\n' + wx + '\n' + arcade + '\n' + keeper + '\n' + guard + '\n' + app + '\n</script>')
 if tag:                                           # the line Cloudflare gives for the site, as it gives it, before the end of the body

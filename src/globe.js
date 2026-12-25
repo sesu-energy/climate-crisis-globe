@@ -37,11 +37,17 @@ function rainColor(v) { return stopColor(RAIN_STOPS, v); }
 
 /* ---- satellite imagery: NASA GIBS tiles in geographic (EPSG:4326) tile matrices ----
    Every matrix starts at 180°W, 90°N, with tiles of 512 pixels that span 288 / 2^z degrees. Levels up to 7 come from the
-   500 m Blue Marble (at night, the 2016 Black Marble); levels 8 to 11 from the 30 m Landsat Global WELD mosaic, which covers land only. */
+   500 m Blue Marble (at night, the 2016 Black Marble).
+   Levels 8 to 13 come from the cloud-free mosaic of Copernicus Sentinel-2 at 10 m that Mapterhorn serves as map tiles in Web Mercator
+   (512 pixels, 2^z across the world): a lens can hold tiles of either layout. Should those tiles not answer, the page goes back to
+   what it showed before them: the 30 m Landsat Global WELD mosaic of about 2000 from GIBS, levels 8 to 11, which covers land only. */
 const GIBS_URL = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/';
+const MAPTERHORN = 'https://tiles.mapterhorn.com/';
 const IMAGERY = {
   day: [{ from: 0, to: 7, layer: 'BlueMarble_ShadedRelief_Bathymetry', tms: '500m', ext: 'jpeg', label: 'NASA Blue Marble', res: '500 m' },
-    { from: 8, to: 11, layer: 'Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual', time: '1999-12-01', tms: '31.25m', ext: 'jpeg', label: 'Landsat, Global WELD', res: '30 m', sparse: true }],
+    { from: 8, to: 13, merc: true, url: MAPTERHORN + 'imagery/', dir: 'mapterhorn/imagery/', ext: 'webp', label: 'Copernicus Sentinel-2', res: '10 m', under: true }],
+  plain: [{ from: 0, to: 7, layer: 'BlueMarble_ShadedRelief_Bathymetry', tms: '500m', ext: 'jpeg', label: 'NASA Blue Marble', res: '500 m' },
+    { from: 8, to: 11, layer: 'Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual', time: '1999-12-01', tms: '31.25m', ext: 'jpeg', label: 'Landsat, Global WELD', res: '30 m', sparse: true, under: true }],
   night: [{ from: 0, to: 7, layer: 'VIIRS_Black_Marble', time: '2016-01-01', tms: '500m', ext: 'png', label: 'NASA Black Marble 2016', res: '500 m' }]
 };
 const TILE = 512, BASE_Z = 2;
@@ -51,6 +57,7 @@ function tileRows(z) { return Math.ceil(180 / tileSpan(z) - 1e-9); }
 function tileSource(mode, z) { const l = IMAGERY[mode]; for (let i = 0; i < l.length; i++) if (z >= l[i].from && z <= l[i].to) return l[i]; return null; }
 function maxImageryLevel(mode) { const l = IMAGERY[mode]; return l[l.length - 1].to; }
 function tileUrl(src, z, row, col, local) {
+  if (src.merc) return (local ? local + src.dir : src.url) + z + '/' + col + '/' + row + '.' + src.ext;      /* map tiles are named by column, then row */
   if (local) return local + src.layer + '/' + z + '/' + row + '/' + col + '.' + src.ext;
   return GIBS_URL + src.layer + '/default/' + (src.time ? src.time + '/' : '') + src.tms + '/' + z + '/' + row + '/' + col + '.' + src.ext;
 }
@@ -61,6 +68,14 @@ function lensWindow(lon, lat, z, cols, rows) {
   return { z: z, c0: c0, r0: r0, cols: w, rows: h, nC: nC, nR: nR };
 }
 function wrapIdx(c, n) { return ((c % n) + n) % n; }
+/* how far down the Web Mercator map a latitude lies: 0 at its top edge (85.05°N), 1 at its bottom */
+function tileRowOf(lat) { const s = Math.sin(Math.max(-85.0511287798, Math.min(85.0511287798, lat)) * DEG); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); }
+/* the window of a source at a level, in its own layout, with the place of the point in tiles (fx, fy) and the width of a tile in degrees of longitude */
+function srcWindow(src, lon, lat, z, cols, rows) {
+  if (!src || !src.merc) { const w = lensWindow(lon, lat, z, cols, rows), s = tileSpan(z); w.fx = (lon + 180) / s; w.fy = (90 - lat) / s; w.span = s; w.merc = false; return w; }
+  const n = Math.pow(2, z), w = Math.min(cols, n), h = Math.min(rows, n), fx = (lon + 180) / 360 * n, fy = tileRowOf(lat) * n;
+  return { z: z, c0: Math.floor(fx - w / 2 + 0.5), r0: Math.max(0, Math.min(n - h, Math.floor(fy - h / 2 + 0.5))), cols: w, rows: h, nC: n, nR: n, fx: fx, fy: fy, span: 360 / n, merc: true };
+}
 /* continuous level at which one tile pixel covers q screen pixels; degPerPx is the ground size of one CSS pixel in degrees */
 function levelFor(degPerPx, q) { return Math.log2(288 / (TILE * degPerPx * q)); }
 /* the tiles of the coarse base layer, fetched as soon as the page starts */
@@ -228,7 +243,7 @@ function createGlobe(canvas, A, stageEl) {
   const BW = tileCols(BASE_Z) * TILE, BH = Math.round(180 / tileSpan(BASE_Z) * TILE);
   const baseRT = new THREE.WebGLRenderTarget(BW, BH, { depthBuffer: false, stencilBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: Math.min(8, maxAniso) });
   (function () { const cc = new THREE.Color(); renderer.getClearColor(cc); renderer.setRenderTarget(baseRT); renderer.setClearColor(0x0d2446, 1); renderer.clear(); renderer.setRenderTarget(null); renderer.setClearColor(cc, 1); })();
-  const img = { base: 0, baseFail: 0, baseReady: false, fallback: false, offline: false, ok: 0, fail: 0, mode: 'day', t0: performance.now() };
+  const img = { base: 0, baseFail: 0, baseReady: false, fallback: false, offline: false, ok: 0, fail: 0, mode: 'day', day: A.imagery === 'plain' ? 'plain' : 'day', list: A.imagery === 'plain' ? 'plain' : 'day', mercOk: 0, mercFail: 0, t0: performance.now() };      /* list: which sources are in use, 'plain' once the map tiles of the mosaic have not answered */
   const baseKeep = [];
   function drawBaseTile(bm, row, col) { blit(bm, baseRT, col * TILE, BH - (row + 1) * TILE, TILE, TILE); }
   function useFallback() {
@@ -260,7 +275,7 @@ function createGlobe(canvas, A, stageEl) {
   }
   function assignLens(L, z) {
     for (let i = 0; i < L.slots.length; i++) clearSlot(L, i);
-    L.level = z; L.src = z >= 0 ? tileSource(img.mode, z) : null; L.win = null; L.shown = 0; L.u.set(0, 0, 0, 0);
+    L.level = z; L.src = z >= 0 ? tileSource(img.list, z) : null; L.win = null; L.shown = 0; L.u.set(0, 0, 0, 0);
   }
   function showTile(L, i, bm) {
     const s = L.slots[i], sc = i % LC, sr = Math.floor(i / LC);
@@ -284,15 +299,17 @@ function createGlobe(canvas, A, stageEl) {
     }
     if (blobs.has(url)) { const b = blobs.get(url); blobs.delete(url); blobs.set(url, b); done(b); return; }
     if (warming.has(url)) { warming.get(url).then(function (b) { if (b) done(b); else if (s.key === key) s.state = 1; }); return; }
-    const ctrl = new AbortController(); s.ctrl = ctrl; inFlight++;
-    fetch(url, { signal: ctrl.signal, mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }).then(function (b) {
+    const ctrl = new AbortController(), merc = !!(L.src && L.src.merc); s.ctrl = ctrl; inFlight++;
+    fetch(url, { signal: ctrl.signal, mode: 'cors' }).then(function (r) { if (!r.ok) { const e = new Error(String(r.status)); e.status = r.status; throw e; } return r.blob(); }).then(function (b) {
       if (s.ctrl === ctrl) { s.ctrl = null; inFlight--; }
-      img.ok++; img.fail = 0; blobs.set(url, b); if (blobs.size > BLOB_MAX) blobs.delete(blobs.keys().next().value);
+      img.ok++; img.fail = 0; if (merc) { img.mercOk++; img.mercFail = 0; } blobs.set(url, b); if (blobs.size > BLOB_MAX) blobs.delete(blobs.keys().next().value);
       done(b);
     }).catch(function (e) {
       if (s.ctrl === ctrl) { s.ctrl = null; inFlight--; }
       if (e && e.name === 'AbortError') return;
+      if (merc && e && e.status === 404) { if (s.key === key) { s.state = 4; s.retry = 0; } return; }      /* the mosaic has no tile here (open sea at a fine level): the coarser picture under it stays */
       if (s.key === key) { s.state = 4; s.retry = performance.now() + 15000; }
+      if (merc) { if (++img.mercFail >= 6 && img.day === 'day') { img.day = 'plain'; if (img.mode === 'day') img.list = 'plain'; lensLevel = Math.min(lensLevel, maxImageryLevel('plain')); lenses.forEach(function (q) { if (q.src && q.src.merc) assignLens(q, -1); }); } return; }   /* the map tiles do not answer: back to the pictures of GIBS */
       img.fail++; if (img.fail > 10 && img.ok === 0) img.offline = true;
     });
   }
@@ -306,17 +323,17 @@ function createGlobe(canvas, A, stageEl) {
     warming.set(url, p);
   }
   function lensLevels(fine) {                     /* three levels around the need; under the land-only Landsat levels, the finest Blue Marble for the sea */
-    const want = [], bm = tileSource(img.mode, fine).sparse ? 7 : -1;
+    const want = [], bm = tileSource(img.list, fine).under ? 7 : -1;
     if (bm > 0 && fine >= 9) want.push(bm, fine - 1, fine); else for (let z = Math.max(BASE_Z + 1, fine - 2); z <= fine; z++) want.push(z);
     return want;
   }
   function warmView(lon, lat, range) {
     warmQ.length = 0; if (img.offline) return;
-    const dpp = range * 2 * Math.tan(camera.fov * DEG / 2) / height / DEG, top = maxImageryLevel(img.mode);
+    const dpp = range * 2 * Math.tan(camera.fov * DEG / 2) / height / DEG, top = maxImageryLevel(img.list);
     const fine = Math.max(BASE_Z, Math.min(top, Math.ceil(levelFor(dpp, SMALL ? 1.0 : 1.25) - 0.1)));
     if (fine <= BASE_Z) return;
     lensLevels(fine).forEach(function (z) {
-      const w = lensWindow(lon, lat, z, LC, LR), sp = tileSpan(z), fx = (lon + 180) / sp, fy = (90 - lat) / sp, src = tileSource(img.mode, z), list = [];
+      const src = tileSource(img.list, z), w = srcWindow(src, lon, lat, z, LC, LR), fx = w.fx, fy = w.fy, list = [];
       for (let j = 0; j < w.rows; j++) for (let k = 0; k < w.cols; k++) { const uc = w.c0 + k, r = w.r0 + j; list.push([Math.hypot(uc + 0.5 - fx, (r + 0.5 - fy) * 1.3), tileUrl(src, z, r, wrapIdx(uc, w.nC), A.tileBase)]); }
       list.sort(function (a, b) { return a[0] - b[0]; }).slice(0, SMALL ? 8 : 18).forEach(function (t) { warmQ.push(t[1]); });
     });
@@ -324,7 +341,7 @@ function createGlobe(canvas, A, stageEl) {
   let lensLevel = BASE_Z, lensCenter = [0, 0];
   function updateLenses(dt, lon, lat, degPerPx) {
     if (img.offline) { lenses.forEach(function (L) { if (L.level >= 0) assignLens(L, -1); }); return; }
-    const top = maxImageryLevel(img.mode), lc = levelFor(degPerPx, SMALL ? 1.0 : 1.25);
+    const top = maxImageryLevel(img.list), lc = levelFor(degPerPx, SMALL ? 1.0 : 1.25);
     const need = Math.ceil(lc - 0.1);
     if (need > lensLevel || lc < lensLevel - 1.25) lensLevel = need;                                  /* finer at once, coarser only past a margin */
     const fine = Math.max(BASE_Z, Math.min(top, lensLevel));
@@ -337,8 +354,8 @@ function createGlobe(canvas, A, stageEl) {
     const now = performance.now(); let queued = [];
     lenses.forEach(function (L) {
       if (L.level < 0 || !L.src) { L.u.set(0, 0, 0, 0); return; }
-      const w = lensWindow(lon, lat, L.level, LC, LR), s = tileSpan(L.level), fx = (lon + 180) / s, fy = (90 - lat) / s;
-      L.win = w; L.u.set(s, w.c0, w.nC, 1);
+      const w = srcWindow(L.src, lon, lat, L.level, LC, LR), fx = w.fx, fy = w.fy;
+      L.win = w; L.u.set(w.span, w.c0, w.nC, w.merc ? 2 : 1);                                          /* the fourth value tells the shader the layout: 1 degrees, 2 Web Mercator */
       let shown = 0;
       for (let j = 0; j < w.rows; j++) for (let k = 0; k < w.cols; k++) {
         const uc = w.c0 + k, r = w.r0 + j, col = wrapIdx(uc, w.nC), i = wrapIdx(r, LR) * LC + wrapIdx(uc, LC), sl = L.slots[i];
@@ -447,6 +464,11 @@ function createGlobe(canvas, A, stageEl) {
     }
   }
 
+  /* ---- the relief of the ground (src/relief.js): two lenses of heights around the point in view, for the ground patch and the buildings ---- */
+  const relief = createRelief({ THREE: THREE, base: A.tileBase || '', small: SMALL, off: !!A.noRelief });
+  let relHold = 1, relK = 0;                        /* how much relief is drawn now: 0 none, 1 true to scale, more when it is exaggerated from high up */
+  function lift(lon, lat) { return relK > 0 ? relief.at(lon, lat) * relK / RELIEF.earth : 0; }      /* how far the ground at a place is drawn above the level of the point in view, in Earth radii */
+
   /* ---- globe surface ---- */
   const U = {
     tBase: { value: baseRT.texture }, tNight: { value: tex.night }, tTopo: { value: tex.topo }, tPattern: { value: tex.pattern }, tPrecip: { value: tex.precip }, tMask: { value: tex.mask },
@@ -461,7 +483,9 @@ function createGlobe(canvas, A, stageEl) {
     tJ0: { value: sLenses[0].info }, tJ1: { value: sLenses[1].info }, tJ2: { value: sLenses[2].info },
     uS0: { value: new THREE.Vector4() }, uS1: { value: new THREE.Vector4() }, uS2: { value: new THREE.Vector4() },
     uO0: { value: new THREE.Vector2() }, uO1: { value: new THREE.Vector2() }, uO2: { value: new THREE.Vector2() },
-    uStreet: { value: 0 }, uStreetBg: { value: 0 }, uFog: { value: 0 }, uA: { value: new THREE.Vector4(0, 1, 0, 0) }
+    uStreet: { value: 0 }, uStreetBg: { value: 0 }, uFog: { value: 0 }, uA: { value: new THREE.Vector4(0, 1, 0, 0) },
+    tR0: { value: relief.lens[0].tex }, tR1: { value: relief.lens[1].tex }, uR0: { value: relief.lens[0].u }, uR1: { value: relief.lens[1].u }, uRo0: { value: relief.lens[0].o }, uRo1: { value: relief.lens[1].o },
+    uRb: { value: new THREE.Vector4(0, 0, 0, 0) }, uRm: { value: new THREE.Vector2(1, 1) }, uRs: { value: new THREE.Vector2(1, 0) }
   };
   /* The surface shader comes in two builds. The globe build draws the whole Earth with its data layers. The patch build draws the
      ground near the camera once it is close: there the data layers have lifted, and the street map takes their place. */
@@ -475,10 +499,11 @@ function createGlobe(canvas, A, stageEl) {
       'uniform vec4 uL0, uL1, uL2; uniform vec3 uLs, uSun, uCam, uIceC, uPlume, uOpenAx;',
       'uniform float uT, uMode, uNight, uTrailOn, uIceOn, uIceR, uOpen, uData, uBump, uAtmH, uHazeK; varying vec2 vUv; varying vec3 vW;',
       GLSL_NOISE,
+      P(RELIEF_GLSL), P(RELIEF_GLSL_SLOPE), P('uniform vec2 uRs;'),
       /* one lens: the tile under this point, if the lens holds it, faded where it would be minified, revealed by its dissolve */
       'vec4 lensAt(sampler2D atlas, sampler2D info, vec4 L, float sparse, vec2 ll, float dpp, inout float glow){',
       '  if (L.w < 0.5) return vec4(0.0);',
-      '  float fx = (ll.x + 180.0) / L.x, fy = (90.0 - ll.y) / L.x;',
+      '  float fx = (ll.x + 180.0) / L.x, fy = L.w > 1.5 ? (0.5 - log(tan(0.78539816 + radians(clamp(ll.y, -85.0, 85.0)) * 0.5)) / 6.28318531) * (360.0 / L.x) : (90.0 - ll.y) / L.x;',
       '  float c = imod(floor(fx), L.z), r = floor(fy), d = imod(c - L.y, L.z);',
       '  if (d > LC - 0.5) return vec4(0.0);',
       '  ivec2 s = ivec2(int(imod(L.y + d, LC) + 0.5), int(imod(r, LR) + 0.5));',
@@ -583,6 +608,8 @@ function createGlobe(canvas, A, stageEl) {
       P('    col = col * (1.0 - st.a * uStreet) + st.rgb * uStreet;'),
       P('    col += sg * vec3(0.55, 0.86, 1.0) * 0.5 * uStreet;'),
       P('  }'),
+      /* the relief is lit from the north-west, as maps are: slopes that face the light are brighter, those that face away darker */
+      P('  if (uRb.w > 0.0 && uRs.y > 0.001) { vec2 sl = reliefSlope(vM) * uRs.x; float sh = dot(normalize(vec3(-sl, 1.0)), vec3(-0.5, 0.5, 0.7071)) / 0.7071; col *= clamp(mix(1.0, sh, uRs.y), 0.40, 1.6); }'),
       /* air between the camera and the ground: an exponential atmosphere, thicker along slant paths and toward the limb */
       '  vec3 tc2 = uCam - vW; vec3 vd = normalize(tc2); float mu = max(dot(P, vd), 0.0);',
       '  float camH = max(length(uCam) - 1.0, 0.0);',
@@ -609,8 +636,9 @@ function createGlobe(canvas, A, stageEl) {
      metre. The patch is a fan of rings around the point in view, stored relative to that point (east, north, up, in Earth radii), so
      positions near the centre are exact to millimetres. Its vertex shader also works out, from those small numbers alone, how far
      each vertex lies from the centre in Web Mercator, which is what places the street map. */
+  const PATCH_M = SMALL ? 64 : 160, PATCH_G = SMALL ? 1.11 : 1.07;       /* points to a ring, and how fast the rings widen: fine enough for hills to keep their shape */
   const patchGeo = (function () {
-    const M = SMALL ? 64 : 96, g = 1.11, s0 = 4e-7, sMax = 0.30, rings = Math.ceil(Math.log(sMax / s0) / Math.log(g)) + 1;
+    const M = PATCH_M, g = PATCH_G, s0 = 4e-7, sMax = 0.30, rings = Math.ceil(Math.log(sMax / s0) / Math.log(g)) + 1;
     const pos = new Float32Array((1 + rings * M) * 3), idx = new Uint16Array((M + (rings - 1) * M * 2) * 3); let q = 0;
     for (let i = 0; i < rings; i++) {
       const s = Math.min(sMax, s0 * Math.pow(g, i)), sn = Math.sin(s), up = -2 * Math.pow(Math.sin(s / 2), 2);
@@ -627,16 +655,20 @@ function createGlobe(canvas, A, stageEl) {
     uniforms: U,
     vertexShader: [
       'uniform vec4 uA; varying vec2 vUv; varying vec3 vW; varying vec2 vM; varying vec3 vV;',
+      RELIEF_GLSL,
       'void main(){',
       '  vec3 p = position;',
-      '  vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;',
-      '  vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = mv.xyz; gl_Position = projectionMatrix * mv;',
       /* uA: sine and cosine of the latitude in view, then its longitude and latitude in radians */
       '  float xr = (1.0 + p.z) * uA.y - p.y * uA.x, rho = sqrt(xr * xr + p.x * p.x);',
       '  float t = p.x / max(abs(xr), 1e-9), dl = (xr > 0.0 && abs(t) < 0.05) ? t * (1.0 - t * t * (0.3333333 - t * t * 0.2)) : atan(p.x, xr);',
       '  float d = (p.z * uA.x + p.y * uA.y) / max(rho * uA.y, 1e-9);',
       '  float my = abs(d) < 0.05 ? d * (1.0 - d * d * (0.1666667 - d * d * 0.075)) : sign(d) * log(abs(d) + sqrt(d * d + 1.0));',
       '  vM = vec2(dl, clamp(my, -8.0, 8.0));',
+      /* the ground rises along the line from the Earth's centre, by the height read from a copy of the heights as coarse as the mesh is here */
+      '  vec4 w = modelMatrix * vec4(p, 1.0);',
+      '  float rel = reliefM(vM, log2(max(1.0, length(p.xy) * ' + (RELIEF.earth * Math.max(PATCH_G - 1, 2 * Math.PI / PATCH_M) * 0.8).toFixed(1) + ' / uRm.x))) * uRb.w;',
+      '  w.xyz += normalize(w.xyz) * rel; vW = w.xyz;',
+      '  vec4 mv = viewMatrix * w; vV = mv.xyz; gl_Position = projectionMatrix * mv;',
       '  float la = asin(clamp((1.0 + p.z) * uA.x + p.y * uA.y, -1.0, 1.0));',
       '  vUv = vec2((uA.z + dl) / 6.2831853 + 0.5, la / 3.1415927 + 0.5);',
       '}'].join('\n'),
@@ -953,7 +985,7 @@ function createGlobe(canvas, A, stageEl) {
   }
   const lv = new THREE.Vector3(), lq = [0, 0];
   function labelPoint(lon, lat, out, r) {           /* screen position of a point on the ground (or, with r, above it), false when it is over the horizon or off the canvas */
-    ll2v(lon, lat, r || 1, lv); if (lv.dot(camera.position) < 1) return false;
+    ll2v(lon, lat, (r || 1) + lift(lon, lat), lv); if (lv.dot(camera.position) < 1) return false;
     lv.project(camera); if (lv.z > 1 || lv.z < -1) return false;
     out[0] = (lv.x * 0.5 + 0.5) * width; out[1] = (-lv.y * 0.5 + 0.5) * height; return true;
   }
@@ -1017,17 +1049,21 @@ function createGlobe(canvas, A, stageEl) {
      it holds to millimetres; it rises from the map when it arrives and sinks back when the view pulls away. */
   const B3_ON = 0.0021, B3_FULL = 0.0013, B3_NEAR = 0.00065, B3_JOBS = SMALL ? 2 : 4, B3_BUDGET = SMALL ? 16000 : 45000, B3_POINTS = SMALL ? 260000 : 1500000;
   const b3 = { items: new Map(), G: 0, tick: 0, pass: 0, jobs: 0, verts: 0, shown: 0, queue: [], cellAvg: 9000, cells: 0, flat: 1, flatTo: 1 };
-  const b3U = { uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() }, uGone: { value: 0 }, uOnly: { value: 0 }, uTint: { value: new THREE.Vector3() } };
+  const b3U = { tR0: U.tR0, tR1: U.tR1, uR0: U.uR0, uR1: U.uR1, uRo0: U.uRo0, uRo1: U.uRo1, uRb: U.uRb, uRm: U.uRm, uBm: { value: new THREE.Vector3(0, 0, 1) },      /* uBm: where a mesh's centre lies from the point in view on the Web Mercator map, and one over the cosine of its latitude */
+    uL: { value: new THREE.Vector3(-0.48, -0.60, 0.64).normalize() }, uFog: U.uFog, uCamH: { value: 1 }, uFogCol: { value: new THREE.Vector3() }, uGone: { value: 0 }, uOnly: { value: 0 }, uTint: { value: new THREE.Vector3() } };
   const b3Mat = new THREE.ShaderMaterial({
     uniforms: b3U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,   /* outer faces only: a building the camera stands in does not block the view */
     vertexShader: [
       /* aN: the face normal (east, north, up) and 0 at the foot of a wall, 1 at its top; aTop: the building's height in decimetres;
          aCol: its mapped colour, and in the fourth value what it is: a third for a mapped colour, two thirds for a landmark, one for both */
-      'attribute vec4 aN; attribute float aTop; attribute vec4 aCol; attribute float aG; uniform vec3 uL, uTint; uniform float uGone, uOnly; varying vec3 vC; varying float vD;',
+      'attribute vec4 aN; attribute float aTop; attribute vec4 aCol; attribute float aG; uniform vec3 uL, uTint, uBm; uniform float uGone, uOnly; varying vec3 vC; varying float vD;',
+      RELIEF_GLSL,
       'void main(){',
       /* aG: the landmark body a point belongs to. The arcade can leave one body out of its tile (uGone) and draw it by itself (uOnly), so that it can move */
       '  if ((uGone > 0.5 && abs(aG - uGone) < 0.5) || (uOnly > 0.5 && abs(aG - uOnly) > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vC = vec3(0.0); vD = 0.0; return; }',
-      '  vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vD = length(mv.xyz);',
+      /* a building stands on the relief: every point of it is lifted by the height of the ground under it */
+      '  vec4 wp = modelMatrix * vec4(position, 1.0); wp.xyz += normalize(wp.xyz) * (reliefM(uBm.xy + position.xy * uBm.z, 0.0) * uRb.w);',
+      '  vec4 mv = viewMatrix * wp; gl_Position = projectionMatrix * mv; vD = length(mv.xyz);',
       '  float top = aTop * 0.1, roof = step(0.5, aN.z), kind = aCol.a * 3.0, lm = step(1.5, kind), mapped = step(0.5, kind) * (1.0 - step(1.5, kind)) + step(2.5, kind);',
       '  vec3 base = mix(vec3(0.150, 0.215, 0.335), vec3(0.47, 0.63, 0.90), smoothstep(6.0, 170.0, top));',
       '  base = mix(base, aCol.rgb * 0.8 + 0.06, 0.5 * mapped);',
@@ -1041,7 +1077,7 @@ function createGlobe(canvas, A, stageEl) {
   });
   const b3LineMat = new THREE.ShaderMaterial({
     uniforms: b3U, transparent: true, depthWrite: false,
-    vertexShader: 'varying float vD; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vD = length(mv.xyz); }',
+    vertexShader: 'uniform vec3 uBm; varying float vD;\n' + RELIEF_GLSL + '\nvoid main(){ vec4 wp = modelMatrix * vec4(position, 1.0); wp.xyz += normalize(wp.xyz) * (reliefM(uBm.xy + position.xy * uBm.z, 0.0) * uRb.w); vec4 mv = viewMatrix * wp; gl_Position = projectionMatrix * mv; vD = length(mv.xyz); }',
     fragmentShader: 'uniform float uFog, uCamH; uniform vec3 uFogCol; varying float vD; void main(){ float fd = vD / max(uCamH, 1e-6), f = uFog * (1.0 - exp(-pow(fd / 7.0, 2.0))); gl_FragColor = vec4(mix(vec3(0.72, 0.84, 1.0), uFogCol, f), 0.5 * (1.0 - f)); }'
   });
   function addBuilding(it, m) {
@@ -1053,8 +1089,11 @@ function createGlobe(canvas, A, stageEl) {
     g.setAttribute('aG', new THREE.BufferAttribute(new Uint8Array(m.grp), 1, false));
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(m.idx), 1)); g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, b3Mat); mesh.matrixAutoUpdate = false; mesh.renderOrder = 0.5; mesh.visible = false; scene.add(mesh);
+    it.bm = new THREE.Vector3(0, 0, 1 / Math.max(0.01, Math.cos(m.lat0 * DEG))); it.my0 = Math.log(Math.tan(Math.PI / 4 + m.lat0 * DEG / 2)); it.lon0 = m.lon0;
+    const own = function (r, sc, cam, geo, mat) { mat.uniforms.uBm.value.copy(it.bm); mat.uniformsNeedUpdate = true; };      /* each mesh tells the shader where it stands, for the relief under it */
+    mesh.onBeforeRender = own;
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.lin), 3)); lg.computeBoundingSphere();
-    const line = new THREE.LineSegments(lg, b3LineMat); line.matrixAutoUpdate = false; line.renderOrder = 1.5; line.visible = false; scene.add(line);
+    const line = new THREE.LineSegments(lg, b3LineMat); line.matrixAutoUpdate = false; line.renderOrder = 1.5; line.visible = false; scene.add(line); line.onBeforeRender = own;
     const lo = m.lon0 * DEG, la = m.lat0 * DEG;                           /* axes east, north and up at the centre of the mesh's tile */
     it.C = ll2v(m.lon0, m.lat0, 1, new THREE.Vector3()); it.E = new THREE.Vector3(-Math.sin(lo), 0, -Math.cos(lo)); it.N = new THREE.Vector3(-Math.sin(la) * Math.cos(lo), Math.cos(la), Math.sin(la) * Math.sin(lo));
     it.mesh = mesh; it.line = line; it.verts = m.pos.byteLength / 12; it.maxH = m.maxH; b3.verts += it.verts; it.state = 2; it.grow = A.reduceMotion ? 1 : 0;
@@ -1133,6 +1172,7 @@ function createGlobe(canvas, A, stageEl) {
       if (it.mesh.visible !== vis) it.mesh.visible = vis; const lv = vis && !it.body; if (it.line.visible !== lv) it.line.visible = lv;
       if (!vis) { if (it.body) it.body.place(); return; } shown++;
       it.mesh.matrix.makeBasis(it.E, it.N, b3u.copy(it.C).multiplyScalar(g)).setPosition(it.C); it.mesh.matrixWorldNeedsUpdate = true;
+      if (it.bm) { let dl = it.lon0 - view.lon; dl -= Math.round(dl / 360) * 360; it.bm.x = dl * DEG; it.bm.y = it.my0 - Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, view.lat)) * DEG / 2)); }
       it.line.matrix.copy(it.mesh.matrix); it.line.matrixWorldNeedsUpdate = true; if (it.body) it.body.place();
     });
     b3.shown = shown;
@@ -1199,6 +1239,10 @@ function createGlobe(canvas, A, stageEl) {
     Nn.set(-Math.sin(la) * Math.cos(lo), Math.cos(la), Math.sin(la) * Math.sin(lo)); Ee.set(-Math.sin(lo), 0, -Math.cos(lo));
     const hx = Nn.x * Math.cos(hd) + Ee.x * Math.sin(hd), hy = Nn.y * Math.cos(hd) + Ee.y * Math.sin(hd), hz = Nn.z * Math.cos(hd) + Ee.z * Math.sin(hd);
     camera.position.set(T0.x * (1 + view.range * Math.cos(t)) - hx * view.range * Math.sin(t), T0.y * (1 + view.range * Math.cos(t)) - hy * view.range * Math.sin(t), T0.z * (1 + view.range * Math.cos(t)) - hz * view.range * Math.sin(t));
+    if (relK > 0) {                                 /* over rising ground the camera keeps clear of it */
+      const cl = camera.position.length(), need = 1 + lift(Math.atan2(-camera.position.z, camera.position.x) / DEG, Math.asin(Math.max(-1, Math.min(1, camera.position.y / cl))) / DEG) + Math.max(4e-6, view.range * 0.04);
+      if (cl < need) camera.position.multiplyScalar(need / cl);
+    }
     camera.up.set(hx, hy, hz); camera.lookAt(T0);
     const alt = camera.position.length() - 1;
     camera.near = Math.max(2e-6, alt * (view.range < 0.0025 ? 0.06 : 0.3)); camera.far = camera.position.length() + 1.2; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -1280,8 +1324,8 @@ function createGlobe(canvas, A, stageEl) {
     eMat.uniforms.uA.value = dataVis; rMat.uniforms.uA.value = open.data * smooth(0.03, 0.2, view.range);
     U.uBump.value = 1.3 * smooth(0.25, 1.2, view.range);
     /* imagery */
-    img.mode = layers.night ? 'night' : 'day';
-    if (lenses.some(function (L) { return L.level >= 0 && L.src && L.src !== tileSource(img.mode, L.level); })) lenses.forEach(function (L) { assignLens(L, -1); });
+    img.mode = layers.night ? 'night' : 'day'; img.list = img.mode === 'night' ? 'night' : img.day;
+    if (lenses.some(function (L) { return L.level >= 0 && L.src && L.src !== tileSource(img.list, L.level); })) lenses.forEach(function (L) { assignLens(L, -1); });
     updateLenses(dt, view.lon, view.lat, groundDegPerPx());
     const order = lenses.slice().sort(function (a, b) { return a.level - b.level; });
     U.tL0.value = order[0].rt.texture; U.tI0.value = order[0].info; U.uL0.value.copy(order[0].u);
@@ -1296,6 +1340,9 @@ function createGlobe(canvas, A, stageEl) {
     U.tS2.value = so[2].rt.texture; U.tJ2.value = so[2].info; U.uS2.value.copy(so[2].u); U.uO2.value.copy(so[2].o);
     street.vis = street.want ? smooth(0.0075, 0.0056, view.range) : 0;
     U.uStreet.value = street.vis; U.uStreetBg.value = 0.9 * smooth(0.0052, 0.002, view.range); U.uFog.value = 0.9 * smooth(0.0052, 0.002, view.range);
+    /* relief: on while the ground patch is, true to scale near the ground and exaggerated from higher up, and flat while a game holds the buildings down */
+    const rk = relief.update(dt, view.lon, view.lat, view.range * RELIEF.earth * 2 * Math.tan(camera.fov * DEG / 2) / height, patchOn && img.mode === 'day'), rf = rk * smooth(0.026, 0.014, view.range) * smooth(0.5, 0.98, b3.flat) * (relHold += ((view.tiltFix != null ? 0 : 1) - relHold) * (1 - Math.exp(-dt * 3))), rx = 1 + 0.8 * smooth(0.0012, 0.008, view.range);      /* a game holds the camera (tiltFix): its field is the level ground it was drawn for */
+    relK = rf * rx; U.uRb.value.set(relief.lens[0].base, relief.lens[1].base, relief.h0(), relK / RELIEF.earth); U.uRm.value.set(relief.lens[0].mpt, relief.lens[1].mpt); U.uRs.value.set(1.5 * rx, 0.85 * rf);
     updateBuildings(dt, now);
     /* flows only run while the data can be seen */
     const anyFlow = (layers.wind || layers.ocean || layers.co2) && dataVis > 0.01;
@@ -1343,9 +1390,10 @@ function createGlobe(canvas, A, stageEl) {
     altitudeKm: function () { return (camera.position.length() - 1) * 6371; },
     imagery: function () {
       let best = null; lenses.forEach(function (L) { if (L.level >= 0 && L.shown > 0.35 && (!best || L.level > best.level)) best = L; });
-      return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.mode, BASE_Z), offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight + street.jobs };
+      return { mode: img.mode, level: best ? best.level : BASE_Z, src: best ? best.src : tileSource(img.list, BASE_Z), plain: img.day === 'plain', offline: img.offline, fallback: img.fallback, baseReady: img.baseReady, loading: inFlight + street.jobs };
     },
     streetKit: streetKit,                           /* the map reader itself, for checks */
+    relief: function () { const r = relief.state(); r.drawn = +relK.toFixed(3); return r; }, ground: function (lon, lat) { return lift(lon, lat) * RELIEF.earth; },      /* the state of the relief, and how many metres the ground at a place is drawn above the level of the point in view */
     /* for the arcade: a point above the ground on the screen, the names and shapes of a data tile, the landmark bodies near the view, and a body to move */
     at: function (lon, lat, h, out) { return labelPoint(lon, lat, out, h ? 1 + h / 6371008.8 : 1); },
     size: function () { return [width, height]; },
