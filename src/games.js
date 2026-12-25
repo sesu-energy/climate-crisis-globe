@@ -680,12 +680,12 @@ function arcadeGames(K, A) {
     if (c.venue.pid) return; const ic = games[c.id].icon;
     for (let i = 0; i < places.length; i++) { const p = places[i]; if (!games[p.g] || games[p.g].icon !== ic) continue; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); if (Math.hypot(d[0], d[1]) > (REACH[ic] || 500)) continue; c.venue.pid = p.id; c.venue.n = p.n; c.venue.label = p.name; c.id = p.g; return; }
   }
-  /* Where the list has a runway of its own (strip) or the landmark of a capital as a game of its own (wall, orbit), what the map finds at the
+  /* Where the list has a runway of its own (strip) or the landmark of a capital or of a sight as a game of its own (wall, orbit), what the map finds at the
      same spot would be the same thing twice: it is left out. */
   let own = null;
   function venues(g, v, near, b) {
     const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim);
-    if (!own || own.n !== places.length) { own = places.filter(function (p) { return p.g === 'strip' || (/^c-/.test(p.id) && (p.g === 'wall' || p.g === 'orbit')); }); own.n = places.length; }
+    if (!own || own.n !== places.length) { own = places.filter(function (p) { return p.g === 'strip' || (/^[cs]-/.test(p.id) && (p.g === 'wall' || p.g === 'orbit')); }); own.n = places.length; }
     return out.filter(function (c) {
       if (c.venue.pid) return true; const ic = games[c.id].icon; if (ic !== 'pilot' && ic !== 'paddle') return true;
       return !own.some(function (p) { if ((ic === 'pilot') !== (p.g === 'strip')) return false; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); return Math.hypot(d[0], d[1]) < (ic === 'pilot' ? 4500 : 200); });

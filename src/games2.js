@@ -148,7 +148,10 @@ function arcadeGames2(K, A, games, places) {
   const HOP_SKIN = {
     crossing: { safe: '#2c3550', lane: '#161c2c', line: '#55607d', cars: ['#ff5d5d', '#ffd84d', '#4dd0ff', '#f4f1e6'], glass: '#0a1020', who: { rows: ['..yyy..', '..yyy..', '.ggggg.', 'g.ggg.g', '..ggg..', '..b.b..', '..b.b..'], pal: { y: '#ffd9a8', g: '#7dff9b', b: '#4d7cff' } } },
     salmon: { safe: '#1d4b3a', lane: '#0f3557', line: '#2f6e9c', cars: ['#8a5a2b', '#6b4423', '#9a6a3a', '#7a6f66'], glass: '#3b2a18', who: { rows: ['...p...', '..ppp..', '.pwpwp.', '.ppppp.', '..ppp..', '.pp.pp.', '.p...p.'], pal: { p: '#ff8fa3', w: '#0a1020' } } },
-    frog: { safe: '#234a2c', lane: '#161c2c', line: '#4b566e', cars: ['#ff9f43', '#b98cff', '#4dd0ff', '#f4f1e6'], glass: '#0a1020', who: { rows: ['g.....g', 'gg.g.gg', '.ggggg.', '.gwgwg.', '.ggggg.', 'gg...gg', 'g.....g'], pal: { g: '#6be675', w: '#0a1020' } } }
+    frog: { safe: '#234a2c', lane: '#161c2c', line: '#4b566e', cars: ['#ff9f43', '#b98cff', '#4dd0ff', '#f4f1e6'], glass: '#0a1020', who: { rows: ['g.....g', 'gg.g.gg', '.ggggg.', '.gwgwg.', '.ggggg.', 'gg...gg', 'g.....g'], pal: { g: '#6be675', w: '#0a1020' } } },
+    /* for the sights (sights.js). ice: floes drift across dark water, and a walker in an orange parka crosses between them. columns: the sea runs between rows of dark basalt, and a walker in green crosses between the waves */
+    ice: { safe: '#3f6f8f', lane: '#0b2f4d', line: '#1c4f78', cars: ['#f4fbff', '#cfeaf7', '#a9d8ee', '#e3f3fb'], glass: '#7fb9d6', who: { rows: ['..ooo..', '.oyyyo.', '.ooooo.', 'ooooooo', '.ooooo.', '..k.k..', '..k.k..'], pal: { o: '#ff8a3d', y: '#ffd9a8', k: '#1c2233' } } },
+    columns: { safe: '#3b4048', lane: '#0d3146', line: '#1f5a78', cars: ['#e8f7ff', '#bfe6f5', '#8fd0ea', '#d7f0fa'], glass: '#5fb2d0', who: { rows: ['..yyy..', '..yyy..', '.eeeee.', 'e.eee.e', '..eee..', '..n.n..', '..n.n..'], pal: { y: '#ffd9a8', e: '#2fbf71', n: '#8a5a2b' } } }
   };
   function hopCars(st, i, t) {                       /* where the things of a lane are at a time: [left edge, length], in squares */
     const L = st.lanes[i], out = []; for (let k = 0; k < L.cars.length; k++) { const c = L.cars[k]; let x = (c.x + L.dir * L.sp * t) % L.span; if (x < 0) x += L.span; out.push([x - c.len - 2, c.len, c.col]); } return out;
@@ -157,7 +160,7 @@ function arcadeGames2(K, A, games, places) {
   function hopGeom(st) { field(st, 0); st.cs = Math.floor(Math.min(st.fw / st.C, st.fh / (st.L + 2))); st.bx = Math.round(st.fx + (st.fw - st.C * st.cs) / 2); st.by = Math.round(st.fy + (st.fh - (st.L + 2) * st.cs) / 2); }
   function hopHome(st) { st.row = 0; st.top = 0; st.col = st.C >> 1; st.time = 0; }
   games.hop = game({
-    title: 'STREET HOP', how: 'HOP ACROSS. MIND WHAT COMES FROM THE SIDE.', icon: 'hop', pads: 'lrud',
+    title: 'STREET HOP', how: 'HOP ACROSS. MIND WHAT COMES FROM THE SIDE.', hows: { ice: 'HOP ACROSS. MIND THE ICE THAT DRIFTS BY.', columns: 'HOP ACROSS. MIND THE WAVES.' }, icon: 'hop', pads: 'lrud',
     stage: function (st, lv) {                         /* more lanes, faster and fuller, and more to bring across, the higher the stage */
       const rand = arcRand(lv.seed), L = 3 + Math.round(5 * lv.p) + (lv.boss ? 1 : 0), C = K.W < 700 ? 9 : 13, lanes = [];
       for (let i = 0; i < L; i++) {
@@ -330,7 +333,8 @@ function arcadeGames2(K, A, games, places) {
   });
 
   /* ================= METRO LINE: a train that grows with every rider it picks up ================= */
-  const METRO_SKIN = { metro: ['#0b1220', '#ffd84d', '#4dd0ff', '#f4f1e6', '#39465f'], ring: ['#090c1a', '#ffd84d', '#ff4fd8', '#7dfff2', '#2a2f55'], snake: ['#0c1a12', '#ffd84d', '#6be675', '#ff5d5d', '#2c4a35'] };   /* ground, head, body, rider, block */
+  const METRO_SKIN = { metro: ['#0b1220', '#ffd84d', '#4dd0ff', '#f4f1e6', '#39465f'], ring: ['#090c1a', '#ffd84d', '#ff4fd8', '#7dfff2', '#2a2f55'], snake: ['#0c1a12', '#ffd84d', '#6be675', '#ff5d5d', '#2c4a35'],
+    boat: ['#0b2a45', '#ffd84d', '#f4f1e6', '#ff9f43', '#3e6a86'], cable: ['#12243a', '#ffd84d', '#ff5d5d', '#f4f1e6', '#3a4a63'] };   /* ground, head, body, rider, block. boat: a white boat on dark water picks up riders in orange vests, between shoals; cable: a red car against the evening sky, between rocks (both for the sights) */
   function metroFree(st, c, r) { return c >= 0 && r >= 0 && c < st.C && r < st.R && !st.blocks[c + ',' + r]; }
   function metroFood(st) {                           /* a rider waits on a free square that has more than one way out */
     for (let n = 0; n < 600; n++) {
@@ -349,7 +353,7 @@ function arcadeGames2(K, A, games, places) {
   function metroReset(st) { const cx = st.C >> 1, cy = st.R >> 1; st.body = [[cx, cy], [cx - 1, cy], [cx - 2, cy]]; st.dir = [1, 0]; st.q = []; st.step = -0.8; }
   function metroGeom(st) { field(st, 0); st.cs = Math.floor(Math.min(st.fw / st.C, st.fh / st.R)); st.bx = Math.round(st.fx + (st.fw - st.C * st.cs) / 2); st.by = Math.round(st.fy + (st.fh - st.R * st.cs) / 2); }
   games.metro = game({
-    title: 'METRO LINE', how: 'STEER THE TRAIN. PICK UP EVERY RIDER.', icon: 'metro', pads: 'lrud',
+    title: 'METRO LINE', how: 'STEER THE TRAIN. PICK UP EVERY RIDER.', hows: { boat: 'STEER THE BOAT. PICK UP EVERY RIDER.', cable: 'STEER THE CABLE CAR. PICK UP EVERY RIDER.' }, icon: 'metro', pads: 'lrud',
     stage: function (st, lv) {                         /* more riders to fetch, a faster train, and more blocks in the way */
       const rand = arcRand(lv.seed), nar = K.W < 700, C = nar ? 13 : 21, R = nar ? 17 : 13, blocks = {}, nb = Math.round(12 * lv.p) + (lv.boss ? 4 : 0);
       for (let i = 0; i < nb; i++) { const c = 1 + Math.floor(rand() * (C - 2)), r = 1 + Math.floor(rand() * (R - 2)); if (Math.abs(r - (R >> 1)) > 1) blocks[c + ',' + r] = 1; }

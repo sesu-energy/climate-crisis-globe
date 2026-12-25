@@ -77,7 +77,28 @@ const ARC_PZ_BODY = {
   rocket: [4, 3, '......A....../.....AAA...../....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../..BAAAAAAAB../.BBAAAAAAABB./.BB.ooooo.BB./.....yyy.....'],
   tiger: [4, 4, '.AA.......AA./.AAA.....AAA./.AAAAAAAAAAA./AAkAAAAAAAkAA/AAAAAAAAAAAAA/AAkAwwwwwAkAA/AAAAwwwwwAAAA/.AAAwwwwwAAA./..AAAAAAAAA../...AAAAAAA.../.............'],
   lion: [4, 3, '..BBBBBBBBB../.BBBBBBBBBBB./BBBAAAAAAABBB/BBAAAAAAAAABB/BBAAAAAAAAABB/BBAAAAAAAAABB/BBAAAAAAAAABB/BBBAAAAAAABBB/.BBBBBBBBBBB./..BBBBBBBBB../.............'],
-  bird: [4, 1, '....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAAoo./...AAAAAAAo../B..AAAAAAA..B/BB.AAAAAAA.BB/BBBAAAAAAABBB/.BBAAAAAAABB./...AAAAAAA.../....o...o....']
+  bird: [4, 1, '....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAAoo./...AAAAAAAo../B..AAAAAAA..B/BB.AAAAAAA.BB/BBBAAAAAAABBB/.BBAAAAAAABB./...AAAAAAA.../....o...o....'],
+  /* the sights (sights.js): what a traveller brings home in the mind from each */
+  tangerine: [4, 4, '......ee...../.....een...../....AAnAA..../..AAAAAAAAA../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../....BBBBB....'],
+  sprout: [4, 5, '..ee.....ee../.eeee...eeee./..eeee.eeee../....eeeee..../......e....../...AAAAAAA.../..AAAAAAAAA../..AAAAAAAAA../..AAAAAAAAA../..AAAAAAAAA../...BBBBBBB...'],
+  balloon: [4, 2, '....AAAAA..../..AAAAAAAAA../.AACAAAAACAA./.AACAAAAACAA./.AACAAAAACAA./.AACAAAAACAA./..ACAAAAACA../...AAAAAAA.../....s...s..../....nnnnn..../....nnnnn....'],
+  peak: [4, 5, '......w....../.....www...../....wwwww..../...wwAAAww.../...AAAAAAA.../..AAAAAAAAA../..AAAAAAAAA../.AAAAAAAAAAA./.AAAAAAAAAAA./AAAAAAAAAAAAA/BBBBBBBBBBBBB'],
+  icecube: [4, 5, '............./..wwwwwwwww../.wAAAAAAAAAB./.wAwwAAAAAAB./.wAwAAAAAAAB./.wAAAAAAAAAB./.wAAAAAAAAAB./.wAAAAAAAAAB./.wAAAAAAAAAB./.wAAAAAAAAAB./..BBBBBBBBB..'],
+  hexagon: [4, 4, '............./....BBBBB..../...AAAAAAA.../..AAAAAAAAA../.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./..AAAAAAAAA../...AAAAAAA.../....BBBBB....'],
+  nessie: [1, 0, '.AAAAA......./AAAAAAA....../AAAAAAA....../AAAAAAA....../.AAAAA......./..AAA......../..AAA...AA.../..AAA..AAAA../.AAAAAAAAAAA./ggggggggggggg/.gg..ggg..gg.'],
+  windmill: [4, 2, '.....BBB...../....BBBBB..../s...AAAAA...s/.ss.AAAAA.ss./...sAAAAAs.../...sAAAAAs.../.ss.AAAAA.ss./s..AAAAAAA..s/...AAAAAAA.../..AAAAAAAAA../..BBBBBBBBB..'],
+  cat: [3, 2, '..A.....A..../..AA...AA..../..AAAAAAA..../..AAAAAAA..../..AAAAAAA..../..AAAAAAA..A./...AAAAA...A./..AAAAAAA..A./.AAAAAAAAA.A./.AAAAAAAAAAA./.BBB...BBB...'],
+  iceberg: [4, 3, '......w....../.....wAw...../....wAAAw..../..w.AAAAA..../.wAwAAAAAw.../.AAAAAAAAAw../.AAAAAAAAAAw./AAAAAAAAAAAAA/ggggggggggggg/.BBBBBBBBBBB./...BBBBBBB...'],
+  boulder: [4, 4, '............./.....AAAA..../...AAAAAAAA../..AAAAAAABAA./.AAAAAAAAAAA./.AAAAAAAAAAAA/AAAAAAAAAAAAA/AAAAAAAAAAAAA/AABAAAAAAAAAA/.AAAAAAAAAAA./..BBBBBBBBB..'],
+  rainbow: [4, 4, '...rrrrrrr.../..rooooooor../.royyyyyyyor./.royeeeeeyor./royeAAAAAeyor/royeAAAAAeyor/royeAAAAAeyor/royeAAAAAeyor/roye.....eyor/wwww.....wwww/.ww.......ww.'],
+  baobab: [4, 4, '..ee.eee.ee../.eeeeeeeeeee./..n.n.n.n.n../...nnnnnnn.../....AAAAA..../....AAAAA..../....AAAAA..../...AAAAAAA.../...AAAAAAA.../..AAAAAAAAA../.BBBBBBBBBBB.'],
+  table: [4, 3, '............./............./AAAAAAAAAAAAA/AAAAAAAAAAAAA/.AAAAAAAAAAA./.AAAAAAAAAAA./.AAAAAAAAAAA./.ACACACACACA./.n.........n./.n.........n./.n.........n.'],
+  alarm: [4, 4, '..yy.....yy../.yyyy.s.yyyy./..y.AAAAA.y../...AAAAAAA.../..AAAAAAAAA../..AAAAAAAAA../..AAAAAAAAA../..AAAAAAAAA../...AAAAAAA.../....AAAAA..../...k.....k...'],
+  cablecar: [4, 5, 'sssssssssssss/......k....../......k....../..BBBBBBBBB../.AAAAAAAAAAA./.AgAAAAAAAgA./.AgAAAAAAAgA./.AAAAAAAAAAA./.AAAAAAAAAAA./.ACACACACACA./..BBBBBBBBB..'],
+  coati: [4, 2, '....A...A..../.A..AA.AA..../.k..AAAAAA.../.A..AAAAAAA../.k..AAAAAAAAk/.A..AAAAAAA../.k...AAAAA.../.AA.AAAAAA.../..AAAAAAAAA../...AAAAAAAA../...BB...BB...'],
+  tortoise: [4, 1, '....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../.BBBAAAAABBB./eBBBBBBBBBBBe/eBBCBBCBBCBBe/.BBBBBBBBBBB./..BBBBBBBBB../..ee.....ee..'],
+  kiwi: [3, 1, '............./...AAAAA...../..AAAAAAA..../..AAAAAAAoo../..AAAAAAA..oo/.AAAAAAAAA.../AAAAAAAAAAA../AAAAAAAAAAA../AAAAAAAAAAA../.AAAAAAAAA.../...o...o.....'],
+  penguin: [4, 1, '....AAAAA..../...AAAAAAA.../...AAAAAAA.../...AAAAAAA.../..AAAAAAAAA../.AAAwwowwAAA./.AAwwwwwwwAA./.A.wwwwwww.A./...wwwwwww.../...AwwwwwA.../..ooo...ooo..']
 };
 /* fixed colours */
 const ARC_PZ_INK = { w: '#f8f6ee', k: '#1c2233', g: '#9fd8f0', y: '#ffd84d', r: '#ff5d5d', n: '#8a5a2b', e: '#3fbf5f', s: '#9aa7bb', o: '#ff9f43', p: '#ff9ecb', u: '#4d9bff', v: '#7a5cff', G: '#ffd84d', D: '#c9971c', P: '#fff6c9', S: '#dfe6f0', T: '#8d99ad', Q: '#ffffff', Z: '#e0a36b', Y: '#9a5f2c', X: '#ffe3c4' };

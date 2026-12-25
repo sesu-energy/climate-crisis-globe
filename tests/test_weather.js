@@ -118,7 +118,7 @@ ok(tn(126.978, 37.5665) === 'Seoul' && tn(127.36, 36.37) === 'Daejeon' && tn(-74
 ok(W.wxCoords(-140.02, -0.04) === '0.0°S 140.0°W' && W.wxCoords(126.978, 37.5665) === '37.6°N 127.0°E', 'a place without a town is named by where it is');
 /* every place of the arcade has a zone the browser knows */
 const A = vm.createContext({ Math: Math, console: console, Promise: Promise, Uint8Array: Uint8Array, Int8Array: Int8Array, Int16Array: Int16Array, Uint32Array: Uint32Array, Set: Set, RegExp: RegExp, Float64Array: Float64Array, Float32Array: Float32Array, Map: Map, TextDecoder: TextDecoder, Date: Date, JSON: JSON });
-let places = []; try { places = vm.runInContext(['campus.js', 'world.js'].map(src).join('\n') + '\n;(typeof arcWorld === "function" ? arcWorld() : []).concat(typeof arcCampus === "function" ? arcCampus() : [])', A); } catch (e) { places = []; }
+let places = []; try { places = vm.runInContext(['campus.js', 'world.js', 'sights.js'].map(src).join('\n') + '\n;(typeof arcWorld === "function" ? arcWorld() : []).concat(typeof arcSights === "function" ? arcSights() : []).concat(typeof arcCampus === "function" ? arcCampus() : [])', A); } catch (e) { places = []; }
 let noZone = 0; places.forEach(function (p) { if (typeof p.lat === 'number' && !W.wxZone(p.lat, p.lon, tz)) noZone++; });
 ok(noZone === 0, 'every place of the lists has a time zone (' + places.length + ' checked)');
 /* ---- the surface shader reads no more pictures than the commonest graphics cards allow ---- */
