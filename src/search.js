@@ -41,8 +41,11 @@ function findPlaces(q, places, cities, n, title) {
      findRange(row, aspect)      how close a flight to such a row should end, as the globe counts height (in radii of the Earth) */
 const FIND_WORLD = 'https://photon.komoot.io/api/';
 function findWorldUrl(q) { return FIND_WORLD + '?q=' + encodeURIComponent(String(q == null ? '' : q).trim().slice(0, 120)) + '&limit=10&lang=en'; }
-/* what a traveller types a name for comes before what merely carries the name: a town, a mountain or a landmark before a street, a shop or a cafe */
-const FIND_KEY = { place: 3, natural: 3, tourism: 3, man_made: 2.5, historic: 2.5, boundary: 2, waterway: 2, leisure: 2, aeroway: 2, railway: 1.5, amenity: 1, building: 1, highway: -1.5, shop: -3, office: -3, craft: -3 };
+/* The order of the answer is the service's own judgement of what was meant, in any language, and it is kept. It is only nudged: what a
+   traveller types a name for (a town, a mountain, a landmark) may pass a street, a shop or a cafe that carries the name and stands a place
+   or two before it. The name on a row is the English one where there is one, so a name typed in another script cannot be compared with it:
+   no row is taken for the one that was meant, and the visitor chooses */
+const FIND_KEY = { place: 1.5, natural: 1.5, tourism: 1.5, man_made: 1.5, historic: 1.5, boundary: 1, waterway: 1, leisure: 1, aeroway: 1, railway: 0.5, amenity: 0.5, building: 0.5, highway: -1, shop: -1.5, office: -1.5, craft: -1.5 };
 const FIND_DULL = /^(restaurant|cafe|fast_food|food_court|bar|pub|bank|atm|pharmacy|parking|parking_entrance|fuel|charging_station|bus_stop|bus_station|taxi|toilets|hotel|hostel|guest_house|motel|apartment|information|clinic|dentist|doctors|car_rental|bicycle_rental|post_box|bench)$/;
 function findWorld(j, q, n) {
   const fs = j && Array.isArray(j.features) ? j.features : [], nq = findNorm(q), out = [];
@@ -50,8 +53,7 @@ function findWorld(j, q, n) {
     const p = f && f.properties, g = f && f.geometry, c = g && g.type === 'Point' && Array.isArray(g.coordinates) ? g.coordinates : null;
     if (!p || !c || typeof p.name !== 'string' || !p.name.trim() || !isFinite(c[0]) || !isFinite(c[1]) || Math.abs(c[1]) > 90 || Math.abs(c[0]) > 180) return;
     const key = String(p.osm_key || ''), val = String(p.osm_value || ''), name = p.name.trim().slice(0, 80), nn = findNorm(name);
-    let s = -i * 0.5 + (FIND_KEY[key] || 0) + (FIND_DULL.test(val) ? -4 : 0) + (nn === nq ? 8 : nn.indexOf(nq) === 0 ? 0.5 : 0);      /* the name as it was typed, in full, comes before everything else */
-    if (key === 'place' && /^(country|state|city|town|island)$/.test(val)) s += 1;
+    const s = -i + (FIND_KEY[key] || 0) + (FIND_DULL.test(val) ? -2 : 0) + (nn === nq ? 0.5 : 0);
     const what = (val && val !== 'yes' ? val : key).replace(/_/g, ' '), where = [];
     [p.city || p.district || p.county, p.state, p.country].forEach(function (x) { if (typeof x === 'string' && x.trim() && x.trim() !== name && where.indexOf(x.trim()) < 0) where.push(x.trim()); });
     const row = { kind: 'map', name: name, sub: (what ? what + (where.length ? ' · ' : '') : '') + where.join(', '), lon: +c[0], lat: +c[1], type: String(p.type || ''), s: s };

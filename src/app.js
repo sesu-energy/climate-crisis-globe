@@ -723,9 +723,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     /* over the visitor's own place with its card open, the card already tells the weather: the line at the top makes room on a small screen */
     const home = !!(place && place.how === 'gps' && document.body.classList.contains('show-here') && $('here').open && !$('here').hidden && wxKm(globe.view.lon, globe.view.lat, place.lon, place.lat) < 15);
     if (home !== homeOn) { homeOn = home; document.body.classList.toggle('at-home', home); }
-    /* and the spot itself is drawn in the room the card leaves under it, not behind the card; when the view leaves the spot the card folds to its heading */
+    /* and the spot itself is drawn in the room the card leaves under it, not behind the card; when the view leaves the spot the card is put away
+       (the button brings it back) */
     const card = $('here'), by = !!(place && place.how === 'gps' && wxKm(globe.view.lon, globe.view.lat, place.lon, place.lat) < 15);
-    if (small && byOn && !by && card.open) card.open = false; byOn = by;
+    if (small && byOn && !by && document.body.classList.contains('show-here')) { card.open = false; showHere(false); } byOn = by;
     const under = small && !story.cur && !!place && place.how === 'gps' && document.body.classList.contains('show-here') && card.open && !card.hidden && !document.body.classList.contains('arcade');
     if (under) { const cr = card.getBoundingClientRect(), gr = $('gl').getBoundingClientRect(), lg = $('legend').getBoundingClientRect(), y = Math.round((cr.bottom + Math.min(gr.bottom, lg.top)) / 2 - gr.top); if (y !== hereY && y > cr.bottom - gr.top + 20) { hereY = y; globe.setFocus(null, y); } }
     else if (hereY != null) { hereY = null; if (!story.cur) globe.setFocus(null, null); }
@@ -827,7 +828,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (!findRows.length) { findList.appendChild(el('li', 'none', note || 'Nothing by that name')); return; }
     findRows.forEach(function (r, i) {
       const li = el('li', r.kind); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === findSel)); li.appendChild(el('b', null, r.name)); li.appendChild(el('small', null, r.sub));
-      li.addEventListener('click', function () { findGo(r, false); }); findList.appendChild(li);
+      li.addEventListener('click', function () { findGo(r); }); findList.appendChild(li);
     });
   }
   function findFill() {
@@ -839,7 +840,8 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
   function findShow(on, stories) {
     findBox.hidden = !on; findBtn.setAttribute('aria-expanded', String(on)); if (!on) return; showMenu(false); findQ.value = '';
-    if (stories) { findMode = 'list'; findSel = 0; findRows = storyRows(''); findRender(); } else { findFill(); setTimeout(function () { findQ.focus(); }, 20); }      /* the list of the stories is read, not typed into: no keyboard comes up over it */
+    if (stories) { findMode = 'list'; findSel = 0; findRows = storyRows(''); findRender(); } else findFill();
+    if (!stories || !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) setTimeout(function () { findQ.focus(); }, 20);      /* the list of the stories is read, not typed into: on a touch screen no keyboard comes up over it */
     askTowns();
   }
   function askTowns() {
@@ -851,22 +853,21 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
   /* a name the page's own lists do not hold: asked of Photon, never more often than every second and a half, and each answer is kept for this visit */
   let worldAt = 0, worldBusy = false; const worldMemo = new Map();
-  function worldShow(q, rows, typed) {
+  function worldShow(q, rows) {                   /* the answer is always shown as a list: which of the places was meant is the visitor's to say */
     if (findBox.hidden || findQ.value.trim() !== q) return;      /* the box was closed, or the words have changed meanwhile */
     findMode = 'world'; findRows = rows; findSel = 0;
-    if (typed && rows.length && (rows.length === 1 || findNorm(rows[0].name) === findNorm(q))) { findGo(rows[0], false); return; }      /* Enter on a name that is found as typed: straight there */
     findRender('Nothing by that name on the map. Try its English name, or its name where it is.');
   }
-  function worldFind(q, typed) {
+  function worldFind(q) {
     q = String(q || '').trim(); const key = findNorm(q); if (key.length < 2 || worldBusy) return;
-    if (worldMemo.has(key)) { worldShow(q, worldMemo.get(key), typed); return; }
+    if (worldMemo.has(key)) { worldShow(q, worldMemo.get(key)); return; }
     worldBusy = true; findMode = 'wait'; findRows = []; findRender('Searching the map…');
     const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
     setTimeout(function () {
       worldAt = Date.now(); const tm = setTimeout(function () { if (ac) ac.abort(); }, 9000);
       fetch(findWorldUrl(q), { signal: ac ? ac.signal : undefined }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(function (j) { const rows = findWorld(j, q, 6); worldMemo.set(key, rows); if (worldMemo.size > 40) worldMemo.delete(worldMemo.keys().next().value); return rows; })
-        .then(function (rows) { clearTimeout(tm); worldBusy = false; worldShow(q, rows, typed); },
+        .then(function (rows) { clearTimeout(tm); worldBusy = false; worldShow(q, rows); },
           function () { clearTimeout(tm); worldBusy = false; if (!findBox.hidden && findQ.value.trim() === q) { findMode = 'list'; findRows = []; findRender('The map search did not answer. The lists of this page still work.'); } });
     }, Math.max(0, 1500 - (Date.now() - worldAt)));
   }
@@ -886,8 +887,8 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const on = !(S.layers.nowC || S.layers.nowT); COLOURED.forEach(function (k) { S.layers[k] = false; }); if (on) S.layers.nowC = true; else S.layers.temp = true;
     document.body.classList.toggle('show-layers', on || menu.querySelector('[data-act=layers]').getAttribute('aria-pressed') === 'true'); applyLayers(); window.dispatchEvent(new Event('resize'));
   }); else if (wxBtn) wxBtn.hidden = true;
-  function findGo(r, typed) {
-    if (r.kind === 'world') { worldFind(r.q, typed); return; }
+  function findGo(r) {
+    if (r.kind === 'world') { worldFind(r.q); return; }
     findShow(false); closeStory();
     if (r.kind === 'story') { visit(r.story); return; }
     if (r.kind === 'game' && arcade) { arcade.flyTo(r.id); return; }
@@ -930,7 +931,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     findQ.addEventListener('keydown', function (e) {
       if (e.isComposing || e.keyCode === 229) return;      /* a syllable is still being put together: the keys belong to the input method */
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!findRows.length) return; findSel = (findSel + (e.key === 'ArrowDown' ? 1 : findRows.length - 1)) % findRows.length; Array.prototype.forEach.call(findList.children, function (li, i) { li.setAttribute('aria-selected', String(i === findSel)); if (i === findSel && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); }); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (findRows[findSel]) findGo(findRows[findSel], true); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (findRows[findSel]) findGo(findRows[findSel]); }
       else if (e.key === 'Escape') { findShow(false); findBtn.focus(); }
     });
     document.addEventListener('pointerdown', function (e) { if (!findBox.hidden && !(e.target.closest && (e.target.closest('#find') || e.target.closest('#btn-find')))) findShow(false); }, true);
