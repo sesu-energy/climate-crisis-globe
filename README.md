@@ -107,6 +107,8 @@ python3 build.py --public --preview --out docs/next
 
 A public build carries the address of the arcade's board service (`BOARDS` in `build.py`), so the shared boards do not fall away when the site is rebuilt. `--api none` builds a page whose boards stay in each browser, and `--api https://…` one that uses another service.
 
+The preview page can be ahead of the live page. What the owner of the site has not released yet is marked in the sources: a script line that ends with `/*HELD*/`, and a block `<!--HELD: … :HELD-->` of the page. Private builds and the preview page have them; a build of the live page leaves them out, whole lines and whole blocks, so that a routine rebuild cannot publish them (without them the live page comes out byte for byte as it was before they were written). To release one thing, take its marks off; `HELD_LIVE` in `build.py`, or `--held on` for one build, releases all that is marked. A marked line has to be a whole statement or a whole entry of a list, and `tests/test_guard.js` reads every script without its marked lines to see that it still stands. At present one place of the arcade is held back in this way. The button for the place of the device has a switch of its own, `LOCATE_LIVE` (see "Keeping the site").
+
 ## Keeping the site
 
 - **Visits are counted** with Cloudflare Web Analytics since 20 December 2026: one script from Cloudflare, and by Cloudflare's account no cookie, nothing kept in the browser and no address stored. A public build carries the site tag written in `build.py` (`COUNT`; `--analytics none` leaves it out); a private build carries none. The page says what is counted, under Methods.

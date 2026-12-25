@@ -9,6 +9,7 @@
   ... --analytics none                                    a public build that does not count its visits
   ... --hosts expo.example,kiosk.example                  more hosts where the page is at home (src/guard.js names the site's own)
   ... --locate on | off                                   with or without the button that goes to the place of the device
+  ... --held on | off                                     with or without what the owner of the site has not released to the live page yet
 
 A public build carries the address of the arcade's board service (BOARDS below; the service in server/), so that the shared boards do
 not fall away when the site is rebuilt. A private build has none, and takes one from ?api= in the address bar for trials.
@@ -21,6 +22,8 @@ The live build also writes robots.txt (src/robots.txt) beside the page.
 A build with a board service keeps the blocks marked <!--BOARDS: ... :BOARDS-->, one without it those marked <!--LOCAL: ... :LOCAL-->.
 The button that goes to the place of the device and what the page says of it are the blocks marked <!--LOCATE: ... :LOCATE-->: every
 build keeps them except the live page, which gets them with --locate on, or for good once LOCATE_LIVE below is set.
+What waits for the owner's yes in the same way, but is not the button, is marked in the sources: a script line that ends with /*HELD*/
+and a block <!--HELD: ... :HELD--> of the page. Private builds and the preview page have them, the live page has not (HELD_LIVE, --held).
 When the site URL is a custom domain it also writes the CNAME file that GitHub Pages reads.
 """
 import argparse, os, re, shutil
@@ -32,6 +35,7 @@ ap.add_argument('--api', default=None)            # the address of the arcade's 
 ap.add_argument('--analytics', default=None)      # the site tag of Cloudflare Web Analytics, or 'none'; left out, a public build uses COUNT
 ap.add_argument('--hosts', default='')            # more hosts where the page is at home, comma-separated
 ap.add_argument('--locate', default=None)         # 'on' or 'off': the button that goes to the place of the device; left out, see LOCATE_LIVE below
+ap.add_argument('--held', default=None)           # 'on' or 'off': what is marked HELD in the sources; left out, see HELD_LIVE below
 args = ap.parse_args()
 BOARDS = 'https://ccg-arcade.jazzson.workers.dev'  # the board service of the public site (server/README.md says where it runs)
 api = (BOARDS if args.public else '') if args.api is None else ('' if args.api.strip().lower() in ('', 'none', 'off') else args.api.strip())
@@ -73,6 +77,29 @@ LOCATE_LIVE = False
 locate = (LOCATE_LIVE or args.preview or not args.public) if args.locate is None else args.locate.strip().lower() == 'on'
 html = re.sub(r'<!--LOCATE:(.*?):LOCATE-->', (lambda m: m.group(1)) if locate else '', html, flags=re.S)
 assert 'LOCATE:' not in html and (('id="btn-locate"' in html) == locate)
+# What the owner of the site has not released to the live page yet: in the scripts every line that ends with the mark /*HELD*/, in the
+# page every block <!--HELD: ... :HELD-->. Private builds and the preview page have them. A build of the live page that is asked for
+# nothing leaves them out, whole lines and whole blocks, so that a routine rebuild cannot publish them: without them the live page is, byte
+# for byte, the page it was before they were written. To release one thing, take its marks off in the sources; HELD_LIVE (or --held on
+# for one build) releases all that is marked. A marked line must be able to go without the lines around it noticing: a whole statement,
+# or a whole entry of a list (tests/test_guard.js reads every script without its marked lines).
+HELD_LIVE = False
+held = (HELD_LIVE or args.preview or not args.public) if args.held is None else args.held.strip().lower() == 'on'
+MARK, waiting = '/*HELD*/', [0, 0]
+def release(code):
+    out = []
+    for l in code.split('\n'):
+        if MARK not in l:
+            out.append(l); continue
+        assert l.count(MARK) == 1 and l.rstrip().endswith(MARK), 'the mark ' + MARK + ' stands once, at the end of its line: ' + l.strip()[:90]
+        waiting[0] += 1
+        if held:
+            out.append(l.rstrip()[:-len(MARK)].rstrip())
+    return '\n'.join(out)
+engine, streets, globe, levers, app, facts, find, wx, guard, keeper, arcade = [release(c) for c in (engine, streets, globe, levers, app, facts, find, wx, guard, keeper, arcade)]
+waiting[1] = len(re.findall(r'<!--HELD:', html))
+html = re.sub(r'<!--HELD:(.*?):HELD-->', (lambda m: m.group(1)) if held else '', html, flags=re.S)
+assert '<!--HELD:' not in html and ':HELD-->' not in html and all(MARK not in c for c in (engine, streets, globe, levers, app, facts, find, wx, guard, keeper, arcade))
 if args.preview:                                  # a page one folder down: noindex, and data and images from the folder above
     assert app.count("const AP = '';") == 1
     app = app.replace("const AP = '';", "const AP = '../';")
@@ -115,4 +142,4 @@ for root, _, files in os.walk(D):
     for f in sorted(files):
         p = os.path.join(root, f); s = os.path.getsize(p); tot += s
         print('%9d  %s' % (s, os.path.relpath(p, D)))
-print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, ('boards at ' + api if api else 'boards in the browser only') + (', visits counted' if tag else ', visits not counted') + (', with the button for the place of the device' if locate else ', without the button for the place of the device')))
+print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, ('boards at ' + api if api else 'boards in the browser only') + (', visits counted' if tag else ', visits not counted') + (', with the button for the place of the device' if locate else ', without the button for the place of the device') + ((', %s what is held back (%d lines, %d blocks)' % ('with' if held else 'without', waiting[0], waiting[1])) if waiting[0] or waiting[1] else '')))
