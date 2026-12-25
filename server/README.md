@@ -76,7 +76,13 @@ the ladders became ten to twenty stages long (commit 367a5c1: at most twenty sta
 its worth is reckoned in), and read back and compared again. On 25 December 2026 it was put up a third time, with the relay
 of the weather (commit c6b88de; Cloudflare's version 561dc43d, after 52089bc0): read back and compared, the same sign for
 sign, and then asked from the site for Seoul (an answer of eight hours, the second question served from the edge in a tenth
-of a second), for a point that is no place (refused), and for a board (unchanged). `wrangler.toml` states the same settings,
+of a second), for a point that is no place (refused), and for a board (unchanged). That evening it was put up a fourth time,
+with the rule that keeps SESU's own name (commit b4f9a5a; Cloudflare's version 60d34909, after 561dc43d): read back and
+compared, the same sign for sign, and then asked from the site: a line under @sesuai0918 and under four names that read like
+it (refused, the board unchanged), the naming of a browser without the keeper's key and with a wrong one (refused), and the
+weather of Seoul (answered). The dashboard's editor indents and completes typed text by itself, which would change the code
+on its way in: for the typing its own settings file was given `editor.autoIndent` `none` and the closing of brackets and
+quotes `never`, and was emptied again afterwards. `wrangler.toml` states the same settings,
 so a later change can go up either way:
 
 ```sh
