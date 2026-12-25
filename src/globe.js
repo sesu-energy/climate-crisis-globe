@@ -919,8 +919,8 @@ function createGlobe(canvas, A, stageEl) {
   }
   const pv = new THREE.Vector3();
   function project(lon, lat, out) {
-    /* a marker floats a little above the globe from far away; near the ground it stands on the ground itself, relief included, so that it marks the right spot on a city map */
-    const up = 1 + 0.012 * Math.max(0.04, Math.min(1, view.range / 3)) * smooth(0.002, 0.02, view.range) + lift(lon, lat);
+    /* a marker floats a little above the globe from far away; from about 130 km in it stands on the ground itself, relief included, so that it marks the right spot when the view is tilted */
+    const up = 1 + 0.012 * Math.max(0.04, Math.min(1, view.range / 3)) * smooth(0.02, 0.15, view.range) + lift(lon, lat);
     ll2v(lon, lat, up, pv); const cl = camera.position.length(), pc = pv.dot(camera.position), pp = up * up;
     const vis = pc > pp + 0.22 * (up * cl - pp);
     pv.project(camera); out.x = (pv.x * 0.5 + 0.5) * width; out.y = (-pv.y * 0.5 + 0.5) * height; out.visible = vis && pv.z < 1; return out;
