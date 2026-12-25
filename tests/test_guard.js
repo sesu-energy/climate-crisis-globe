@@ -20,8 +20,8 @@ ok(G.ccgAway(L('expo.example'), false, [], '', ['expo.example']) === '' && G.ccg
 /* ---- the keeper's view: what it works out by itself ---- */
 ok(K.kpKey('  abc-DEF_123!  ') === 'abc-DEF_123!' && K.kpKey('two words') === '' && K.kpKey('\uc5f4\uc1e0') === '' && K.kpKey('') === '' && K.kpKey(null) === '', 'a key is sent trimmed, and not at all if a header cannot carry it');
 ok(K.kpSort([{ t: 1, pid: 'b', s: 1 }, { t: 3, pid: 'a', s: 1 }, { t: 3, pid: 'a', s: 9 }, { t: 2, pid: 'c', s: 1 }]).map(function (r) { return r.t + r.pid + r.s; }).join() === '3a9,3a1,2c1,1b1', 'lines are listed newest first');
-const row = { n: 'Jazzson.Park', m: 'Hello Seoul', place: 'N Seoul Tower, Seoul', pid: 'c-kr-n-seoul-tower' };
-ok(K.kpMatch(row, '') && K.kpMatch(row, ' JAZZ ') && K.kpMatch(row, 'seoul tower') && K.kpMatch(row, 'c-kr') && !K.kpMatch(row, 'busan'), 'the filter looks in the name, the words, the place and its id');
+const row = { n: 'Player.One', m: 'Hello Seoul', place: 'N Seoul Tower, Seoul', pid: 'c-kr-n-seoul-tower' };
+ok(K.kpMatch(row, '') && K.kpMatch(row, ' PLAY ') && K.kpMatch(row, 'seoul tower') && K.kpMatch(row, 'c-kr') && !K.kpMatch(row, 'busan'), 'the filter looks in the name, the words, the place and its id');
 ok(/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(K.kpWhen(1797727151880)) && K.kpWhen(0) === '', 'a time is written as a day and a minute');
 
 /* ---- the keeper's view against the board service ---- */
@@ -67,6 +67,10 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper' }, SITE = 'https:
   ok(blocks.length === 2 && /id="btn-locate"/.test(blocks[0]) && !/id="btn-locate"/.test(outside) && /not sent to SESU/.test(blocks[1]) && /no weather service learns it/.test(blocks[1]) && !/cross-hair/.test(outside), 'the button and what the page says of it stand in blocks the build can leave out');
   const live = /^LOCATE_LIVE = (True|False)$/m.exec(buildSrc);
   ok(live && /locate = \(LOCATE_LIVE or args\.preview or not args\.public\) if args\.locate is None else/.test(buildSrc) && /re\.sub\(r'<!--LOCATE:\(\.\*\?\):LOCATE-->'/.test(buildSrc), 'the live page has the button only when LOCATE_LIVE says so (it says ' + (live && live[1]) + '), the preview and private builds always');
+  /* ---- who the page names: SESU's own account on Instagram, one name in the scripts and the same one in the page; no person's handle or name stands in the sources of the page ---- */
+  const acct = (/^const ARC_SESU = '([a-z0-9._]+)';$/m.exec(S('src/arcade.js')) || [])[1], igLinks = pageSrc.match(/https:\/\/www\.instagram\.com\/[A-Za-z0-9._]+\//g) || [];
+  ok(acct === 'sesuai0918' && igLinks.length === 2 && igLinks.every(function (l) { return l === 'https://www.instagram.com/' + acct + '/'; }) && (pageSrc.match(/>@sesuai0918<\/a>/g) || []).length === 2 && /take a line off a board on request: write to <a [^>]*>@sesuai0918<\/a> on Instagram\./.test(pageSrc) && /To write to SESU about this page, use its account on Instagram, <a [^>]*>@sesuai0918<\/a>\./.test(pageSrc) && !/jazzson|mailto:/i.test(all + pageSrc),
+    'the page gives one way to write to SESU, its account @' + acct + ' on Instagram, in the two places where it speaks of writing, and names no person');
   /* ---- what the owner of the site has not released yet: lines of the scripts that end with the mark HELD, and blocks of the page. The live
      page is built without them, so each script must still read as a script when its marked lines are gone, and name nothing of them ---- */
   const MARK = '/*HELD*/', heldLines = [], wrong = [];
