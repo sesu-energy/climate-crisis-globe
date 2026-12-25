@@ -124,12 +124,14 @@ function arcBoard(table, e, keep) {
   t.push({ n: w.n, s: w.s, g: w.g, m: e.m != null ? e.m : (old ? old.m || '' : ''), t: w.t });
   t.sort(function (a, b) { return b.s - a.s || b.g - a.g || a.t - b.t; }); t.length = Math.min(t.length, keep || 50); return t;
 }
+/* SESU's own account on Instagram. The words that go with a shared card name it, and the page gives it as the way to write to SESU (Methods) */
+const ARC_SESU = 'sesuai0918';
 /* the words that go with a shared card: the result, the record, the trophy when it is won, where to play (and what to beat), and the tags */
 function arcCaption(o) {
   const lines = [(o.done ? 'ALL ' + o.n + ' STAGES CLEAR' : 'STAGE ' + o.k + '/' + o.n) + ' - ' + o.game + ' at ' + o.place,
     'SCORE ' + Math.round(o.s).toLocaleString('en-US') + (o.name ? ' - @' + o.name : '') + (o.rank ? ' - RANK ' + o.rank : '')];
   if (o.prize) lines.push('TROPHY: ' + o.prize);
-  lines.push('Can you beat it? ' + o.url, '#sesuarcade #' + o.tag + ' @jazzson.park');
+  lines.push('Can you beat it? ' + o.url, '#sesuarcade #' + o.tag + ' @' + ARC_SESU);
   return lines.join('\n');
 }
 /* a challenge carried by a link (vs=name~total): whose total to beat. The name is cleaned like any other and is not checked against anything */
@@ -785,7 +787,7 @@ function createArcade(globe, O) {
     });
   }
   function makeCabinet(then, kind) {
-    const st = tally(), cap = 'MY TROPHIES: ' + st.won.length + ' OF ' + st.all + ' - CLIMATE CRISIS GLOBE ARCADE\nTOTAL ' + fmt(st.score) + ' OVER ' + st.played + (st.played === 1 ? ' PLACE' : ' PLACES') + (store.name ? ' - @' + store.name : '') + '\nCan you win more? ' + SITE + '\n#sesuarcade @jazzson.park';
+    const st = tally(), cap = 'MY TROPHIES: ' + st.won.length + ' OF ' + st.all + ' - CLIMATE CRISIS GLOBE ARCADE\nTOTAL ' + fmt(st.score) + ' OVER ' + st.played + (st.played === 1 ? ' PLACE' : ' PLACES') + (store.name ? ' - @' + store.name : '') + '\nCan you win more? ' + SITE + '\n#sesuarcade @' + ARC_SESU;
     try { drawCabinet(kind).toBlob(function (blob) { then(blob ? { key: 'trophies', blob: blob, cap: cap, name: 'sesuarcade-my-trophies' + (kind === 'story' ? '-story' : '') + '.png', title: 'My trophies - Climate Crisis Globe arcade', link: SITE } : null); }, 'image/png'); } catch (e) { then(null); }
   }
   /* ---- sharing: a panel with the picture, the words that go with it, and the ways out. A page cannot post to Instagram by itself: on a

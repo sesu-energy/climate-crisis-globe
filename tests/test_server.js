@@ -21,14 +21,14 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper', BLOCK: 'grumpkin
     let hi = 0; for (let i = 0; i < 500; i++) hi = Math.max(hi, P.arcStages('p' + i));
     ok(same && hi === W.STAGES, 'what the page can bank by a stage is what the service allows at that stage, for every stage up to the ' + W.STAGES + 'th'); }
   let r = await call('GET', '/b/x-us-sphere'); ok(r.status === 200 && r.j.top.length === 0 && r.cors === SITE && /max-age=60/.test(r.cache), 'an empty board is an empty list, readable from the site, kept for a minute');
-  r = await call('POST', '/b/x-us-sphere', { n: '@jazzson.park', s: 12340, g: 6, m: '  first!\n ', key: KEY }); ok(r.status === 200 && r.j.ok, 'a line is written');
-  r = await call('GET', '/b/x-us-sphere'); ok(r.j.top.length === 1 && r.j.top[0].n === 'jazzson.park' && r.j.top[0].s === 12340 && r.j.top[0].g === 6 && r.j.top[0].m === 'first!' && r.j.top[0].t > 0 && !('own' in r.j.top[0]) && !('key' in r.j.top[0]), 'and read back cleaned, without the key');
-  r = await call('POST', '/b/x-us-sphere', { n: 'jazzson.park', s: 9000, g: 5, key: KEY }); ok(r.j.kept, 'a worse run is not written');
-  r = await call('POST', '/b/x-us-sphere', { n: 'jazzson.park', s: 9000, g: 5, m: 'new words', key: KEY }); let top = (await call('GET', '/b/x-us-sphere')).j.top; ok(r.j.ok && top[0].s === 12340 && top[0].g === 6 && top[0].m === 'new words', 'new words with a worse run change the words only');
-  r = await call('POST', '/b/x-us-sphere', { n: 'jazzson.park', s: 20000, g: 9, key: KEY }); top = (await call('GET', '/b/x-us-sphere')).j.top; ok(r.j.ok && top[0].s === 20000 && top[0].g === 9 && top[0].m === 'new words', 'a better run replaces the score and keeps the words');
-  r = await call('POST', '/b/x-us-sphere', { n: 'jazzson.park', s: 99999, g: 12, key: KEY2 }); ok(r.status === 409 && r.j.error === 'taken' && (await call('GET', '/b/x-us-sphere')).j.top[0].s === 20000, 'a name on a board belongs to the browser that wrote it first');
-  r = await call('POST', '/b/other-place', { n: 'jazzson.park', s: 500, g: 2, key: KEY2 }); ok(r.j.ok, 'but the same name is free on another board');
-  env.SALT = 'changed'; r = await call('POST', '/b/x-us-sphere', { n: 'jazzson.park', s: 20001, g: 9, key: KEY }); env.SALT = 'pepper'; ok(r.status === 200 && r.j.ok && (await call('GET', '/b/x-us-sphere')).j.top[0].s === 20001, 'a name stays with its browser when the keeper changes the salt');
+  r = await call('POST', '/b/x-us-sphere', { n: '@player.one', s: 12340, g: 6, m: '  first!\n ', key: KEY }); ok(r.status === 200 && r.j.ok, 'a line is written');
+  r = await call('GET', '/b/x-us-sphere'); ok(r.j.top.length === 1 && r.j.top[0].n === 'player.one' && r.j.top[0].s === 12340 && r.j.top[0].g === 6 && r.j.top[0].m === 'first!' && r.j.top[0].t > 0 && !('own' in r.j.top[0]) && !('key' in r.j.top[0]), 'and read back cleaned, without the key');
+  r = await call('POST', '/b/x-us-sphere', { n: 'player.one', s: 9000, g: 5, key: KEY }); ok(r.j.kept, 'a worse run is not written');
+  r = await call('POST', '/b/x-us-sphere', { n: 'player.one', s: 9000, g: 5, m: 'new words', key: KEY }); let top = (await call('GET', '/b/x-us-sphere')).j.top; ok(r.j.ok && top[0].s === 12340 && top[0].g === 6 && top[0].m === 'new words', 'new words with a worse run change the words only');
+  r = await call('POST', '/b/x-us-sphere', { n: 'player.one', s: 20000, g: 9, key: KEY }); top = (await call('GET', '/b/x-us-sphere')).j.top; ok(r.j.ok && top[0].s === 20000 && top[0].g === 9 && top[0].m === 'new words', 'a better run replaces the score and keeps the words');
+  r = await call('POST', '/b/x-us-sphere', { n: 'player.one', s: 99999, g: 12, key: KEY2 }); ok(r.status === 409 && r.j.error === 'taken' && (await call('GET', '/b/x-us-sphere')).j.top[0].s === 20000, 'a name on a board belongs to the browser that wrote it first');
+  r = await call('POST', '/b/other-place', { n: 'player.one', s: 500, g: 2, key: KEY2 }); ok(r.j.ok, 'but the same name is free on another board');
+  env.SALT = 'changed'; r = await call('POST', '/b/x-us-sphere', { n: 'player.one', s: 20001, g: 9, key: KEY }); env.SALT = 'pepper'; ok(r.status === 200 && r.j.ok && (await call('GET', '/b/x-us-sphere')).j.top[0].s === 20001, 'a name stays with its browser when the keeper changes the salt');
   { const keep = { a: env.ADMIN_KEY, s: env.SALT }; delete env.ADMIN_KEY; delete env.SALT;      /* a service with no secrets set: it works, and nothing can be taken off through it */
     r = await call('POST', '/b/bare', { n: 'nobody.special', s: 700, g: 3, key: KEY }); const d = await call('DELETE', '/b/bare/nobody.special', null, { admin: 'undefined' }), d2 = await call('DELETE', '/b/bare/nobody.special');
     ok(r.status === 200 && r.j.ok && d.status === 403 && d2.status === 403 && (await call('GET', '/b/bare')).j.top.length === 1, 'with no secrets set the service still keeps boards, and refuses every removal');
@@ -52,8 +52,8 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper', BLOCK: 'grumpkin
   ok(last === 429 && n === 201, 'the two hundred and first write of a day from one address is refused (' + n + ')');
   ok(db.prepare('SELECT COUNT(*) AS c FROM quota WHERE who LIKE ?1').get('%192.0.2%').c === 0 && db.prepare('SELECT COUNT(*) AS c FROM quota').get().c >= 3, 'the count is kept under a hash, not under the address');
 
-  r = await call('DELETE', '/b/x-us-sphere/jazzson.park', null, { admin: 'guess' }); ok(r.status === 403, 'a line cannot be taken off without the keeper\'s key');
-  r = await call('DELETE', '/b/x-us-sphere/jazzson.park', null, { admin: 'open-sesame' }); ok(r.status === 200 && r.j.removed === 1 && (await call('GET', '/b/x-us-sphere')).j.top.length === 0, 'with it, the line is gone');
+  r = await call('DELETE', '/b/x-us-sphere/player.one', null, { admin: 'guess' }); ok(r.status === 403, 'a line cannot be taken off without the keeper\'s key');
+  r = await call('DELETE', '/b/x-us-sphere/player.one', null, { admin: 'open-sesame' }); ok(r.status === 200 && r.j.removed === 1 && (await call('GET', '/b/x-us-sphere')).j.top.length === 0, 'with it, the line is gone');
   r = await call('OPTIONS', '/b/x-us-sphere'); ok(r.status === 204 && r.cors === SITE, 'a browser may ask first');
 
   /* ---- the weather relay: MET Norway's answer for a point of the grid, for the site alone, asked once until it expires ---- */
