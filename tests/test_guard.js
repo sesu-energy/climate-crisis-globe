@@ -57,6 +57,16 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper' }, SITE = 'https:
   const pre = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: SITE, 'access-control-request-method': 'DELETE', 'access-control-request-headers': 'x-admin' } }), env, null);
   const pre2 = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: 'https://elsewhere.example', 'access-control-request-method': 'DELETE' } }), env, null);
   ok(pre.status === 204 && pre.headers.get('access-control-allow-origin') === SITE && /DELETE/.test(pre.headers.get('access-control-allow-methods')) && /x-admin/.test(pre.headers.get('access-control-allow-headers')) && !pre2.headers.get('access-control-allow-origin'), 'a browser at the site is let through to ask for a removal; a browser on another site is not');
-  console.log((bad ? bad + ' problem(s)' : 'guard ok') + ' | the page starts at home and in SESU\'s frames only; the keeper reads every board and takes lines off with the key');
+  /* ---- the place of the device: asked for at one spot of the code, kept nowhere, and left out of the live page until its owner says yes ---- */
+  const S = function (f) { return fs.readFileSync(__dirname + '/../' + f, 'utf8'); }, pageSrc = S('src/index.html'), appSrc = S('src/app.js'), buildSrc = S('build.py');
+  const all = fs.readdirSync(__dirname + '/../src').filter(function (f) { return /\.js$/.test(f); }).map(function (f) { return S('src/' + f); }).join('\n');
+  ok((all.match(/getCurrentPosition/g) || []).length === 1 && !/watchPosition/.test(all) && /navigator\.geolocation\.getCurrentPosition\(/.test(appSrc) && /enableHighAccuracy: false/.test(appSrc), 'the position of the device is asked for at one spot, once a press, and never watched');
+  const loc = appSrc.slice(appSrc.indexOf('function setPlace(p)'), appSrc.indexOf('if (locBtn) {'));
+  ok(loc.length > 400 && !/localStorage|sessionStorage|document\.cookie|history\.(push|replace)State|location\.(href|hash|search)\s*=|fetch\(|sendBeacon|XMLHttpRequest/.test(loc) && /weather\.own\(\{ lon: p\.lon, lat: p\.lat, km: 15 \}\)/.test(loc), 'what is done with it stores nothing, writes no address and asks no service; the weather is told to keep 15 km around it to itself');
+  const blocks = pageSrc.match(/<!--LOCATE:[\s\S]*?:LOCATE-->/g) || [], outside = pageSrc.replace(/<!--LOCATE:[\s\S]*?:LOCATE-->/g, '');
+  ok(blocks.length === 2 && /id="btn-locate"/.test(blocks[0]) && !/id="btn-locate"/.test(outside) && /not sent to SESU/.test(blocks[1]) && /no weather service learns it/.test(blocks[1]) && !/cross-hair/.test(outside), 'the button and what the page says of it stand in blocks the build can leave out');
+  const live = /^LOCATE_LIVE = (True|False)$/m.exec(buildSrc);
+  ok(live && /locate = \(LOCATE_LIVE or args\.preview or not args\.public\) if args\.locate is None else/.test(buildSrc) && /re\.sub\(r'<!--LOCATE:\(\.\*\?\):LOCATE-->'/.test(buildSrc), 'the live page has the button only when LOCATE_LIVE says so (it says ' + (live && live[1]) + '), the preview and private builds always');
+  console.log((bad ? bad + ' problem(s)' : 'guard ok') + ' | the page starts at home and in SESU\'s frames only; the keeper reads every board and takes lines off with the key; the place of the device is kept in the browser');
   process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log('ERROR', e.stack || e); process.exit(1); });

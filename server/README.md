@@ -15,6 +15,17 @@ their boards.
 | `GET /b/<place>` | the fifty best lines of a place, kept at Cloudflare's edge for a minute |
 | `POST /b/<place>` | a player's line `{ n, s, g, m, key }`; written only when it is better than the line kept under that name (or carries new words), and only when it would stand among the fifty best |
 | `DELETE /b/<place>/<name>` | with the header `x-admin: <ADMIN_KEY>`: takes a line off a board |
+| `GET /wx?lat=..&lon=..` | the weather of a point for the hours about now, from MET Norway's Locationforecast; one question a point of the 0.05° grid, the answer kept at Cloudflare's edge until MET Norway's own `Expires` (a minute at least, an hour at most) |
+
+The relay of the weather is there for MET Norway's sake and for the visitors'. MET Norway's terms ask a site with more than a few
+visitors to pass its requests through a server of its own that identifies the site and keeps the answers; and with the relay
+MET Norway sees this service and not the connection of each visitor. It answers the site's pages only (the same list of
+origins as the boards), sends `climate.sesu.ai github.com/sesu-energy/climate-crisis-globe` as its User-Agent, passes on only
+the hours from two before now to seven after, rests ten minutes when MET Norway refuses (429 or 403) and one minute when it
+cannot be reached, and asks MET Norway at most four times a second and 120 times a minute from one instance. A single address
+gets at most 60 new questions in ten minutes; for that count the address is held in memory under a mark made with a salt that
+is drawn anew whenever the instance starts, and nowhere else. When the relay answers 503, 429, 403 or 404, or does not answer,
+the page reads the global model instead for ten minutes.
 
 To keep the load light the page reads a board at most once a minute, and sends a line only when a run has ended, when it is
 better than the last one sent, and when it could stand among the fifty best. On Cloudflare's free plan (December 2026: 100,000
@@ -38,8 +49,11 @@ The Worker was first put up through the Cloudflare dashboard: a Worker named `cc
 its editor, the database bound as `DB`, stored logs turned off. The code that runs was then read back from Cloudflare and
 compared with `worker.js`: the same, sign for sign. It was put up again the same way on the evening of 19 December 2026, when
 the ladders became ten to twenty stages long (commit 367a5c1: at most twenty stages, and at most 8000 points a stage before
-its worth is reckoned in), and read back and compared again. `wrangler.toml` states the same settings, so a later change can
-go up either way:
+its worth is reckoned in), and read back and compared again. On 25 December 2026 it was put up a third time, with the relay
+of the weather (commit c6b88de; Cloudflare's version 561dc43d, after 52089bc0): read back and compared, the same sign for
+sign, and then asked from the site for Seoul (an answer of eight hours, the second question served from the edge in a tenth
+of a second), for a point that is no place (refused), and for a board (unchanged). `wrangler.toml` states the same settings,
+so a later change can go up either way:
 
 ```sh
 npm install -g wrangler

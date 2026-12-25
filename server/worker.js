@@ -4,6 +4,8 @@
    POST   /b/<place>          { n, s, g, m, key }: a player's line. It is written only when it is better than the line kept under that
                               name, or carries new words, and only when it would stand among the fifty best
    DELETE /b/<place>/<name>   with the header x-admin: <ADMIN_KEY>: takes a line off a board
+   GET    /wx?lat=..&lon=..   the weather of a point for the page: MET Norway's answer for the point of a grid of 0.05 degrees, asked once
+                              and kept at the edge until MET Norway says a new one is due (see "The weather relay" below)
 
    The page reckons a score itself, so a board cannot be made proof against a player who alters the page; the checks here keep
    out what is plainly impossible, what is rude, and what comes too fast. A name belongs to the browser that first wrote it on a
@@ -25,6 +27,52 @@ export function rude(s, more) {
   return RUDE.concat(more || []).some(function (w) { return w && flat.indexOf(w) >= 0; });
 }
 async function sha(s) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('').slice(0, 32); }
+/* ---- The weather relay ----
+   MET Norway lets a site with few visitors ask from the browser and asks a busier one to pass its requests through a server of its own
+   that names itself and keeps the answers (https://api.met.no/doc/TermsOfService). This is that server. It answers the site alone, asks
+   MET Norway for a point of the grid at most once until the answer expires, sends on only the hours about now, rests when MET Norway
+   says so, and keeps nothing of a visitor: MET Norway sees this service, not the visitor's address. */
+const MET = 'https://api.met.no/weatherapi/locationforecast/2.0/compact', WX_AGENT = 'climate.sesu.ai github.com/sesu-energy/climate-crisis-globe';
+const WX_SECOND = 4, WX_MINUTE = 120, WX_EACH = 60;      /* requests to MET Norway a second and a minute from one instance of the service; requests that need one, in ten minutes, from one address */
+const wxNow = { rest: 0, sent: [], who: new Map(), salt: Math.random().toString(36).slice(2) };
+export function wxPoint(lat, lon) {                      /* the point of the grid the page asks about (wxPoint in src/wx.js), as the two numbers of the address; null for what is no place */
+  if (lat == null || lon == null || String(lat).trim() === '' || String(lon).trim() === '') return null;
+  lat = +lat; lon = +lon; if (!(lat >= -90 && lat <= 90) || !(lon >= -360 && lon <= 360)) return null;
+  const la = Math.round(lat / 0.05) * 0.05; let lo = Math.round((((lon + 540) % 360) - 180) / 0.05) * 0.05; if (lo >= 180) lo -= 360;
+  return { lat: la.toFixed(2), lon: lo.toFixed(2) };
+}
+export function wxTrim(j, now) {                         /* the answer with the hours about now alone: two hours back, seven on (a copy is kept an hour at most) */
+  const p = j && j.properties, ts = p && p.timeseries; if (!Array.isArray(ts)) return null;
+  const keep = ts.filter(function (e) { const t = Date.parse(e && e.time); return t === t && t >= now - 2 * 3600000 && t <= now + 7 * 3600000; });
+  return keep.length ? { type: j.type, geometry: j.geometry, properties: { meta: p.meta, timeseries: keep } } : null;
+}
+function wxMark(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+async function weather(url, req, env, ctx, origin, edge) {
+  if (req.method !== 'GET') return reply({ error: 'not allowed' }, 405, origin);
+  if (!origin) return reply({ error: 'not from the site' }, 403, '');
+  const p = wxPoint(url.searchParams.get('lat'), url.searchParams.get('lon')); if (!p) return reply({ error: 'no such point' }, 400, origin);
+  const now = env && env.NOW ? env.NOW() : Date.now(), send = (env && env.FETCH) || fetch, at = new Request(url.origin + '/wx/' + p.lat + ',' + p.lon);
+  const hit = edge ? await edge.match(at) : null;
+  if (hit) { const until = Date.parse(hit.headers.get('expires') || ''), left = until === until ? Math.round((until - now) / 1000) : 0; if (left > 0) return reply(await hit.text(), 200, origin, { 'cache-control': 'public, max-age=' + left, expires: hit.headers.get('expires') }); }
+  if (now < wxNow.rest) return reply({ error: 'resting' }, 503, origin, { 'retry-after': String(Math.ceil((wxNow.rest - now) / 1000)) });
+  /* so many new questions in ten minutes from one address (the page itself asks far fewer); the address is held for those minutes only, under a mark */
+  const who = wxMark((req.headers.get('cf-connecting-ip') || 'local') + wxNow.salt), mine = (wxNow.who.get(who) || []).filter(function (t) { return now - t < 600000; });
+  if (mine.length >= WX_EACH) return reply({ error: 'too many' }, 429, origin, { 'retry-after': '120' });
+  wxNow.sent = wxNow.sent.filter(function (t) { return now - t < 60000; });
+  if (wxNow.sent.length >= WX_MINUTE || wxNow.sent.filter(function (t) { return now - t < 1000; }).length >= WX_SECOND) return reply({ error: 'busy' }, 503, origin, { 'retry-after': '5' });
+  wxNow.sent.push(now); mine.push(now); if (wxNow.who.size > 4000) wxNow.who.clear(); wxNow.who.set(who, mine);
+  let r = null; try { r = await send(MET + '?lat=' + p.lat + '&lon=' + p.lon, { headers: { 'user-agent': WX_AGENT, accept: 'application/json' } }); } catch (e) { r = null; }
+  if (!r || r.status === 429 || r.status === 403 || r.status >= 500) {      /* told to slow down, or no answer: the service rests, ten minutes when MET Norway refuses and one when it is out of reach */
+    const rest = r && (r.status === 429 || r.status === 403) ? 600 : 60; wxNow.rest = now + rest * 1000; return reply({ error: 'no answer' }, 503, origin, { 'retry-after': String(rest) });
+  }
+  if (!r.ok) return reply({ error: 'no weather for this point' }, 502, origin);
+  let j = null; try { j = wxTrim(await r.json(), now); } catch (e) { j = null; } if (!j) return reply({ error: 'no hours about now' }, 502, origin);
+  const due = Date.parse(r.headers.get('expires') || ''), age = Math.max(60, Math.min(3600, Math.round(((due === due ? due : now + 1800000) - now) / 1000)));
+  const head = { 'cache-control': 'public, max-age=' + age, expires: new Date(now + age * 1000).toUTCString() }, body = JSON.stringify(j);
+  if (edge) { const keep = edge.put(at, new Response(body, { headers: Object.assign({ 'content-type': 'application/json' }, head) })); if (ctx && ctx.waitUntil) ctx.waitUntil(keep); else await keep; }
+  return reply(body, 200, origin, head);
+}
+
 function reply(body, status, origin, extra) {
   const h = Object.assign({ 'content-type': 'application/json; charset=utf-8', vary: 'origin' }, extra || {}); if (origin) h['access-control-allow-origin'] = origin;
   return new Response(body == null ? null : typeof body === 'string' ? body : JSON.stringify(body), { status: status || 200, headers: h });
@@ -35,6 +83,7 @@ export default {
     const url = new URL(req.url), from = req.headers.get('origin') || '', allowed = ORIGINS.concat(String(env.ORIGINS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean)), origin = allowed.indexOf(from) >= 0 ? from : '';
     const m = /^\/b\/([a-z0-9][a-z0-9_-]{1,47})(?:\/([^/]{1,200}))?$/.exec(url.pathname), DB = env.DB, edge = typeof caches !== 'undefined' && caches.default ? caches.default : null;
     if (req.method === 'OPTIONS') return reply(null, 204, origin, { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'content-type, x-admin', 'access-control-max-age': '86400' });
+    if (url.pathname === '/wx') return weather(url, req, env, ctx, origin, edge);
     if (!m) return reply({ error: 'no such board' }, 404, origin);
     const pid = m[1], at = new Request(url.origin + '/b/' + pid);
 

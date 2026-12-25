@@ -8,6 +8,7 @@
   ... --api none                                          no board service: the boards of the arcade stay in each browser
   ... --analytics none                                    a public build that does not count its visits
   ... --hosts expo.example,kiosk.example                  more hosts where the page is at home (src/guard.js names the site's own)
+  ... --locate on | off                                   with or without the button that goes to the place of the device
 
 A public build carries the address of the arcade's board service (BOARDS below; the service in server/), so that the shared boards do
 not fall away when the site is rebuilt. A private build has none, and takes one from ?api= in the address bar for trials.
@@ -18,6 +19,8 @@ The live build also writes robots.txt (src/robots.txt) beside the page.
 
 --public keeps the blocks marked <!--PUBLIC: ... :PUBLIC--> in src/index.html and drops source lines marked /*PRIVATE*/.
 A build with a board service keeps the blocks marked <!--BOARDS: ... :BOARDS-->, one without it those marked <!--LOCAL: ... :LOCAL-->.
+The button that goes to the place of the device and what the page says of it are the blocks marked <!--LOCATE: ... :LOCATE-->: every
+build keeps them except the live page, which gets them with --locate on, or for good once LOCATE_LIVE below is set.
 When the site URL is a custom domain it also writes the CNAME file that GitHub Pages reads.
 """
 import argparse, os, re, shutil
@@ -28,6 +31,7 @@ ap.add_argument('--preview', action='store_true'); ap.add_argument('--copy-asset
 ap.add_argument('--api', default=None)            # the address of the arcade's board service, or 'none'; left out, a public build uses BOARDS
 ap.add_argument('--analytics', default=None)      # the site tag of Cloudflare Web Analytics, or 'none'; left out, a public build uses COUNT
 ap.add_argument('--hosts', default='')            # more hosts where the page is at home, comma-separated
+ap.add_argument('--locate', default=None)         # 'on' or 'off': the button that goes to the place of the device; left out, see LOCATE_LIVE below
 args = ap.parse_args()
 BOARDS = 'https://ccg-arcade.jazzson.workers.dev'  # the board service of the public site (server/README.md says where it runs)
 api = (BOARDS if args.public else '') if args.api is None else ('' if args.api.strip().lower() in ('', 'none', 'off') else args.api.strip())
@@ -35,16 +39,17 @@ COUNT = '4c06c49fb60d42d7beb8021ba19e66ff'        # the site tag of Cloudflare W
 tag = (COUNT if args.public else '') if args.analytics is None else ('' if args.analytics.strip().lower() in ('', 'none', 'off') else args.analytics.strip())
 src = lambda n: open(os.path.join(H, 'src', n), encoding='utf-8').read()
 html = src('index.html')
-engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('globe.js'), src('levers.js'), src('app.js')
+engine, streets, globe, levers, app = src('engine.js'), src('streets.js'), src('relief.js') + '\n' + src('globe.js'), src('levers.js'), src('app.js')      # the relief of the ground belongs to the globe
 facts = src('facts.js')                           # the cards about the climate of a place, shown by the arcade
 find = src('search.js')                           # finding a place by its name, for the search box
+wx = src('grib.js') + '\n' + src('wx.js')        # the weather now, the local hour and signals of disaster: reading NOAA's fields, and the line on the page
 guard = src('guard.js')                           # where the page may start: at the site, not as a copy elsewhere or in a stranger's frame
 keeper = src('keeper.js')                         # the keeper's view of the boards (?keeper=1): every line, and taking one off with the service's key
 more = [h.strip().lower() for h in args.hosts.split(',') if h.strip()]
 if more:
     assert all(re.match(r'^[a-z0-9.-]+$', h) for h in more) and guard.count('const CCG_MORE = [];') == 1
     guard = guard.replace('const CCG_MORE = [];', 'const CCG_MORE = [' + ', '.join("'" + h + "'" for h in more) + '];')
-arcade = src('arcade.js') + '\n' + src('games4.js') + '\n' + src('games3.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map
+arcade = src('arcade.js') + '\n' + src('prizes.js') + '\n' + src('prizelist.js') + '\n' + src('campus.js') + '\n' + src('world.js') + '\n' + src('games4.js') + '\n' + src('games3.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map, their lists of places (campus.js, world.js) and the trophies (prizes.js, prizelist.js)
 if args.public:
     html = re.sub(r'<!--PUBLIC:(.*?):PUBLIC-->', lambda m: m.group(1), html, flags=re.S).replace('{{SITE_URL}}', args.site_url.rstrip('/') + '/')
     app = '\n'.join(l for l in app.split('\n') if '/*PRIVATE*/' not in l)
@@ -61,14 +66,26 @@ html = re.sub(r'<!--LOCAL:(.*?):LOCAL-->', '' if api else (lambda m: m.group(1))
 assert 'BOARDS:' not in html and 'LOCAL:' not in html
 html = re.sub(r'<!--VISITS:(.*?):VISITS-->', (lambda m: m.group(1)) if tag else '', html, flags=re.S)      # what the page says about counting visits
 assert 'VISITS:' not in html
+# The button that goes to where the visitor is (the position of the device, asked of the browser). It is in every private build and in the
+# preview page. The live page gets it once the owner of the site has said yes: then set LOCATE_LIVE to True. Until then a build of the live
+# page that is asked for nothing leaves the button and its paragraph out, so that a routine rebuild cannot switch it on.
+LOCATE_LIVE = False
+locate = (LOCATE_LIVE or args.preview or not args.public) if args.locate is None else args.locate.strip().lower() == 'on'
+html = re.sub(r'<!--LOCATE:(.*?):LOCATE-->', (lambda m: m.group(1)) if locate else '', html, flags=re.S)
+assert 'LOCATE:' not in html and (('id="btn-locate"' in html) == locate)
 if args.preview:                                  # a page one folder down: noindex, and data and images from the folder above
     assert app.count("const AP = '';") == 1
     app = app.replace("const AP = '';", "const AP = '../';")
     html = html.replace('<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"', 1).replace('src="img/', 'src="../img/').replace('content="{{SITE_URL}}og.png"', 'content="' + args.site_url.rstrip('/') + '/og.png"')
-for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('arcade', arcade), ('keeper', keeper), ('guard', guard), ('app', app)):
+for name, code in (('engine', engine), ('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('weather', wx), ('arcade', arcade), ('keeper', keeper), ('guard', guard), ('app', app)):
     assert '</script' not in code.lower(), name
+names = {}                                        # the scripts of the page share one scope: a name declared twice at the top of two files would stop the page
+for name, code in (('streets', streets), ('globe', globe), ('levers', levers), ('facts', facts), ('search', find), ('weather', wx), ('arcade', arcade), ('keeper', keeper), ('guard', guard), ('app', app)):
+    for m in re.finditer(r'^(?:async )?(?:function\*?|const|let|class) ([A-Za-z_$][\w$]*)', code, flags=re.M):
+        assert m.group(1) not in names or names[m.group(1)] == name, 'declared twice: ' + m.group(1) + ' in ' + names[m.group(1)] + ' and ' + name
+        names[m.group(1)] = name
 scripts = ('<script>\n' + engine + '\n</script>\n<script type="module">\n/* three.js (r187) comes from cdnjs; it is imported inside main() so the page can still show its charts if that fails */\nlet THREE = null;\nconst THREE_URL = \'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js\';\n'
-           + streets + '\n' + globe + '\n' + levers + '\n' + facts + '\n' + find + '\n' + arcade + '\n' + keeper + '\n' + guard + '\n' + app + '\n</script>')
+           + streets + '\n' + globe + '\n' + levers + '\n' + facts + '\n' + find + '\n' + wx + '\n' + arcade + '\n' + keeper + '\n' + guard + '\n' + app + '\n</script>')
 if tag:                                           # the line Cloudflare gives for the site, as it gives it, before the end of the body
     assert re.match(r'^[0-9a-f]{32}$', tag), 'the site tag of Cloudflare Web Analytics is 32 hex digits'
     scripts += "\n<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"" + tag + "\"}'></script><!-- End Cloudflare Web Analytics -->"
@@ -98,4 +115,4 @@ for root, _, files in os.walk(D):
     for f in sorted(files):
         p = os.path.join(root, f); s = os.path.getsize(p); tot += s
         print('%9d  %s' % (s, os.path.relpath(p, D)))
-print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, ('boards at ' + api if api else 'boards in the browser only') + (', visits counted' if tag else ', visits not counted')))
+print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, ('boards at ' + api if api else 'boards in the browser only') + (', visits counted' if tag else ', visits not counted') + (', with the button for the place of the device' if locate else ', without the button for the place of the device')))

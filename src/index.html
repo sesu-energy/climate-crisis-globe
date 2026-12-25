@@ -57,9 +57,15 @@ h1,h2,h3,p,dl{margin:0}
 #find input{all:unset;box-sizing:border-box;width:100%;padding:9px 12px;border-radius:8px;background:rgba(150,185,220,.1);font:500 14px var(--f-sans);color:var(--text)}
 #find input:focus{outline:1px solid rgba(111,211,255,.6)}
 #find input::placeholder{color:var(--faint)}
-#find ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px;max-height:min(52vh,360px);overflow-y:auto;scrollbar-width:thin}
+#find ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:min(52vh,360px);overflow-y:auto;scrollbar-width:thin}
 #find li{padding:8px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;font:500 13.5px var(--f-sans);color:var(--text)}
 #find li b{font-weight:500} #find li.game b::before{content:'▶ ';color:var(--accent);font-size:10px}
+#find li.story b::before{content:'● ';color:var(--accent);font-size:9px} #find li.world{border-top:1px solid var(--rule);border-radius:0 0 8px 8px;margin-top:2px;color:var(--accent)}
+#find li.world b::before{content:'⌕ ';font-size:14px}
+/* a row of the stories or of the world can be long: the name keeps its room, and what is said of it is cut where the box ends */
+#find li.map,#find li.story,#find li.world{min-width:0} #find li.map b,#find li.story b,#find li.world b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#find li.map small,#find li.story small,#find li.world small{flex:0 10 auto;min-width:3ch;text-align:right;overflow:hidden;text-overflow:ellipsis}
+#find-cred{margin:6px 4px 1px;font-size:10.5px;color:var(--faint)} #find-cred[hidden]{display:none} #find-cred a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 #find li small{color:var(--muted);font:400 11px var(--f-mono);white-space:nowrap}
 #find li[aria-selected="true"],#find li:hover{background:rgba(111,211,255,.14)}
 #find li.none{color:var(--faint);cursor:default;font-weight:400;font-size:12.5px} #find li.none:hover{background:none}
@@ -94,7 +100,8 @@ body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
 .arc-row{display:flex;align-items:stretch;border-bottom:1px dashed rgba(255,231,181,.25)}
 .arc-row button{border-bottom:0}
 .arc-row .go{flex:1;min-width:0}
-.arc-row .go span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arc-row .go span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arc-row .go i{flex:none;font-style:normal;font-weight:500;color:#9fb6d4}
 .arc-row .brd{width:auto;flex:none;font-size:10px;letter-spacing:.08em;color:#ffe7b5;padding:9px 6px}
 .arc-note{margin:10px 0 0;font:500 11px/1.45 var(--f-sans);color:#9fb6d4}
 .arc-sub{margin:-4px 0 8px;font:600 11px var(--f-mono);color:#7fe0ff}
@@ -117,6 +124,18 @@ body.arcade #arc{pointer-events:auto;cursor:crosshair;touch-action:none}
 .arc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .arc-acts a.arc-btn{text-decoration:none}
 .arc-list .arc-btn:disabled{opacity:.4;cursor:default}
+.arc-list .arc-btn.on{background:#ffe7b5;color:#060a10}
+.arc-list .arc-btn.big{font-size:13px;padding:7px 12px;background:#7dff9b;border-color:#7dff9b;color:#060a10}
+.arc-list .arc-btn[hidden]{display:none}
+.arc-share{max-width:min(460px,94vw);max-height:88vh;max-height:88dvh}
+.paneled .arc-fact,.paneled .arc-bar,.paneled>.arc-x{visibility:hidden}
+.arc-shot{display:block;width:100%;max-height:44vh;max-height:max(120px,min(44vh,calc(88vh - 384px)));max-height:max(120px,min(44dvh,calc(88dvh - 384px)));object-fit:contain;background:#050914;border:2px solid #3a4c66;margin:10px 0 8px;min-height:120px}
+@media (max-width:520px){.arc-shot{max-height:max(120px,min(44vh,calc(88vh - 432px)));max-height:max(120px,min(44dvh,calc(88dvh - 432px)))}}
+.arc-cap{box-sizing:border-box;display:block;width:100%;font:500 12px/1.45 var(--f-sans);color:#dfe9f7;background:#0b1322;border:1px solid #3a4c66;padding:6px 8px;resize:vertical}
+.arc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:52vh;overflow:auto;border-top:1px dashed rgba(255,231,181,.25);padding-top:8px}
+.arc-list .arc-cell{display:flex;flex-direction:column;align-items:center;gap:4px;width:auto;padding:6px 2px;border:1px solid rgba(255,231,181,.18)}
+.arc-cell canvas{image-rendering:pixelated;width:76px;height:80px}
+.arc-cell span{font:600 9px/1.25 var(--f-mono);color:#cfe0f5;text-align:center;overflow-wrap:anywhere}
 .arc-bar{position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px}
 .arc-bar button{all:unset;cursor:pointer;font:700 13px var(--f-mono);letter-spacing:.06em;color:#ffe7b5;background:rgba(6,10,16,.9);border:2px solid #ffe7b5;padding:8px 14px;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
 .arc-bar button:hover,.arc-bar button:focus-visible{background:#ffe7b5;color:#060a10}
@@ -162,7 +181,7 @@ body #top{padding-right:144px}
 <div id="markers"></div>
 
 <style>
-#top{grid-column:1/-1;position:relative;display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:10px 16px 12px;background:linear-gradient(180deg,rgba(4,7,12,.94),rgba(4,7,12,.6) 70%,rgba(4,7,12,0));z-index:5}
+#top{grid-column:1/-1;position:relative;display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:10px 16px 12px;background:linear-gradient(180deg,rgba(4,7,12,.94),rgba(4,7,12,.6) 70%,rgba(4,7,12,0));z-index:12}      /* over what stands on the map: the menu and the search box hang down from here */
 .brand h1{font:600 19px/1.15 var(--f-cond);letter-spacing:.06em;text-transform:uppercase}
 .brand p{font-size:12px;color:var(--muted);margin-top:2px}
 #layers{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
@@ -187,8 +206,9 @@ body #top{padding-right:144px}
   <div class="actions">
     <button class="btn only-narrow" id="btn-left" aria-controls="left" aria-expanded="false">Pathway</button>
     <button class="btn only-narrow" id="btn-right" aria-controls="right" aria-expanded="false">Readouts</button>
-    <button class="btn tour" id="btn-tour" aria-pressed="false">▶ Tour</button>
     <button class="btn" id="btn-methods">Methods<span class="wide"> &amp; sources</span></button>
+    <!--LOCATE:<button class="btn" id="btn-locate" aria-label="Go to where you are: the weather now and the climate ahead" title="Where you are"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/><path d="M12 2.4v3.4M12 18.2v3.4M2.4 12h3.4M18.2 12h3.4"/></svg></button>:LOCATE-->
+    <button class="btn" id="btn-wx" aria-pressed="false" aria-label="Weather now: cloud, rain and snow on the globe" title="Weather now"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 14.4h9.9a3.4 3.4 0 0 0 .5-6.8a5 5 0 0 0-9.7-1.2a4 4 0 0 0-.7 8z"/><path d="M8.4 17l-1 2.8M12.2 17l-1 2.8M16 17l-1 2.8"/></svg></button>
     <button class="btn" id="btn-find" aria-haspopup="true" aria-expanded="false" aria-controls="find" aria-label="Find a place" title="Find a place ( / )"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.6" cy="6.6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 10l4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
     <button class="btn" id="btn-menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu">☰</button>
     <div id="menu" hidden>
@@ -196,13 +216,15 @@ body #top{padding-right:144px}
       <button data-act="right">Readouts</button>
       <button data-act="layers" aria-pressed="false">Map layers</button>
       <button data-act="here" aria-pressed="false">Where you are</button>
+      <button data-act="stories">Stories</button>
       <button data-act="arcade">Arcade</button>
       <button data-act="methods">Methods &amp; sources</button>
       <button data-act="full" aria-pressed="false">Show all panels</button>
     </div>
     <div id="find" role="search" hidden>
-      <input id="find-q" type="search" placeholder="City, landmark, stadium, campus" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a place and fly there" aria-controls="find-list">
+      <input id="find-q" type="search" placeholder="Any place: city, landmark, mountain, campus" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Find a place and fly there" aria-controls="find-list">
       <ul id="find-list" role="listbox" aria-label="Places"></ul>
+      <p id="find-cred" hidden>Places: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, found by <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a> (komoot)</p>
     </div>
   </div>
 </header>
@@ -296,6 +318,15 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 #here li{padding-top:5px}
 #here li b{font-weight:600}
 #here li.note{color:var(--muted);font-size:11px}
+#here-x{position:absolute;right:5px;top:4px;border:0;background:none;color:var(--muted);font-size:12px;line-height:1;padding:5px 7px;cursor:pointer;border-radius:6px}
+#here-x:hover,#here-x:focus-visible{color:var(--text);background:rgba(150,185,220,.14)}
+#here-now{padding:7px 12px 6px;border-top:1px solid var(--rule)} #here-now[hidden]{display:none}
+#here-now .ln{display:flex;flex-wrap:wrap;align-items:center;gap:2px 9px;color:#d6e2ee} #here-now .ln b{font:500 16px/1.1 var(--f-mono);color:var(--text)}
+#here-now .ln svg{width:19px;height:19px;flex:none;color:#cfe6ff} #here-now .ln .tm{color:var(--muted)}
+#here-now small{display:block;color:var(--muted);font-size:11px;line-height:1.35;margin-top:3px} #here-now a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+/* a short word from the page, at the foot of the map: why the button for the device's place could not do its work */
+#toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:9;max-width:min(360px,calc(100% - 24px));background:rgba(8,14,22,.95);border:1px solid rgba(111,211,255,.4);border-radius:10px;padding:8px 12px;font-size:12.5px;line-height:1.4;color:#d6e2ee;box-shadow:0 8px 30px rgba(0,0,0,.5);pointer-events:none;text-align:center}
+#toast[hidden]{display:none}
 .noglobe #here{position:static;margin:10px auto 0}
 .you{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;font:600 11.5px/1.15 var(--f-cond);letter-spacing:.02em;white-space:nowrap;will-change:transform}
 .you i{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);display:block;flex:none;margin-left:-6px;animation:you 2.2s ease-out infinite}
@@ -317,8 +348,9 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 .em{position:absolute;left:0;top:0;font:500 11px var(--f-mono);color:#ecd9ff;white-space:nowrap;background:rgba(4,7,12,.66);border-radius:4px;padding:1px 5px;will-change:transform}
 .tp.has-story{cursor:pointer}
 .tp.has-story span::after{content:'';display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px rgba(111,211,255,.25);vertical-align:1px}
-.btn.tour{border-color:rgba(111,211,255,.55);background:rgba(20,44,62,.85)}
-.btn.tour[aria-pressed="true"]{background:rgba(40,74,98,.95)}
+#btn-locate.busy{border-color:rgba(111,211,255,.7);animation:locating 1.1s ease-in-out infinite}
+#btn-locate svg{display:block} #btn-locate.on{border-color:rgba(111,211,255,.7);background:rgba(28,52,72,.85);color:var(--accent)}
+@keyframes locating{50%{opacity:.45}}
 /* a story: the NASA photograph is unveiled by a sweep of light, then the lines below follow one by one */
 #story{position:absolute;left:12px;top:8px;z-index:7;width:min(380px,calc(100% - 24px));max-height:calc(100% - 16px);overflow-y:auto;scrollbar-width:thin;background:rgba(6,10,16,.92);border:1px solid var(--rule);border-radius:14px;pointer-events:auto;box-shadow:0 12px 44px rgba(0,0,0,.6);opacity:0;transform:translateY(10px) scale(.985);transition:opacity .55s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
 #story[hidden]{display:none}
@@ -345,13 +377,7 @@ aside{position:relative;z-index:4;overflow-y:auto;padding:4px 12px 12px;display:
 #story .nav{display:flex;gap:6px;align-items:center;margin-top:10px}
 #story .nav .sp{flex:1;font:11.5px var(--f-mono);color:var(--muted)}
 #legend{position:relative}
-/* the tour runs as a film: the panels step aside and the globe takes the screen */
 #left,#right,#time,#layers,#legend,.brand p{transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
-body.cinema #left{opacity:0;transform:translateX(-24px);pointer-events:none}
-body.cinema #right{opacity:0;transform:translateX(24px);pointer-events:none}
-body.cinema #time{opacity:0;transform:translateY(16px);pointer-events:none}
-body.cinema #layers,body.cinema .brand p,body.cinema #legend,body.cinema #here,body.cinema #markers,body.cinema #mini,body.cinema #btn-left,body.cinema #btn-right{opacity:0;pointer-events:none}
-body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)}
 #story{transition:opacity .55s ease,transform .7s cubic-bezier(.2,.7,.2,1),left .8s cubic-bezier(.2,.7,.2,1)}
 #legend #flowkey,#legend #templegend{opacity:var(--dv,1);transition:opacity .4s ease}
 #legend.veiled #flowkey,#legend.veiled #templegend{display:none!important}
@@ -363,7 +389,25 @@ body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)
 #hint[hidden]{display:none}
 #hint button{border:1px solid rgba(111,211,255,.6);background:rgba(28,58,82,.9);border-radius:999px;padding:4px 11px;font-size:12px}
 #hint #hint-x{border:none;background:transparent;padding:2px 6px;color:var(--muted)}
+/* a small screen carries fewer words. Zoomed in, the title makes room and the buttons move up beside the mark of SESU; the credits of the
+   map and the imagery stand for five seconds when they first come up and then fold behind the button with an i, one touch away */
+#cred-i{display:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--rule);background:rgba(8,13,20,.82);color:#c9d6e4;font:italic 600 14px/1 Georgia,serif;pointer-events:auto;padding:0;cursor:pointer}
+.slim{display:none}
 @media (max-width:640px){
+  body.near .brand{display:none}
+  body.near #top{min-height:54px}
+  body.near .actions{margin-left:0;margin-right:auto}
+  body.near #menu,body.near #find{right:auto;left:0}
+  body.near #mini{padding:5px 9px} body.near #mini small{display:none}
+  body.near #wx{top:40px}
+  body.near #here{top:78px}
+  body.at-home #wx{display:none} body.near.at-home #here{top:40px}
+  #here{max-height:calc(100% - 150px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  body:not(.arcade) #legend.fold #imgcred{display:none}
+  body:not(.arcade) #legend.fold #cred-i{display:inline-flex;align-items:center;justify-content:center}
+  body.quiet:not(.show-layers):not(.arcade) #legend.fold,body:not(.arcade) #legend.fold.veiled{align-items:flex-start;padding:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  #hover .rg{display:none}
+  .slim{display:inline}
   .wide{display:none}
   #story{left:8px;right:8px;top:auto;bottom:6px;width:auto;max-height:56%}
   #story .ph{aspect-ratio:16/8}
@@ -373,7 +417,8 @@ body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)
 <main id="stage">
   <div id="globearea"><p id="globemsg"></p></div>
   <details id="here" hidden aria-label="Where you are">
-    <summary><span class="lab">Where you are</span><span class="nm"><b id="here-name"></b><small id="here-reg"></small></span><span class="big"><span id="here-big"></span><small id="here-fac"></small></span></summary>
+    <summary><span class="lab">Where you are</span><span class="nm"><b id="here-name"></b><small id="here-reg"></small></span><span class="big"><span id="here-big"></span><small id="here-fac"></small></span><button id="here-x" type="button" aria-label="Hide this card">✕</button></summary>
+    <div id="here-now" hidden></div>
     <ul id="here-body"></ul>
   </details>
   <section id="story" hidden aria-live="polite" aria-label="Story">
@@ -383,20 +428,22 @@ body.cinema #story{width:min(420px,calc(100% - 24px));left:var(--cine-left,12px)
       <div><h3 id="st-name"></h3><div class="pl" id="st-place"></div></div>
       <ul id="st-facts"></ul>
       <p class="cap" id="st-cap"></p>
-      <div class="nav"><span class="sp" id="st-count"></span><button class="btn" id="st-next" hidden>Next story ›</button><button class="btn" id="st-close">Close</button></div>
+      <div class="nav"><span class="sp"></span><button class="btn" id="st-close">Close</button></div>
     </div>
   </section>
   <div id="mini"><span id="mini-y">2026</span> · <span id="mini-t">–</span><small id="mini-s"></small></div>
   <div id="legend">
-    <div id="hint" hidden><span>Zoom in for NASA satellite imagery, and on down to streets and buildings in 3D</span><button id="hint-tour">▶ Take the tour</button><button id="hint-x" aria-label="Dismiss">✕</button></div>
+    <div id="hint" hidden><span>Zoom in<span class="wide">: satellite imagery, relief and the weather now, down to streets and 3D buildings</span><span class="slim"> for the weather, streets and 3D buildings</span></span><button id="hint-x" aria-label="Dismiss">✕</button></div>
     <div id="flowkey"></div>
     <div id="templegend" style="width:100%">
       <div class="bar" id="tempbar"></div>
       <div class="ticks" id="tempticks"></div>
       <div class="cap" id="tempcap">Local warming since 1850–1900, °C (CMIP6 regional pattern × global mean)</div>
     </div>
+    <button id="cred-i" type="button" aria-label="Show the credits of the map and the imagery" aria-controls="imgcred" aria-expanded="true">i</button>
     <div id="imgcred"></div>
   </div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
 </main>
 <div id="hover" hidden></div>
 
@@ -551,19 +598,25 @@ window.addEventListener('error', function (e) {
     <h2><span id="m-title">Methods &amp; sources</span> <button class="btn" id="m-close">Close</button></h2>
     <h3>What is observed, what is modelled, what is illustrative</h3>
     <ul>
-      <li><b>Observed.</b> The satellite imagery (NASA Blue Marble, Black Marble 2016 and the Landsat Global WELD mosaic, streamed from NASA GIBS), the wind field (NOAA GFS analysis, 10 m wind, 31 January 2014), ocean surface currents (NASA/ESR OSCAR, derived from satellite altimetry, 31 January 2014), coastlines, borders and reefs (Natural Earth), and national fossil CO₂ emissions to 2025 (Global Carbon Project via Our World in Data).</li>
-      <li><b>Modelled.</b> Global temperature, CO₂ concentration and radiative forcing, computed in your browser with the FaIR equations for each of 841 ensemble members; the regional pattern of warming and rainfall change from the CMIP6 Earth system models.</li>
-      <li><b>Illustrative.</b> The CO₂ plumes (particles released in proportion to national emissions and carried by the wind snapshot; not a transport model), the sea-ice cap (a schematic area, not an ice-edge forecast), the sea-level figure (a one-line emulator) and the bleaching of individual reef markers. Winds and currents are one real day and do not change with the pathway.</li>
+      <li><b>Observed.</b> The satellite imagery (NASA Blue Marble and Black Marble 2016, streamed from NASA GIBS, and from about 600 km down the cloud-free Sentinel-2 mosaic of the Copernicus programme at 10 m), the heights of the ground (Copernicus GLO-30 and national surveys), ocean surface currents (NASA/ESR OSCAR, derived from satellite altimetry, 31 January 2014), coastlines, borders and reefs (Natural Earth), national fossil CO₂ emissions to 2025 (Global Carbon Project via Our World in Data), and the earthquakes that are marked when there are any (U.S. Geological Survey).</li>
+      <li><b>Modelled.</b> Global temperature, CO₂ concentration and radiative forcing, computed in your browser with the FaIR equations for each of 841 ensemble members; the regional pattern of warming and rainfall change from the CMIP6 Earth system models. Apart from the climate, the weather of the present hour: the figures for the place in view (MET Norway), the wind streaks and the two maps of now (NOAA GFS) are values of weather models, not measurements.</li>
+      <li><b>Illustrative.</b> The CO₂ plumes (particles released in proportion to national emissions and carried by the wind field; not a transport model), the sea-ice cap (a schematic area, not an ice-edge forecast), the sea-level figure (a one-line emulator) and the bleaching of individual reef markers. The winds are those of the present hour when the page can read them, and otherwise of one real day (NOAA GFS analysis, 10 m wind, 31 January 2014); the currents are one real day. Neither changes with the pathway.</li>
     </ul>
-    <h3>Satellite imagery, street map, sky and stories</h3>
-    <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From a few hundred kilometres up the land switches to the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m, GIBS time step 1999-12-01, so it shows the land as it was around 2000, with some seams and colour fringes from its source scenes; the open ocean and Antarctica stay on the Blue Marble. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
-    <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).</p>
-    <p>Where the Landsat mosaic ends, at about 30 km above the ground, a street map takes over, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in English where the data have them and otherwise in Latin letters (<code>?lang=ko</code> in the address asks for another language). First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and the ground itself is flat. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it shows about 2000, so newer districts lie over older fields. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
+    <h3>Satellite imagery, relief, street map, sky and stories</h3>
+    <p>The globe streams its imagery from NASA’s Global Imagery Browse Services (GIBS) in geographic tiles. The base is the Blue Marble with shaded relief and bathymetry, a cloud-free composite at 500 m. As you come closer the page loads finer tiles around the point in view, each revealed in place as it arrives. From about 600 km up the land switches to a cloud-free mosaic of Sentinel-2 at 10 m: pictures from the satellites of the European Union’s Copernicus programme, joined into one by the Copernicus Data Space and served as tiles by Mapterhorn, which took its copy in 2026 (inside Switzerland its tiles are made from SWISSIMAGE of swisstopo). Where the mosaic has no tile the Blue Marble stays. If these tiles cannot be reached, the page falls back on the Landsat Global Web-Enabled Landsat Data (WELD) annual mosaic at 30 m from GIBS, time step 1999-12-01, which shows the land as it was around 2000, with some seams and colour fringes from its source scenes. Close to the ground the view tilts toward the horizon; shift-drag or right-drag changes the tilt. With Night lights on, the tiles come from the 2016 Black Marble at 500 m. If GIBS cannot be reached, the page uses its bundled Blue Marble of April 2004 and stops zooming further in.</p>
+    <p>We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS). The mosaic contains modified Copernicus Sentinel data.</p>
+    <p>Closer than about 165 km the land begins to rise in three dimensions around the point in view, and by about 90 km it stands at its full height. The heights come as tiles from <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a>, built from the Copernicus GLO-30 elevation model (30 m, worldwide) and, where they are open and finer, from national surveys. The page reads them at about 30 to 40 m between points at the closest, sets the photograph, the map, the buildings and the names on the raised ground, and shades the slopes as if lit from the north-west. From farther than about 50 km the heights are drawn up to 1.8 times their size, so that hills can be seen at all; closer than about 8 km they are true to scale. Farther from the point in view the ground is flat, and it lies flat everywhere while a game is played. This is a picture of the ground and not a survey: heights and slopes should not be read off it. If the tiles cannot be reached the ground stays flat. <code>?relief=off</code> in the address asks for a flat ground, and <code>?imagery=plain</code> for the Landsat picture in place of the Sentinel-2 mosaic.</p>
+    <p>From about 30 km above the ground a street map is drawn over the photograph, and the view goes on down to about 600 m. The map is drawn in your browser from OpenStreetMap data: roads, railways, water, green space and buildings, with names in English where the data have them and otherwise in Latin letters (<code>?lang=ko</code> in the address asks for another language). First the roads appear over the photograph; closer in, the photograph gives way to the map. From about 9 km the buildings stand up in three dimensions: each area’s tallest buildings and its landmarks first, then, below about 3 km, every building around the point in view. Each is its mapped footprint lifted to its mapped height, with a flat roof; a building with no recorded height is drawn about 5 m tall, and each stands on the relief of the ground. A landmark is a place whose name the map carries in many languages: its building is drawn in a warmer colour and its name stands on the roof. Right-drag or Shift-drag tilts and turns the view. The data arrive as vector tiles in the OpenMapTiles schema from OpenFreeMap. The map shows the world as mapped today and the photograph beneath it a recent year, so the two can differ where a place has changed since. If the map server cannot be reached, the view stops at the imagery. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database Licence; tile schema © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>; tiles served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
     <p>The climate data fade out as you zoom in, so the ground can be seen, and return as you pull back. The air between the camera and the ground and around the limb is drawn as a thin exponential atmosphere. The sky is the Milky Way background of NASA’s Deep Star Maps 2020 from the Scientific Visualization Studio: the light of the Gaia DR2 stars, drawn by the studio without the brighter Hipparcos and Tycho stars. The stars brighter than magnitude 6 are drawn over it from the Yale Bright Star Catalogue, and the sky is turned to the real sidereal time when the page opens.</p>
-    <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story.</p>
+    <p>Each story pairs a photograph from the NASA Image and Video Library with numbers from this model for the selected year and pathway. The photographs show the place, not the model; their dates and credits are given in each story. A story opens from the marker of its tipping element, from the Stories entry of the menu or from the search box; none opens by itself.</p>
+    <h3>Weather now, local time and signals of disaster</h3>
+    <p>From about 2,000 km down, a line at the top names the place in view and gives its local time, the temperature, the wind (the arrow points where the wind is going) and the sky or what is falling. A click opens the rest: cloud, humidity, pressure, the amount of rain or snow, the source and the hour of the figures, and the units (°C or °F; m/s, km/h or mph; your choice is kept in your browser). The figures for the place come from the Locationforecast of <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a>, the Norwegian Meteorological Institute: its weather model’s value for the present hour, asked for the point in view on a grid of 0.05° (about 5 km) and renewed when MET Norway says a new one is due. If MET Norway does not answer, the line takes the same quantities from the NOAA GFS model on a grid of about 56 km and says so; if neither answers it shows the time alone and never an old figure. The cloud button in the bar turns on two maps of now for the whole globe, clouds with rain and snow, and temperature; the wind streaks follow the wind of now. All three are read from the latest run of NOAA GFS in NOAA’s open data (the fields for the present hour at half a degree and at one degree, decoded in your browser), and the legend names the hour they are for.</p>
+    <p>The local time is worked out in your browser. The page finds the time zone of the point in view in a table it carries (tz-lookup, made from the time zone boundaries of OpenStreetMap) and asks your browser for that zone’s clock, daylight saving included. The table is coarse: within a few kilometres of a border between two zones it can name the neighbour’s time. If the table cannot be loaded the line gives the time in UTC and says so.</p>
+    <p>Signals of disaster are marked only when there are any. They come from three official services and from nowhere else: the orange and red alerts of <a href="https://www.gdacs.org/" target="_blank" rel="noopener">GDACS</a>, the Global Disaster Alert and Coordination System of the United Nations and the European Commission (earthquakes, tropical cyclones, floods, volcanoes, wildfires and droughts), each kept for one and a half to four days after its last report and a drought for two weeks; the earthquakes of magnitude 6 and above of the last 72 hours from the U.S. Geological Survey, with its PAGER level where it gives one; and, inside the United States, the warnings of the National Weather Service rated severe or extreme at the point in view. A mark opens a card with what the service reports, when, and a link to it. The list is read again every 15 minutes. The page copies them by machine, and a copy can be late or missing: a map without marks does not mean that nothing is happening. The page makes no forecast and no warning of its own. For any decision, follow your national weather service and your authorities.</p>
+    <p>To show all this your browser asks the services itself, and each of them then sees the address of your connection, as any site you visit does. <!--BOARDS:The weather of the point in view is the exception. It is asked of MET Norway through a small relay kept by SESU, part of the service of the boards: the relay receives the point, rounded to 0.05°, keeps MET Norway’s answer until it runs out and hands that one answer to everyone who looks at the same point. MET Norway then sees the relay and not your connection. The relay stores no address of a visitor; to hold back a flood of requests it counts them for ten minutes, in memory only, under a mark that cannot be turned back into an address. If the relay does not answer, the line takes the global model for ten minutes. :BOARDS--><!--LOCAL:MET Norway receives the coordinates of the point in view, rounded. :LOCAL-->In the United States, the National Weather Service receives the coordinates of the point in view, rounded; NOAA’s open data, GDACS and the USGS receive no place at all; Mapterhorn receives which tiles around the point in view are wanted. The page sends them nothing else, and nothing about you. <code>?weather=off</code> in the address turns the weather, the maps of now and the signals off.</p>
     <h3>Arcade and search</h3>
-    <p>Coins on the map, the Arcade entry of the menu and the magnifier lead to small retro games that are played on the map itself, each at a place it suits: a wide landmark becomes the paddle of a brick game or the gun of a shooting game, a street grid carries a Sudoku, an airport a flight around its runway, a launch pad an artillery duel, the Sphere in Las Vegas a climb and a dive, and a campus pond a fishing float. They are games: their points measure nothing about the climate. Every place has a ladder of 10 to 20 stages. The card that follows a cleared stage and the two lines under what you steer hold no figure of their own: each is written from what this page already works out for that place, or for the world, and then it says so.</p>
-    <p>The stage you reached, your totals and your souvenirs are kept in your browser. <!--BOARDS:The boards are shared. When a run ends, the name you chose, your total, the stage you reached and the line you wrote are sent to a small service kept by SESU and shown to everyone on the board of that place; without a name nothing is sent. No account is needed, and nobody checks that a name is the player’s own. The service keeps no address of a visitor: it holds a count of the day’s writes under a hash, deleted after two days. A score is reckoned in your browser, so a board is no proof of a record. SESU can take a line off a board on request.:BOARDS--><!--LOCAL:Names and scores stay in your browser too.:LOCAL--> The magnifier finds a place by its name in lists the page carries itself, the places of the arcade and about 3,100 towns from GeoNames; what you type there is not sent anywhere.</p>
+    <p>Coins on the map, the Arcade entry of the menu and the magnifier lead to small retro games that are played on the map itself, each at a place it suits: a wide landmark becomes the paddle of a brick game or the gun of a shooting game, a street grid carries a Sudoku, an airport a flight around its runway, a launch pad an artillery duel, the Sphere in Las Vegas a climb and a dive, and a campus pond a fishing float. A landmark in each of 150 capitals has a game of its own (a tower to stack, a dome to climb, a crossing, a stadium, a harbour, a runway). A Sudoku also waits at each of 100 universities around the world; at the 24 of them that stand among the first 25 of the <a href="https://www.qs.com/en-us/insights/qs-world-university-rankings" target="_blank" rel="noopener">QS World University Rankings 2027</a>, and at four more that the owner of this site named, it is a harder board with 20 stages. Most universities have a second game beside it, and at some a further one has their symbol for its landmark: a gate, a tower, a tiger. The list of places is a choice made for this site, not a ranking; none of them is a place of worship or of remembrance or a royal house, and the games use nothing of the buildings. Symbols and trophies are plain drawings of pixels made for this page, not the emblem, logo or mascot of anyone, and not a copy of a statue or a building. They are games: their points measure nothing about the climate. Every place has a ladder of 10 to 20 stages, and a trophy of its own for whoever clears the last. The card that follows a cleared stage and the two lines under what you steer hold no figure of their own: each is written from what this page already works out for that place, or for the world, and then it says so.</p>
+    <p>The stage you reached, your totals, your souvenirs and your trophies are kept in your browser, and so is a small picture of your best run at each of the last six places you played. SHARE makes a card of a result in your browser (that picture, the trophy, your record, where to play) and hands it to the share sheet of your phone, or saves it on a computer; the words are copied for a post, and the link for the Link sticker of a story; the page posts nothing and sends the card nowhere. The words that go with a card carry a link with your name and total, so that whoever opens it can try to beat them. <!--BOARDS:The boards are shared. When a run ends, the name you chose, your total, the stage you reached and the line you wrote are sent to a small service kept by SESU and shown to everyone on the board of that place; without a name nothing is sent. No account is needed, and nobody checks that a name is the player’s own. The service keeps no address of a visitor: it holds a count of the day’s writes under a hash, deleted after two days. A score is reckoned in your browser, so a board is no proof of a record. SESU can take a line off a board on request.:BOARDS--><!--LOCAL:Names and scores stay in your browser too.:LOCAL--> The magnifier finds a place by its name in lists the page carries itself: the places of the arcade, the nine stories and about 3,100 towns from GeoNames. While a name is looked up there, what you type is not sent anywhere. The last row, Search the world map, is for any other name, a village, a mountain, a landmark: only when you choose it are the words you typed sent to <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>, the open search service of komoot over OpenStreetMap data, which answers with the places of that name (© OpenStreetMap contributors). Nothing else goes with them: not your position and not the place in view. The service is free and shared and promises no availability, so the page asks it once for a name, no more often than every second and a half, and says so when it does not answer. It knows most names in English and in the language of the place.</p>
     <h3>Climate engine</h3>
     <p>The page runs the equations of FaIR v2.2.5 for carbon dioxide, methane, nitrous oxide, aerosols, ozone and a three-layer energy balance, with the fair-calibrate v1.4.1 ensemble: 841 parameter sets constrained to observed warming, ocean heat uptake and the IPCC AR6 assessed ranges. In this ensemble the equilibrium climate sensitivity is 3.0 °C (5–95%: 2.0–5.0) and the transient response 1.8 °C (1.3–2.4). Halogenated gases, solar and volcanic forcing are prescribed from full FaIR runs.</p>
     <p>The browser engine was checked against FaIR itself for the three preset pathways. Member by member, temperatures in 2050 and 2100 differ by less than 0.001 °C, and the ensemble percentiles agree within 0.004 °C in every year.</p>
@@ -590,6 +643,7 @@ window.addEventListener('error', function (e) {
       <li>Over the next decade the ensemble warms more slowly than human-caused warming has risen recently (0.22 against 0.27 °C per decade), so crossings such as 1.5 °C may come about two years earlier than shown.</li>
       <li>Future national emissions keep each country’s 2025 share of the global total.</li>
       <li>Probabilities describe uncertainty in the climate response for a given pathway. They say nothing about which pathway the world will follow.</li>
+      <li>The weather line, the maps of now and the signals of disaster are not part of the climate model. They repeat what the services named in this page report for the present hour, can be late or missing, and are no forecast and no warning: for decisions, follow your national weather service and your authorities.</li>
     </ul>
     <h3>Sources</h3>
     <ul id="sources"></ul>
@@ -597,6 +651,8 @@ window.addEventListener('error', function (e) {
     <p>Since 20 December 2026 the page counts its visits with Cloudflare Web Analytics. A small script from Cloudflare reports that the page was opened: its address, the page that led here, the kind of browser and device, the country, and how fast the page loaded. By Cloudflare’s account the script sets no cookie, keeps nothing in your browser and takes no fingerprint, and the address of your connection is thrown away where the report arrives, not stored. SESU sees totals, not visitors. A blocker that stops the script changes nothing else here.</p>
     :VISITS--><h3>Your starting view</h3>
     <p>The page reads the time zone set on your device, for example Asia/Ulaanbaatar, and looks it up in its own table to guess the country you are in. It centres the globe there and opens on what matters most at that place: sea level and coral reefs for small islands and reef coasts, Arctic sea ice for the far north, rainfall where the models agree it dries, and heat everywhere else. The lookup runs in your browser; it sends and stores nothing about you. The numbers in the card use the same regional factors as the map; sea level is the global mean. To open on another place add <code>?place=TV</code> (a country code) or <code>?place=47.9,106.9</code> to the address, or <code>?place=off</code> to switch this off.</p>
+    <!--LOCATE:<h3>Where you are</h3>
+    <p>The button with the cross-hair goes further, if you allow it. Your browser asks you first and then gives the page the position of your device. The page flies there, marks the spot and opens a card with the weather of the present hour and what the model says for that place: the warming so far and by 2100 on two pathways, and the hazard that matters most there. The position is used in your browser and nowhere else. It is not sent to SESU, it is not stored, and it is not written into the address of the page. So that no weather service learns it either, the page asks none about that point: the weather on the card, and on the line at the top within 15 km of the spot, is looked up in your browser in the fields of the NOAA GFS model, which the page fetches for the whole globe. That makes it coarser there than elsewhere, a grid of about 56 km. The map and the photographs of the area are fetched as for any place you look at, so the services that hold them see which tiles are wanted. The name on the card is the nearest of the larger towns in the page’s own list.</p>:LOCATE-->
     <h3>About</h3>
     <p>Climate Crisis Globe is published by <a href="https://sesu.ai" target="_blank" rel="noopener">SESU</a>. <!--PUBLIC:The code is open under the Apache-2.0 licence at <a href="https://github.com/sesu-energy/climate-crisis-globe" target="_blank" rel="noopener">github.com/sesu-energy/climate-crisis-globe</a>. :PUBLIC-->Research with Claude, AI researcher (Anthropic’s AI model). The climate engine follows FaIR v2.2.5 and is checked against it member by member.<!--PUBLIC: The page runs at climate.sesu.ai: a copy of it served from another address, or the page inside the frame of another site, does not start. Search engines are welcome; collecting the site to train AI models is not permitted (<a href="{{SITE_URL}}robots.txt" target="_blank" rel="noopener">robots.txt</a>).:PUBLIC--></p>
   </div>

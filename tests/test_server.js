@@ -55,6 +55,49 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper', BLOCK: 'grumpkin
   r = await call('DELETE', '/b/x-us-sphere/jazzson.park', null, { admin: 'guess' }); ok(r.status === 403, 'a line cannot be taken off without the keeper\'s key');
   r = await call('DELETE', '/b/x-us-sphere/jazzson.park', null, { admin: 'open-sesame' }); ok(r.status === 200 && r.j.removed === 1 && (await call('GET', '/b/x-us-sphere')).j.top.length === 0, 'with it, the line is gone');
   r = await call('OPTIONS', '/b/x-us-sphere'); ok(r.status === 204 && r.cors === SITE, 'a browser may ask first');
-  console.log((bad ? bad + ' problem(s)' : 'server ok') + ' | boards of fifty, one line a name, 200 writes a day an address');
+
+  /* ---- the weather relay: MET Norway's answer for a point of the grid, for the site alone, asked once until it expires ---- */
+  { const store = new Map(); globalThis.caches = { default: { match: async function (q) { const v = store.get(q.url); return v ? new Response(v.body, { headers: v.headers }) : undefined; }, put: async function (q, res) { const h = {}; res.headers.forEach(function (v, k) { h[k] = v; }); store.set(q.url, { body: await res.text(), headers: h }); }, delete: async function (q) { return store.delete(q.url); } } };
+    let clock = Date.UTC(2026, 11, 25, 5, 20, 0), asked = [], answer = null; const H = 3600000;
+    const hours = function (from, n) { const out = []; for (let i = 0; i < n; i++) out.push({ time: new Date(from + i * H).toISOString().replace('.000Z', 'Z'), data: { instant: { details: { air_temperature: i } }, next_1_hours: { summary: { symbol_code: 'cloudy' }, details: { precipitation_amount: 0 } } } }); return out; };
+    const met = function () { return new Response(JSON.stringify({ type: 'Feature', geometry: { type: 'Point', coordinates: [127, 37.55, 38] }, properties: { meta: { updated_at: '2026-12-25T04:31:00Z', units: { air_temperature: 'celsius' } }, timeseries: hours(Date.UTC(2026, 11, 25, 5), 90) } }), { status: 200, headers: { 'content-type': 'application/json', expires: new Date(clock + 25 * 60000).toUTCString(), 'last-modified': 'Fri, 25 Dec 2026 04:50:00 GMT' } }); };
+    const wenv = { DB: DB, NOW: function () { return clock; }, FETCH: async function (u, o) { asked.push({ url: String(u), ua: o && o.headers && o.headers['user-agent'] }); const a = answer ? answer() : met(); if (a === 'down') throw new Error('unreachable'); return a; } };
+    const wx = async function (q, o) { o = o || {}; const h = { 'cf-connecting-ip': o.ip || '203.0.113.9' }; if (o.origin !== null) h.origin = o.origin || SITE; const r = await app.fetch(new Request('https://arcade.example/wx' + q, { method: o.method || 'GET', headers: h }), wenv, null); let j = null; try { j = await r.json(); } catch (e) { /* no body */ } return { status: r.status, j: j, cors: r.headers.get('access-control-allow-origin'), cache: r.headers.get('cache-control'), expires: r.headers.get('expires'), retry: r.headers.get('retry-after') }; };
+    ok(JSON.stringify(W.wxPoint('37.5665', '126.978')) === '{"lat":"37.55","lon":"127.00"}' && JSON.stringify(W.wxPoint(-33.449, -70.669)) === '{"lat":"-33.45","lon":"-70.65"}' && W.wxPoint('91', '0') === null && W.wxPoint('abc', '1') === null && W.wxPoint(null, '1') === null && W.wxPoint('', '') === null && JSON.stringify(W.wxPoint(-0.02, 179.99)) === '{"lat":"0.00","lon":"-180.00"}', 'a point is brought to the grid of the page; what is no place is refused');
+    { /* the grid is the page's own: the same point for the same place, all over the world */
+      const vm = require('vm'), P = vm.runInContext(fs.readFileSync(__dirname + '/../src/wx.js', 'utf8').split('function createWeather')[0] + ';({ wxPoint })', vm.createContext({ Math: Math, Date: Date, Intl: Intl }));
+      let same = 0, n = 0; for (let la = -89.97; la < 90; la += 7.613) for (let lo = -179.99; lo < 180; lo += 11.37) { n++; const a = P.wxPoint(lo, la), b = W.wxPoint(la, lo); if (b && a.lat.toFixed(2) === b.lat && a.lon.toFixed(2) === b.lon) same++; }
+      ok(same === n && n > 700, 'the relay and the page name the same point of the grid at ' + n + ' places (' + same + ')'); }
+    const t = W.wxTrim({ type: 'Feature', geometry: { g: 1 }, properties: { meta: { m: 1 }, timeseries: hours(clock - 5 * H, 40) } }, clock);
+    ok(t && t.properties.timeseries.length === 10 && Date.parse(t.properties.timeseries[0].time) >= clock - 2 * H && Date.parse(t.properties.timeseries[9].time) <= clock + 7 * H && t.geometry.g === 1 && t.properties.meta.m === 1 && W.wxTrim({ properties: { timeseries: hours(clock + 9 * H, 5) } }, clock) === null && W.wxTrim({}, clock) === null && W.wxTrim(null, clock) === null, 'only the hours about now are passed on');
+    let r = await wx('?lat=37.5665&lon=126.978', { origin: null }); ok(r.status === 403 && !asked.length, 'the relay answers the site alone: no origin, no answer');
+    r = await wx('?lat=37.5665&lon=126.978', { origin: 'https://elsewhere.example' }); ok(r.status === 403 && !r.cors && !asked.length, 'nor another site');
+    r = await wx('?lat=95&lon=10'); ok(r.status === 400 && !asked.length, 'what is no place is not asked about');
+    r = await wx('?lat=37.5665&lon=126.978', { method: 'POST' }); ok(r.status === 405 && !asked.length, 'the relay only reads');
+    r = await wx('?lat=37.5665&lon=126.978');
+    ok(r.status === 200 && r.cors === SITE && asked.length === 1 && asked[0].url === 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=37.55&lon=127.00' && /climate\.sesu\.ai/.test(asked[0].ua) && /github\.com\/sesu-energy/.test(asked[0].ua), 'MET Norway is asked for the point of the grid by a service that names itself: ' + JSON.stringify(asked));
+    ok(r.j && r.j.properties.timeseries.length === 8 && r.j.properties.timeseries[0].time === '2026-12-25T05:00:00Z' && r.j.properties.meta.updated_at === '2026-12-25T04:31:00Z' && r.j.geometry.coordinates[2] === 38 && r.cache === 'public, max-age=1500' && Date.parse(r.expires) === clock + 25 * 60000, 'the answer carries the hours about now and expires when MET Norway says: ' + r.cache + ' ' + r.expires);
+    { /* the page reads the relay's answer as it reads MET Norway's own */
+      const vm = require('vm'), P = vm.runInContext(fs.readFileSync(__dirname + '/../src/wx.js', 'utf8').split('function createWeather')[0] + ';({ wxMetRead })', vm.createContext({ Math: Math, Date: Date, Intl: Intl }));
+      const w = P.wxMetRead(r.j, clock); ok(w.ok && w.tempC === 0 && w.t === Date.UTC(2026, 11, 25, 5) && w.sky && w.rainMm === 0, 'the page reads the hour of now from the relay\'s answer: ' + JSON.stringify(w)); }
+    clock += 10 * 60000; r = await wx('?lat=37.56&lon=126.99', { ip: '198.51.100.3' }); ok(r.status === 200 && asked.length === 1 && r.cache === 'public, max-age=900' && r.j.properties.timeseries.length === 8, 'a second visitor at the same point of the grid gets the kept answer, with the time it has left: ' + r.cache + ' asked ' + asked.length);
+    clock += 16 * 60000; r = await wx('?lat=37.5665&lon=126.978'); ok(r.status === 200 && asked.length === 2, 'once it has expired MET Norway is asked again');
+    /* MET Norway refuses: the relay rests ten minutes and asks nothing; out of reach: one minute */
+    answer = function () { return new Response('slow down', { status: 429 }); }; clock += 5000; r = await wx('?lat=10&lon=10'); ok(r.status === 503 && r.retry === '600' && asked.length === 3, 'told to slow down, the relay says so');
+    answer = null; clock += 5 * 60000; r = await wx('?lat=11&lon=10'); ok(r.status === 503 && asked.length === 3 && +r.retry > 290 && +r.retry <= 300, 'and asks nothing while it rests (' + r.retry + ' s left)');
+    r = await wx('?lat=37.5665&lon=126.978'); ok(r.status === 200 && asked.length === 3, 'though what it has kept is still given');
+    clock += 5 * 60000 + 1000; r = await wx('?lat=11&lon=10'); ok(r.status === 200 && asked.length === 4, 'after ten minutes it asks again');
+    answer = function () { return 'down'; }; clock += 2000; r = await wx('?lat=12&lon=10'); ok(r.status === 503 && r.retry === '60', 'out of reach: a minute of rest'); answer = null; clock += 61000;
+    answer = function () { return new Response('{}', { status: 422 }); }; r = await wx('?lat=13&lon=10'); ok(r.status === 502, 'a point MET Norway has nothing for is no answer, and no rest'); answer = null;
+    answer = function () { return new Response('not json', { status: 200 }); }; clock += 1000; r = await wx('?lat=14&lon=10'); ok(r.status === 502, 'nor is an answer that cannot be read'); answer = null;
+    /* never more than four questions a second to MET Norway, and sixty new ones in ten minutes from one address */
+    clock += 5000; const got = []; for (let i = 0; i < 6; i++) got.push((await wx('?lat=20&lon=' + (20 + i), { ip: '192.0.2.' + i })).status);
+    ok(got.join() === '200,200,200,200,503,503', 'four questions in a second go on to MET Norway, the fifth waits: ' + got.join());
+    clock += 2000; let n429 = 0, n200 = 0; for (let i = 0; i < 70; i++) { clock += 400; const st = (await wx('?lat=-30&lon=' + (i - 40), { ip: '192.0.2.77' })).status; if (st === 429) n429++; else if (st === 200) n200++; }
+    ok(n200 === 60 && n429 === 10, 'sixty new questions in ten minutes from one address, then no more: ' + n200 + ' answered, ' + n429 + ' refused');
+    r = await wx('?lat=-30&lon=-40', { ip: '192.0.2.77' }); ok(r.status === 200, 'what is kept is still given to that address');
+    r = await call('GET', '/b/x-us-sphere'); ok(r.status === 200 && Array.isArray(r.j.top), 'and the boards answer as before');
+    delete globalThis.caches; }
+  console.log((bad ? bad + ' problem(s)' : 'server ok') + ' | boards of fifty, one line a name, 200 writes a day an address | the weather relay asks MET Norway once a point until its answer expires');
   process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log('ERROR', e.stack || e); process.exit(1); });

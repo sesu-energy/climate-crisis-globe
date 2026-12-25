@@ -29,20 +29,32 @@ function arcadeGames(K, A) {
     st.bx = p0[0]; st.by = clamp(p0[1], K.H * 0.5, K.H * 0.9); st.foot = Math.max(st.by + 20, g[1]); st.ppm = Math.max(0.05, (p1[0] - p0[0]) / 40);
     st.hw0 = clamp(v.len * st.ppm / 2, 38, K.W * 0.16); st.x0 = K.W * 0.07; st.x1 = K.W * 0.93; st.y0 = Math.max(K.top + 4, K.H * 0.11); return true;
   }
+  /* A place can name a symbol (sym: a gate, a tower, an animal that stands for a university). Its landmark is then that symbol, drawn of
+     pixels, and no building of the map is lifted. deck is the row of the drawing that lies on the line the ball or the bombs meet: what is
+     above it stands up from the line (a tower with its gun on top); in the brick game no more than two rows do, so that the ball has a flat roof */
+  function symOf(v) { return v && v.sym && typeof ARC_SYM !== 'undefined' && ARC_SYM[v.sym] ? ARC_SYM[v.sym] : null; }
+  function symFit(st) { const S = st.sym; if (!S) { st.top = 0; return; } st.symSc = Math.max(2, Math.round(2 * (st.hw || st.hw0 || 40) / S.rows[0].length)); st.symDeck = st.mode === 'breaker' ? Math.min(S.deck, 2) : S.deck; st.top = st.mode === 'breaker' ? 0 : st.symDeck * st.symSc; }
   function paddleBase(v, mode) {
-    const st = { v: v, mode: mode, cam: A.cam, body: v.tx == null ? null : globe.body(v.tx, v.ty, v.grp, v.clon, v.clat), px: 0, lives: 3, score: 0, dead: false, t: 0, squash: 0, flash: 0, wide: 0 };
+    const S = symOf(v), st = { v: v, mode: mode, cam: A.cam, sym: S, top: 0, body: v.tx == null || S ? null : globe.body(v.tx, v.ty, v.grp, v.clon, v.clat), px: 0, lives: 3, score: 0, dead: false, t: 0, squash: 0, flash: 0, wide: 0 };
     if (st.body) st.body.ang = -A.cam.heading * DEG;
-    globe.flatten(0.3); paddleMeasure(st); return st;                    /* the city bows down around the player */
+    globe.flatten(0.3); paddleMeasure(st); symFit(st); return st;        /* the city bows down around the player */
   }
   function paddleMove(st, dt) {
     const hw = st.hw0 * (st.shrink || 1) * (st.wide > 0 ? 1.45 : 1), lim = Math.max(0, Math.min(st.x1 - st.bx, st.bx - st.x0) - hw);
     if (K.keys.left) st.px -= K.W * 0.95 * dt; if (K.keys.right) st.px += K.W * 0.95 * dt;
     if (K.ptr.moved || (K.ptr.down && K.coarse)) st.px += (K.ptr.x - st.bx - st.px) * Math.min(1, dt * 22);
-    st.px = clamp(st.px, -lim, lim); st.hw = hw; st.squash = Math.max(0, st.squash - dt * 6); st.flash = Math.max(0, st.flash - dt * 4); st.wide = Math.max(0, st.wide - dt);
+    st.px = clamp(st.px, -lim, lim); st.hw = hw; symFit(st); st.squash = Math.max(0, st.squash - dt * 6); st.flash = Math.max(0, st.flash - dt * 4); st.wide = Math.max(0, st.wide - dt);
     const B = st.body; if (B) { const s = st.px / st.ppm, b = st.cam.heading * DEG; B.e = s * Math.cos(b); B.n = -s * Math.sin(b); B.sx = (st.wide > 0 ? 1.45 : 1) * (st.shrink || 1); B.sz = 1 - 0.14 * st.squash; B.tint.set(st.flash * 0.5, st.flash * 0.38, st.flash * 0.15); }
   }
   function paddleDraw(st, label) {                   /* the line the ball meets, drawn over the building so that it is never lost behind another */
     const x = st.bx + st.px, u = K.u;
+    if (st.sym) {                                    /* the symbol of the place: its deck on the line, and a thin line where the ball lands */
+      const S = st.sym, sc = st.symSc || 2, n = S.rows.length, dk = st.symDeck || 0;
+      K.spr(S, x, st.by + (n / 2 - dk) * sc + Math.round(st.squash * sc), sc);
+      if (st.mode === 'breaker' || st.flash > 0.1) K.rect(x - st.hw, st.by - 1, st.hw * 2, 2, st.flash > 0.1 ? '#ffffff' : 'rgba(255,231,181,0.85)');
+      if (label) K.text(label, x, st.by + (n - dk) * sc + u, { a: 'c', s: Math.max(2, u - 1), c: '#ffe7b5' });
+      return;
+    }
     if (!st.body) {                                  /* no building of this place in the map: one of pixels stands in */
       const h = u * 9 * (1 - 0.14 * st.squash); K.rect(x - st.hw, st.by, st.hw * 2, h, '#b9a887'); K.rect(x - st.hw, st.by, st.hw * 2, u, '#e9dcc0'); K.rect(x - st.hw * 0.3, st.by - u * 3, st.hw * 0.6, u * 3, '#b9a887');
       for (let wx = x - st.hw + u * 2; wx < x + st.hw - u * 2; wx += u * 4) { K.rect(wx, st.by + u * 2, u * 2, u * 2, '#1c2740'); K.rect(wx, st.by + u * 5, u * 2, u * 2, '#ffd84d'); }
@@ -51,7 +63,7 @@ function arcadeGames(K, A) {
     if (label) K.text(label, x, st.by + u * 3, { a: 'c', s: Math.max(2, u - 1), c: '#ffe7b5' });
   }
   function paddleEnd(st) { if (st.body) { st.body.dispose(); st.body = null; } globe.flatten(1); }
-  function paddleFocus(st) { return [st.bx + st.px, Math.max(st.foot, st.by + K.u * 9) + 4, 12]; }      /* under the foot of the landmark */
+  function paddleFocus(st) { return [st.bx + st.px, Math.max(st.foot, st.by + K.u * 9, st.sym ? st.by + (st.sym.rows.length - (st.symDeck || 0)) * (st.symSc || 2) : 0) + 4, 12]; }      /* under the foot of the landmark */
   function backdrop() {                              /* a dusk over the far city, so that the pieces read */
     const c = K.ctx, g = c.createLinearGradient(0, 0, 0, K.H); g.addColorStop(0, 'rgba(4,7,18,0.78)'); g.addColorStop(0.5, 'rgba(4,7,18,0.5)'); g.addColorStop(0.8, 'rgba(4,7,18,0.12)'); g.addColorStop(1, 'rgba(4,7,18,0.3)'); c.fillStyle = g; c.fillRect(0, 0, K.W, K.H);
   }
@@ -165,7 +177,7 @@ function arcadeGames(K, A) {
     resize: function (st) { paddleMeasure(st); invShields(st); },
     update: function (st, dt) {
       st.t += dt; paddleMove(st, dt); st.cool -= dt; st.safe = Math.max(0, st.safe - dt); const u = K.u, cx = st.bx + st.px, total = st.cols * st.rows, P = st.lv.p; st.core = Math.max(u * 5, st.hw * 0.3);
-      if ((K.keys.a || K.ptr.down || K.ptr.tap) && st.cool <= 0 && st.shots.length < 2 && st.safe < 0.9) { st.shots.push({ x: cx, y: st.by - u * 4 }); st.cool = 0.3; K.snd('shot'); st.squash = 0.6; }
+      if ((K.keys.a || K.ptr.down || K.ptr.tap) && st.cool <= 0 && st.shots.length < 2 && st.safe < 0.9) { st.shots.push({ x: cx, y: st.by - st.top - u * 4 }); st.cool = 0.3; K.snd('shot'); st.squash = 0.6; }
       /* the fleet steps sideways, faster as it thins, and comes down a row at each wall */
       st.stepT -= dt;
       if (st.stepT <= 0) {
@@ -195,7 +207,7 @@ function arcadeGames(K, A) {
         const b = st.bombs[i]; b.y += K.H * (0.28 + 0.2 * P) * dt; b.z += dt * 14; let gone = b.y > st.foot + 20;
         if (!gone && shieldHit(st, b.x, b.y, u)) gone = true;
         if (!gone && b.y >= st.by - u * 2 && b.y <= st.foot && Math.abs(b.x - cx) <= st.hw && Math.abs(b.x - cx) > st.core) { gone = true; K.burst(b.x, st.by, ['#ffd84d'], 4, 90); }   /* the wings of the building shrug it off */
-        if (!gone && st.safe <= 0 && b.y >= st.by - u * 2 && b.y <= st.foot && Math.abs(b.x - cx) <= st.core) { gone = true; st.lives--; st.safe = 1.6; st.flash = 1; K.burst(cx, st.by, ['#ffe7b5', '#ff9f43', '#fff'], 26, 260); K.snd('boom'); K.shake(14); if (st.lives <= 0) st.dead = true; }
+        if (!gone && st.safe <= 0 && b.y >= st.by - st.top - u * 2 && b.y <= st.foot && Math.abs(b.x - cx) <= st.core) { gone = true; st.lives--; st.safe = 1.6; st.flash = 1; K.burst(cx, st.by, ['#ffe7b5', '#ff9f43', '#fff'], 26, 260); K.snd('boom'); K.shake(14); if (st.lives <= 0) st.dead = true; }
         if (gone) st.bombs.splice(i, 1);
       }
       for (let i = st.loots.length - 1; i >= 0; i--) {
@@ -219,7 +231,7 @@ function arcadeGames(K, A) {
       st.shots.forEach(function (s) { K.rect(s.x - u / 2, s.y - u * 4, u, u * 5, '#7fe0ff'); });
       st.bombs.forEach(function (b) { const z = Math.floor(b.z) % 2 ? u : -u; K.rect(b.x + z - u / 2, b.y - u * 3, u, u * 2, '#ff9f43'); K.rect(b.x - z - u / 2, b.y - u, u, u * 2, '#ffd84d'); });
       K.rect(st.x0, st.foot + u * 2, st.x1 - st.x0, u, 'rgba(107,230,117,0.6)');
-      if (st.safe <= 0 || Math.floor(st.t * 14) % 2 === 0) { paddleDraw(st, null); const x = st.bx + st.px; K.rect(x - st.core, st.by - u * 3, st.core * 2, u * 2, '#ff6b6b'); K.rect(x - u, st.by - u * 7, u * 2, u * 4, '#7fe0ff'); }   /* the gun, and under it the part that can be hit */
+      if (st.safe <= 0 || Math.floor(st.t * 14) % 2 === 0) { paddleDraw(st, null); const x = st.bx + st.px; if (!st.sym) K.rect(x - st.core, st.by - u * 3, st.core * 2, u * 2, '#ff6b6b'); K.rect(x - u, st.by - st.top - u * (st.sym ? 4 : 7), u * 2, u * 4, '#7fe0ff'); }   /* the gun, and under it the part that can be hit */
       K.hud(st.score, st.lives, 'SMOG ' + st.alive);
     },
     over: function (st) { return st.dead || st.cleared; }, won: function (st) { return !!st.cleared; }, score: function (st) { return st.score; }, end: paddleEnd, focus: paddleFocus
@@ -477,6 +489,9 @@ function arcadeGames(K, A) {
     }
     return { sol: sol, puz: puz, left: left };
   }
+  /* how many squares a stage leaves empty. The plain game goes from 4 to 28; the hard one, played at the universities at the top of a world
+     ranking, starts near where the plain one ends and goes on to boards with fewer than thirty digits given, as far as one answer allows */
+  function sudokuBlanks(lv, hard) { return hard ? 26 + Math.round(26 * lv.p) + (lv.boss ? 2 : 0) : 4 + Math.round(24 * lv.p) + (lv.boss ? 4 : 0); }
   function sudokuMid(st, k) { const P = st.pts, j = (k / 9) | 0, i = k % 9, a = P.length === 100 ? P[j * 10 + i] : null, d = a ? P[j * 10 + i + 11] : null; return a && d ? [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2] : [K.W / 2, K.H / 2]; }   /* the middle of a square on the screen */
   function sudokuNode(st, i, j) { const s = st.cell, u = (i - 4.5) * s, w = (4.5 - j) * s, c = Math.cos(st.ang * DEG), sn = Math.sin(st.ang * DEG), p = K.ll(st.v.lon, st.v.lat, u * c - w * sn, u * sn + w * c); return K.at(p[0], p[1], 0); }
   games.sudoku = {
@@ -486,12 +501,12 @@ function arcadeGames(K, A) {
       return { lon: v.lon, lat: v.lat, range: Math.max(0.000125, d / RE), tilt: 30, heading: -a };
     },
     stage: function (st, lv) {                       /* a few empty squares at first, more with every stage, and fewer hearts in the upper half of the ladder */
-      const blanks = 4 + Math.round(24 * lv.p) + (lv.boss ? 4 : 0), m = sudokuMake(arcRand(lv.seed), 81 - blanks); let first = 40; for (let i = 0; i < 81; i++) if (!m.puz[i]) { first = i; break; }
-      Object.assign(st, { lv: lv, sol: m.sol, g: Int8Array.from(m.puz), fixed: Array.from(m.puz, function (d) { return d > 0; }), cur: first, lives: lv.boss ? 3 : lv.p > 0.5 ? 4 : 5, time: 0, t: 0, bad: -1, badT: 0, badD: 0, dead: false, won: false, score: 0, left: 81 - m.left, n0: 81 - m.left, gold: {} });
+      const hard = !!st.hard, blanks = sudokuBlanks(lv, hard), m = sudokuMake(arcRand(lv.seed), 81 - blanks); let first = 40; for (let i = 0; i < 81; i++) if (!m.puz[i]) { first = i; break; }
+      Object.assign(st, { lv: lv, sol: m.sol, g: Int8Array.from(m.puz), fixed: Array.from(m.puz, function (d) { return d > 0; }), cur: first, lives: hard ? (lv.boss || lv.p > 0.5 ? 3 : 4) : lv.boss ? 3 : lv.p > 0.5 ? 4 : 5, time: 0, t: 0, bad: -1, badT: 0, badD: 0, dead: false, won: false, score: 0, left: 81 - m.left, n0: 81 - m.left, gold: {} });
       const lr = arcRand(lv.seed ^ LOOTSEED), blank = []; for (let i = 0; i < 81; i++) if (!m.puz[i]) blank.push(i);      /* some empty squares are golden: the right digit there takes what lies on it, and every wrong digit anywhere turns one of them dull */
       for (let i = Math.min(blank.length, arcLootN(lv, 2)); i > 0; i--) st.gold[blank.splice(Math.floor(lr() * blank.length), 1)[0]] = arcLoot(lv, lr());
     },
-    start: function (v, k, lv) { let a = v.ang || 0; if (a > 45) a -= 90; const st = { v: v, ang: a, cell: 60, pts: [] }; games.sudoku.stage(st, lv); globe.flatten(0.04); return st; },
+    start: function (v, k, lv) { let a = v.ang || 0; if (a > 45) a -= 90; const st = { v: v, ang: a, cell: 60, pts: [], hard: !!(this && this.hard) }; games.sudoku.stage(st, lv); globe.flatten(0.04); return st; },
     update: function (st, dt) {
       st.t += dt; if (!st.won) st.time += dt; st.badT -= dt; const r = (st.cur / 9) | 0, c = st.cur % 9;
       if (K.hit('left') && c > 0) st.cur--; if (K.hit('right') && c < 8) st.cur++; if (K.hit('up') && r > 0) st.cur -= 9; if (K.hit('down') && r < 8) st.cur += 9;
@@ -507,7 +522,7 @@ function arcadeGames(K, A) {
       }
       if (d >= 0 && !st.fixed[st.cur] && !st.won) {
         if (d === 0) st.g[st.cur] = 0;
-        else if (d === st.sol[st.cur]) { if (st.g[st.cur] !== d) { st.g[st.cur] = d; st.left--; st.score += 30; K.snd('good', 0.8 + d * 0.06); if (st.gold[st.cur] != null) { const gm = sudokuMid(st, st.cur); arcTake(K, st, st.gold[st.cur], gm[0], gm[1] - 14); delete st.gold[st.cur]; } if (!st.left) { st.won = true; st.score += Math.max(0, st.n0 * 45 - Math.round(st.time * 3)) + st.lives * 60; st.t = 0; } } }
+        else if (d === st.sol[st.cur]) { if (st.g[st.cur] !== d) { st.g[st.cur] = d; st.left--; st.score += 30; K.snd('good', 0.8 + d * 0.06); if (st.gold[st.cur] != null) { const gm = sudokuMid(st, st.cur); arcTake(K, st, st.gold[st.cur], gm[0], gm[1] - 14); delete st.gold[st.cur]; } if (!st.left) { st.won = true; st.score += Math.max(0, st.n0 * 45 - Math.round(st.time * (st.hard ? 1.5 : 3))) + st.lives * 60; st.t = 0; } } }
         else { st.bad = st.cur; st.badD = d; st.badT = 1.1; st.lives--; K.snd('bad'); K.shake(6); if (st.lives <= 0) st.dead = true; const gk = Object.keys(st.gold); if (gk.length) { const gi = gk[Math.floor(Math.random() * gk.length)], gm = sudokuMid(st, +gi); delete st.gold[gi]; K.float('WENT DULL', gm[0], gm[1], '#9fb6d4'); } }
       }
       if (st.won && st.t > 1.2) st.dead = true;
@@ -642,7 +657,7 @@ function arcadeGames(K, A) {
   });
   finders.push(function (v, near, b, out) {              /* the places of the list whose games need nothing from the map */
     if (v.range > 0.004) return;
-    places.forEach(function (p) { const g = games[p.g]; if (!g || !g.free) return; const d = near(p.lon, p.lat); if (d < 5000) out.push({ key: 'pl' + p.id, id: p.g, d: d - 300, venue: { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: p.h || 30, pid: p.id, n: p.n, skin: p.skin } }); });
+    places.forEach(function (p) { const g = games[p.g]; if (!g || !g.free) return; const d = near(p.lon, p.lat); if (d < 5000) out.push({ key: 'pl' + p.id, id: p.g, d: d - 300, venue: p.len ? { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: 0, pid: p.id, n: p.n, len: clamp(p.len, 1500, 4200), brg: p.brg } : { name: p.name, label: p.name, lon: p.lon, lat: p.lat, h: p.h || 30, pid: p.id, n: p.n, skin: p.skin, sym: p.sym } }); });
   });
   /* The list: places with a name, a ladder and a board of their own. A place the map finds near one of them (a landmark, a grid, a runway)
      takes the list's name for it; without a number of stages (n) a place has the number its name gives (arcStages). */
@@ -665,16 +680,30 @@ function arcadeGames(K, A) {
     if (c.venue.pid) return; const ic = games[c.id].icon;
     for (let i = 0; i < places.length; i++) { const p = places[i]; if (!games[p.g] || games[p.g].icon !== ic) continue; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); if (Math.hypot(d[0], d[1]) > (REACH[ic] || 500)) continue; c.venue.pid = p.id; c.venue.n = p.n; c.venue.label = p.name; c.id = p.g; return; }
   }
-  function venues(g, v, near, b) { const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim); return out; }
+  /* Where the list has a runway of its own (strip) or the landmark of a capital as a game of its own (wall, orbit), what the map finds at the
+     same spot would be the same thing twice: it is left out. */
+  let own = null;
+  function venues(g, v, near, b) {
+    const out = []; finders.forEach(function (f) { f(v, near, b, out); }); out.forEach(claim);
+    if (!own || own.n !== places.length) { own = places.filter(function (p) { return p.g === 'strip' || (/^c-/.test(p.id) && (p.g === 'wall' || p.g === 'orbit')); }); own.n = places.length; }
+    return out.filter(function (c) {
+      if (c.venue.pid) return true; const ic = games[c.id].icon; if (ic !== 'pilot' && ic !== 'paddle') return true;
+      return !own.some(function (p) { if ((ic === 'pilot') !== (p.g === 'strip')) return false; const d = K.enu(p.lon, p.lat, c.venue.lon, c.venue.lat); return Math.hypot(d[0], d[1]) < (ic === 'pilot' ? 4500 : 200); });
+    });
+  }
   /* Two of the games above also stand at a place of the list where the map has no wide landmark and no street grid to offer: the place itself
-     is then the venue. A building of pixels stands in for the landmark, and the board lies square to the north. They are games of their
-     own in the list (orbit, quad), so that what the map finds nearby is not taken for them. */
+     is then the venue. A building of pixels stands in for the landmark, or the symbol the place names, and the board lies square to the north.
+     They are games of their own in the list (orbit, wall, quad, quadx, strip), so that what the map finds nearby is not taken for them. */
   function paddleSpot(v) { if (v.clon == null) { v.clon = v.lon; v.clat = v.lat; v.axis = 0; v.len = 90; v.wid = 40; if (v.h == null) v.h = 24; } return v; }
   games.orbit = Object.assign({}, games.invaders, { free: true, icon: 'orbit', frame: function (v) { return paddleFrame(paddleSpot(v)); }, ready: function () { return true; },
     start: function (v, k, lv) { const st = paddleBase(paddleSpot(v), 'invaders'); games.invaders.stage(st, lv); return st; } });
+  games.wall = Object.assign({}, games.breaker, { free: true, icon: 'wall', frame: function (v) { return paddleFrame(paddleSpot(v)); }, ready: function () { return true; },
+    start: function (v, k, lv) { const st = paddleBase(paddleSpot(v), 'breaker'); games.breaker.stage(st, lv); return st; } });
   games.quad = Object.assign({}, games.sudoku, { free: true, icon: 'quad' });
+  games.strip = Object.assign({}, games.pilot, { free: true, icon: 'strip' });   /* the flying game on a runway the list gives (its middle, its length and its bearing, taken from the map ahead of time) */
+  games.quadx = Object.assign({}, games.sudoku, { free: true, icon: 'quadx', hard: true, title: 'HARD SUDOKU', how: 'CLICK A SQUARE. TYPE 1 TO 9. FEW DIGITS ARE GIVEN.' });   /* the hard board: the time bonus runs out half as fast, and there is a heart less */
   const more = typeof arcadeGames2 === 'function' ? arcadeGames2(K, A, games, places) : {};   /* the games that need nothing from the map (games2.js) */
   if (more.kit && typeof arcadeGames3 === 'function') Object.assign(more, arcadeGames3(K, A, games, places, more.kit));   /* the four that were asked for by name (games3.js) */
   if (more.kit && typeof arcadeGames4 === 'function') Object.assign(more, arcadeGames4(K, A, games, places, more.kit));   /* and the six for three campuses (games4.js) */
-  return Object.assign(more, { games: games, venues: venues, places: places, claim: claim, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings });
+  return Object.assign(more, { games: games, venues: venues, places: places, claim: claim, sudokuBlanks: sudokuBlanks, finders: finders, duelLand: duelLand, duelAim: duelAim, sudokuMake: sudokuMake, sudokuCount: sudokuCount, pilotRings: pilotRings });
 }
