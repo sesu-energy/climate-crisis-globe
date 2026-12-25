@@ -1566,16 +1566,11 @@ function createGlobe(canvas, A, stageEl) {
     night: makeTex(A.img.night, { aniso: Math.min(4, maxAniso) }), topo: makeTex(A.img.topo),
     pattern: makeTex(A.img.pattern, { mip: false }), precip: makeTex(A.img.precip, { mip: false }), mask: makeTex(A.img.mask, { mip: false })
   };
-  const lut = new Uint8Array(256 * 4);
-  for (let i = 0; i < 256; i++) { const c = tempColor(-2 + 10 * i / 255); lut[i * 4] = c[0]; lut[i * 4 + 1] = c[1]; lut[i * 4 + 2] = c[2]; lut[i * 4 + 3] = 255; }
-  const cmap = new THREE.DataTexture(lut, 256, 1, THREE.RGBAFormat); cmap.minFilter = cmap.magFilter = THREE.LinearFilter; cmap.needsUpdate = true;
-  const lutP = new Uint8Array(256 * 4);
-  for (let i = 0; i < 256; i++) { const c = rainColor(-40 + 80 * i / 255); lutP[i * 4] = c[0]; lutP[i * 4 + 1] = c[1]; lutP[i * 4 + 2] = c[2]; lutP[i * 4 + 3] = 255; }
-  const cmapP = new THREE.DataTexture(lutP, 256, 1, THREE.RGBAFormat); cmapP.minFilter = cmapP.magFilter = THREE.LinearFilter; cmapP.needsUpdate = true;
-  /* the live maps: one row of colours for the temperature now (-60 to +60 degrees) and under it one for rain; the picture itself arrives later */
-  const lutW = new Uint8Array(256 * 2 * 4);
-  for (let i = 0; i < 256; i++) { const c = nowTColor(-60 + 120 * i / 255), d = nowRColor(i / 255); lutW.set([c[0], c[1], c[2], 255], i * 4); lutW.set([d[0], d[1], d[2], 255], (256 + i) * 4); }
-  const cmapW = new THREE.DataTexture(lutW, 256, 2, THREE.RGBAFormat); cmapW.minFilter = cmapW.magFilter = THREE.LinearFilter; cmapW.needsUpdate = true;
+  /* the colour scales, four rows of one picture: local warming, change in rainfall, the temperature now (-60 to +60 degrees) and rain now.
+     They share a picture because a graphics card commonly allows a fragment shader no more than 16, and the surface reads 15 already. */
+  const lut = new Uint8Array(256 * 4 * 4);
+  for (let i = 0; i < 256; i++) { [tempColor(-2 + 10 * i / 255), rainColor(-40 + 80 * i / 255), nowTColor(-60 + 120 * i / 255), nowRColor(i / 255)].forEach(function (c, r) { lut.set([c[0], c[1], c[2], 255], (r * 256 + i) * 4); }); }
+  const cmap = new THREE.DataTexture(lut, 256, 4, THREE.RGBAFormat); cmap.minFilter = cmap.magFilter = THREE.LinearFilter; cmap.needsUpdate = true;
   const liveTex = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat); liveTex.needsUpdate = true; let liveOn = false;
 
   /* ---- particle trails are drawn into an equirectangular texture that the globe samples ---- */
@@ -1916,7 +1911,7 @@ function createGlobe(canvas, A, stageEl) {
   /* ---- globe surface ---- */
   const U = {
     tBase: { value: baseRT.texture }, tNight: { value: tex.night }, tTopo: { value: tex.topo }, tPattern: { value: tex.pattern }, tPrecip: { value: tex.precip }, tMask: { value: tex.mask },
-    tCmap: { value: cmap }, tCmapP: { value: cmapP }, tCmapW: { value: cmapW }, tLive: { value: liveTex }, uLiveN: { value: new THREE.Vector2(1, 1) }, uMode: { value: 1 }, tTrail: { value: rtA.texture }, uSun: { value: new THREE.Vector3(1, 0.4, 0.6).normalize() }, uCam: { value: new THREE.Vector3() },
+    tCmap: { value: cmap }, tLive: { value: liveTex }, uLiveN: { value: new THREE.Vector2(1, 1) }, uMode: { value: 1 }, tTrail: { value: rtA.texture }, uSun: { value: new THREE.Vector3(1, 0.4, 0.6).normalize() }, uCam: { value: new THREE.Vector3() },
     uT: { value: 1.4 }, uNight: { value: 0 }, uTrailOn: { value: 1 }, uIceOn: { value: 1 }, uIceR: { value: 0.2 },
     uIceC: { value: ll2v(-75, 84.5, 1) }, uPlume: { value: new THREE.Vector3(0.80, 0.52, 1.0) },
     tL0: { value: lenses[0].rt.texture }, tL1: { value: lenses[1].rt.texture }, tL2: { value: lenses[2].rt.texture },
@@ -1936,7 +1931,7 @@ function createGlobe(canvas, A, stageEl) {
     return [
       '#define LC ' + LC.toFixed(1), '#define LR ' + LR.toFixed(1), '#define SC ' + SC.toFixed(1), '#define SR ' + SR.toFixed(1),
       'uniform sampler2D tBase, tL0, tL1, tL2, tI0, tI1, tI2;',
-      G('uniform sampler2D tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tCmapW, tLive, tTrail; uniform vec2 uLiveN;'),
+      G('uniform sampler2D tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tLive, tTrail; uniform vec2 uLiveN;'),
       P('uniform sampler2D tS0, tS1, tS2, tJ0, tJ1, tJ2; uniform vec4 uS0, uS1, uS2; uniform vec2 uO0, uO1, uO2; uniform float uStreet, uStreetBg, uFog; varying vec2 vM; varying vec3 vV;'),
       'uniform vec4 uL0, uL1, uL2; uniform vec3 uLs, uSun, uCam, uIceC, uPlume, uOpenAx;',
       'uniform float uT, uMode, uNight, uTrailOn, uIceOn, uIceR, uOpen, uData, uBump, uAtmH, uHazeK; varying vec2 vUv; varying vec3 vW;',
@@ -2014,15 +2009,15 @@ function createGlobe(canvas, A, stageEl) {
       G('    vec4 lv = texture2D(tLive, vec2(vUv.x + 0.5 / uLiveN.x, ((1.0 - vUv.y) * (uLiveN.y - 1.0) + 0.5) / uLiveN.y));'),
       G('    if (uMode > 3.5) {'),                            /* cloud as a white veil, and over it what falls: rain in blue, snow in a pale lilac */
       G('      float cl = smoothstep(0.10, 0.92, lv.b) * 0.80, ra = smoothstep(0.04, 0.15, lv.g) * 0.94;'),
-      G('      tc = mix(vec3(0.95, 0.97, 1.0), mix(texture2D(tCmapW, vec2(lv.g, 0.75)).rgb, vec3(0.93, 0.86, 1.0), lv.a * 0.8), ra); a = cl + ra * (1.0 - cl); keep = 1.0;'),
-      G('    } else { tc = texture2D(tCmapW, vec2(lv.r, 0.25)).rgb; a = 0.82; }'),
+      G('      tc = mix(vec3(0.95, 0.97, 1.0), mix(texture2D(tCmap, vec2(lv.g, 0.875)).rgb, vec3(0.93, 0.86, 1.0), lv.a * 0.8), ra); a = cl + ra * (1.0 - cl); keep = 1.0;'),
+      G('    } else { tc = texture2D(tCmap, vec2(lv.r, 0.625)).rgb; a = 0.82; }'),
       G('  } else if (uMode > 1.5) {'),
       G('    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;'),
-      G('    tc = texture2D(tCmapP, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.5)).rgb;'),
+      G('    tc = texture2D(tCmap, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.375)).rgb;'),
       G('    a = smoothstep(1.5, 9.0, abs(dP)) * 0.86 * mix(0.28, 1.0, smoothstep(0.66, 0.80, pp.g));'),
       G('  } else if (uMode > 0.5) {'),
       G('    float dT = texture2D(tPattern, vUv).r * 4.0 * uT;'),
-      G('    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.5)).rgb;'),
+      G('    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.125)).rgb;'),
       G('    a = smoothstep(0.15, 2.3, abs(dT)) * 0.84;'),
       G('  }'),
       G('  col = mix(col, tc * mix(0.50 + 0.85 * lum, 0.92, keep) * (0.80 + 0.35 * diff), a * dv);'),
