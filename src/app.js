@@ -510,7 +510,10 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
         bar.style.background = 'linear-gradient(90deg,' + NOW_R_STOPS.map(function (q) { return q[1] + ' ' + (q[0] * 100).toFixed(0) + '%'; }).join(',') + ')';
         [[0.5, '0.5'], [2, '2'], [8, '8'], [30, '30']].forEach(function (q, i, arr) { tick(Math.sqrt(q[0] / 30) * 100, q[1], i === arr.length - 1); });
       }
-      $('tempcap').textContent = !pic ? 'Reading the fields of the hour from NOAA…' : (live === 'nowT' ? 'Air temperature now, °C, 2 m above the ground' : 'Rain and snow now, mm an hour (snow in lilac), under the model’s cloud in white') + ' · NOAA GFS for ' + hour + ' · a model, not a measurement';
+      const cap = $('tempcap'), tail = ' · NOAA GFS for ' + hour + ' · a model, not a measurement';
+      if (!pic) cap.textContent = 'Reading the fields of the hour from NOAA…';
+      else if (live === 'nowT') cap.textContent = 'Air temperature now, °C, 2 m above the ground' + tail;
+      else { const sw = el('i'); sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;background:#ff9fb8;margin:0 4px 0 6px;vertical-align:-1px'; cap.textContent = 'Rain now, mm an hour;'; cap.append(sw, 'snow; the model’s cloud in white' + tail); }
     } else if (mode) {
       const stops = mode === 'temp' ? TEMP_STOPS.filter(function (s) { return s[0] >= -1; }) : RAIN_STOPS, a = mode === 'temp' ? -1 : -40, w = mode === 'temp' ? 9 : 80;
       $('tempbar').style.background = 'linear-gradient(90deg,' + stops.map(function (s) { return s[1] + ' ' + ((s[0] - a) / w * 100).toFixed(1) + '%'; }).join(',') + ')';

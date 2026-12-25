@@ -571,9 +571,9 @@ function createGlobe(canvas, A, stageEl) {
       G('  float keep = 0.0;'),
       G('  if (uMode > 2.5) {'),                              /* the weather now: a value at every grid point of the model, the first row at the North Pole */
       G('    vec4 lv = texture2D(tLive, vec2(vUv.x + 0.5 / uLiveN.x, ((1.0 - vUv.y) * (uLiveN.y - 1.0) + 0.5) / uLiveN.y));'),
-      G('    if (uMode > 3.5) {'),                            /* cloud as a white veil, and over it what falls: rain in blue, snow in a pale lilac */
+      G('    if (uMode > 3.5) {'),                            /* cloud as a white veil, and over it what falls: rain in blue, snow in rose (#ff9fb8: told from every blue of the rain, from the white of the cloud and from the purple of the plumes, also by eyes that confuse red and green) */
       G('      float cl = smoothstep(0.10, 0.92, lv.b) * 0.80, ra = smoothstep(0.04, 0.15, lv.g) * 0.94;'),
-      G('      tc = mix(vec3(0.95, 0.97, 1.0), mix(texture2D(tCmap, vec2(lv.g, 0.875)).rgb, vec3(0.93, 0.86, 1.0), lv.a * 0.8), ra); a = cl + ra * (1.0 - cl); keep = 1.0;'),
+      G('      tc = mix(vec3(0.95, 0.97, 1.0), mix(texture2D(tCmap, vec2(lv.g, 0.875)).rgb, vec3(1.0, 0.624, 0.722), lv.a * 0.92), ra); a = cl + ra * (1.0 - cl); keep = 1.0;'),
       G('    } else { tc = texture2D(tCmap, vec2(lv.r, 0.625)).rgb; a = 0.82; }'),
       G('  } else if (uMode > 1.5) {'),
       G('    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;'),
