@@ -642,6 +642,8 @@ function arcadeGames4(K, A, games, places, kit) {
   if (typeof arcCampus === 'function') arcCampus().forEach(function (p) { places.push(p); });
   /* ---- the long list (world.js): a landmark in each of 150 capitals, and a second game at each university ---- */
   if (typeof arcWorld === 'function') arcWorld().forEach(function (p) { places.push(p); });
+  /* ---- the sights (sights.js): fifty places outside the capitals that many people travel to see ---- */
+  if (typeof arcSights === 'function') arcSights().forEach(function (p) { places.push(p); });
   if (typeof location !== 'undefined' && /[?&]lab=1/.test(location.search)) {      /* the lab: a test bench for each by Seoul City Hall (?lab=1); ?sym=tiger gives the two benches of the landmark games that symbol */
     const sy = (/[?&]sym=([a-z]+)/.exec(location.search) || [])[1];
     ['pond', 'duck', 'bike', 'pool', 'poker', 'maple', 'ramen', 'plus', 'times', 'orbit', 'quad', 'quadx', 'wall', 'climb'].forEach(function (g, i) {

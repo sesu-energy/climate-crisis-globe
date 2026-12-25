@@ -53,7 +53,7 @@ more = [h.strip().lower() for h in args.hosts.split(',') if h.strip()]
 if more:
     assert all(re.match(r'^[a-z0-9.-]+$', h) for h in more) and guard.count('const CCG_MORE = [];') == 1
     guard = guard.replace('const CCG_MORE = [];', 'const CCG_MORE = [' + ', '.join("'" + h + "'" for h in more) + '];')
-arcade = src('arcade.js') + '\n' + src('prizes.js') + '\n' + src('prizelist.js') + '\n' + src('campus.js') + '\n' + src('world.js') + '\n' + src('games4.js') + '\n' + src('games3.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map, their lists of places (campus.js, world.js) and the trophies (prizes.js, prizelist.js)
+arcade = src('arcade.js') + '\n' + src('prizes.js') + '\n' + src('prizelist.js') + '\n' + src('campus.js') + '\n' + src('world.js') + '\n' + src('sights.js') + '\n' + src('games4.js') + '\n' + src('games3.js') + '\n' + src('games2.js') + '\n' + src('games.js')    # the retro games played on the map, their lists of places (campus.js, world.js, sights.js) and the trophies (prizes.js, prizelist.js)
 if args.public:
     html = re.sub(r'<!--PUBLIC:(.*?):PUBLIC-->', lambda m: m.group(1), html, flags=re.S).replace('{{SITE_URL}}', args.site_url.rstrip('/') + '/')
     app = '\n'.join(l for l in app.split('\n') if '/*PRIVATE*/' not in l)

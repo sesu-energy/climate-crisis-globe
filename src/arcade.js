@@ -588,7 +588,7 @@ function createArcade(globe, O) {
     } else if (A.phase === 'fly') {
       const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
       K.dim(0.38);
-      const rows = [[A.game.title, '#ffe7b5', u + 2], [A.place.name, '#9fb6d4', u], [A.game.how, '#dfe9f7', small], ['STAGE ' + A.lv.k + ' OF ' + A.lv.n + (A.prog.s ? '   TOTAL ' + fmt(A.prog.s) : ''), '#ffd76a', small]];
+      const rows = [[A.game.title, '#ffe7b5', u + 2], [A.place.name, '#9fb6d4', u], [(A.game.hows && A.venue && A.game.hows[A.venue.skin]) || A.game.how, '#dfe9f7', small], ['STAGE ' + A.lv.k + ' OF ' + A.lv.n + (A.prog.s ? '   TOTAL ' + fmt(A.prog.s) : ''), '#ffd76a', small]];
       if (A.vs && A.vs.pid === A.place.id) rows.push(['BEAT @' + A.vs.n + ': ' + fmt(A.vs.s), '#ff9ecb', small]);   /* the link that led here carries a challenge */
       if (trip.n > 0) rows.push(['TRIP: ' + trip.n + (trip.n > 1 ? ' FLIGHTS' : ' FLIGHT') + '   ' + far(trip.km), '#7dff9b', small]);
       rows.push([A.readyT > 0.25 ? (blink ? (coarse ? 'TAP TO START' : 'PRESS SPACE') : ' ') : 'LOADING' + '...'.slice(0, 1 + Math.floor(A.t * 3) % 3), '#7fe0ff', u]);
