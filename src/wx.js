@@ -171,12 +171,14 @@ function wxQuakeRead(j, nowMs, minMag, hours) {
 /* the National Weather Service's warnings in force at a point of the United States: the severe and the extreme ones */
 function wxNwsPoint(lon, lat) { const la = Math.max(-90, Math.min(90, lat)).toFixed(2); let lo = +(((lon + 540) % 360 + 360) % 360 - 180).toFixed(2); if (lo >= 180) lo -= 360; return { lon: lo, lat: +la, key: la + ',' + lo.toFixed(2) }; }
 function wxNwsUrl(p) { return WX_NWS + '?status=actual&message_type=alert,update&point=' + p.lat.toFixed(2) + ',' + p.lon.toFixed(2); }
+function wxUntil(s) { const t = Date.parse(s || ''); return t === t ? t : null; }       /* when the event itself ends, if the service says: not when its message runs out */
 function wxNwsRead(j, nowMs, p) {
   const out = []; if (!j || !Array.isArray(j.features)) return out;
   j.features.forEach(function (f) {
     const q = f && f.properties; if (!q || (q.severity !== 'Extreme' && q.severity !== 'Severe') || q.status !== 'Actual') return;
     const t1 = Date.parse(q.ends || q.expires), t0 = Date.parse(q.onset || q.effective || q.sent); if (t1 === t1 && t1 < nowMs) return;
-    out.push({ id: 'nws-' + (q.id || f.id), src: 'NWS', kind: 'WX', what: String(q.event || 'Weather warning').slice(0, 60), level: q.severity === 'Extreme' ? 'red' : 'orange', title: String(q.headline || q.event || '').slice(0, 200), detail: String(q.areaDesc || '').slice(0, 120), where: '', lon: p.lon, lat: p.lat, t0: t0 === t0 ? t0 : nowMs, t1: t1 === t1 ? t1 : null, near: 0, url: 'https://www.weather.gov/', here: true });
+    out.push({ id: 'nws-' + (q.id || f.id), src: 'NWS', kind: 'WX', what: String(q.event || 'Weather warning').slice(0, 60), level: q.severity === 'Extreme' ? 'red' : 'orange', rated: q.severity === 'Extreme' ? 'extreme' : 'severe', title: String(q.headline || q.event || '').slice(0, 200), detail: String(q.areaDesc || '').slice(0, 120), where: '', lon: p.lon, lat: p.lat, t0: t0 === t0 ? t0 : nowMs, t1: t1 === t1 ? t1 : null, until: wxUntil(q.ends), near: 0,
+      url: 'https://forecast.weather.gov/MapClick.php?lat=' + p.lat.toFixed(2) + '&lon=' + p.lon.toFixed(2), here: true });           /* the service's own page for the point: the full text of the warning is there */
   });
   return out;
 }
@@ -219,7 +221,7 @@ const WX_CSS = '#wx{position:absolute;left:50%;top:6px;transform:translateX(-50%
   '#wx-pill .w-sep{width:1px;align-self:stretch;background:var(--rule);margin:1px 0} #wx-pill .w-wait{color:var(--muted)}' +
   '#wx-pill .w-al{display:inline-flex;align-items:center;gap:4px;font:600 11px var(--f-cond);letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px 2px 6px;background:rgba(241,138,89,.18);color:#ffb38f;border:1px solid rgba(241,138,89,.55)}' +
   '#wx-pill .w-al.red{background:rgba(220,60,61,.22);color:#ff9c9c;border-color:rgba(220,60,61,.7)} #wx-pill .w-al svg{width:12px;height:12px;color:inherit}' +
-  '#wx-more{margin:6px auto 0;width:min(336px,100%);background:rgba(6,10,16,.93);border:1px solid var(--rule);border-radius:12px;padding:10px 12px 9px;box-shadow:0 8px 28px rgba(0,0,0,.5);white-space:normal}' +
+  '#wx-more{margin:6px auto 0;width:min(336px,100%);max-height:calc(100vh - 190px);overflow-y:auto;overscroll-behavior:contain;background:rgba(6,10,16,.93);border:1px solid var(--rule);border-radius:12px;padding:10px 12px 9px;box-shadow:0 8px 28px rgba(0,0,0,.5);white-space:normal}' +
   '#wx-more[hidden]{display:none} #wx-more h4{margin:0 0 2px;font:600 15px var(--f-sans)} #wx-more .big{font:500 26px/1.1 var(--f-mono)} #wx-more .big small{font:12.5px var(--f-sans);color:var(--muted);margin-left:8px}' +
   '#wx-more dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 6px} #wx-more dt{color:var(--muted)} #wx-more dd{margin:0;font-family:var(--f-mono);font-size:12px}' +
   '#wx-more .src,#wx-more .fine{color:var(--muted);font-size:11px;margin:5px 0 0} #wx-more a,#wx-pop a{color:#bfe3ff;text-underline-offset:2px}' +
@@ -369,10 +371,14 @@ function createWeather(o) {
     marks.forEach(function (m, id) { if (!keep[id]) { m.el.remove(); marks.delete(id); } });
   }
   function alertBody(a, into) {
-    into.appendChild(el('div', 'k', a.what + ' · ' + (a.level === 'red' ? 'red alert' : a.level === 'orange' ? 'orange alert' : 'strong earthquake')));
+    /* the level is given in the service's own terms: GDACS and the USGS speak of orange and red alerts, the National Weather Service rates a warning severe or extreme */
+    into.appendChild(el('div', 'k', a.what + ' · ' + (a.src === 'NWS' ? 'rated ' + (a.rated || 'severe') : a.level === 'red' ? 'red alert' : a.level === 'orange' ? 'orange alert' : 'strong earthquake')));
     into.appendChild(el('b', null, a.title)); if (a.detail) into.appendChild(el('p', null, a.detail));
-    const z = wxZone(a.lat, a.lon, lookup()), c = wxClock(a.t0, z, h12), p = el('p', 'fine'); p.append((a.kind === 'DR' || a.kind === 'FL' || a.kind === 'TC' ? 'Since ' : '') + c.day + ' ' + c.date + ', ' + c.time + ' ' + c.off + (a.t1 && a.kind !== 'EQ' && a.src === 'GDACS' ? ' · last update ' + wxAgo(a.t1, now()) : a.kind === 'EQ' ? ' · ' + wxAgo(a.t0, now()) : '')); into.appendChild(p);
-    const s = el('p', 'fine'); s.append('Source: ', link(a.src === 'USGS' ? 'U.S. Geological Survey' : a.src === 'NWS' ? 'U.S. National Weather Service' : 'GDACS (United Nations and European Commission)', a.url)); if (a.with && a.also) s.append(' and ', link(a.with, a.also)); else if (a.with) s.append(' and ' + a.with); s.append('. An automatic notice, not a warning for the public: follow your national authorities.'); into.appendChild(s);
+    const z = wxZone(a.lat, a.lon, lookup()), c = wxClock(a.t0, z, h12), p = el('p', 'fine');
+    if (a.src === 'NWS') { const u = a.until ? wxClock(a.until, z, h12) : null; p.append((a.t0 > now() ? 'Begins ' : 'In force since ') + c.day + ' ' + c.date + ', ' + c.time + (u ? ' · until ' + u.day + ' ' + u.date + ', ' + u.time : '') + ' ' + c.off); }
+    else p.append((a.kind === 'DR' || a.kind === 'FL' || a.kind === 'TC' ? 'Since ' : '') + c.day + ' ' + c.date + ', ' + c.time + ' ' + c.off + (a.t1 && a.kind !== 'EQ' && a.src === 'GDACS' ? ' · last update ' + wxAgo(a.t1, now()) : a.kind === 'EQ' ? ' · ' + wxAgo(a.t0, now()) : ''));
+    into.appendChild(p);
+    const s = el('p', 'fine'); s.append('Source: ', link(a.src === 'USGS' ? 'U.S. Geological Survey' : a.src === 'NWS' ? 'U.S. National Weather Service' : 'GDACS (United Nations and European Commission)', a.url)); if (a.with && a.also) s.append(' and ', link(a.with, a.also)); else if (a.with) s.append(' and ' + a.with); s.append(a.src === 'NWS' ? '. This repeats the heading of an official warning: its full text and its area are at the service. Follow your local authorities.' : '. An automatic notice, not a warning for the public: follow your national authorities.'); into.appendChild(s);
   }
   function showPop(a, at) {
     askTz(); pop.textContent = ''; pop.className = a.level; alertBody(a, pop); pop.hidden = false; st.pop = a.id;
