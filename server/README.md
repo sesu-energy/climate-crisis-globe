@@ -15,6 +15,8 @@ their boards.
 | `GET /b/<place>` | the fifty best lines of a place, kept at Cloudflare's edge for a minute |
 | `POST /b/<place>` | a player's line `{ n, s, g, m, key }`; written only when it is better than the line kept under that name (or carries new words), and only when it would stand among the fifty best |
 | `DELETE /b/<place>/<name>` | with the header `x-admin: <ADMIN_KEY>`: takes a line off a board |
+| `POST /own` | with the header `x-admin: <ADMIN_KEY>` and `{ key }`: names the browser that has this key as one of SESU's own (twenty at most) |
+| `DELETE /own` | with the header `x-admin: <ADMIN_KEY>`: forgets every browser named so |
 | `GET /wx?lat=..&lon=..` | the weather of a point for the hours about now, from MET Norway's Locationforecast; one question a point of the 0.05° grid, the answer kept at Cloudflare's edge until MET Norway's own `Expires` (a minute at least, an hour at most) |
 
 The relay of the weather is there for MET Norway's sake and for the visitors'. MET Norway's terms ask a site with more than a few
@@ -32,14 +34,36 @@ better than the last one sent, and when it could stand among the fifty best. On 
 Worker requests a day; D1 with 5 million rows read and 100,000 rows written a day) a write costs two rows, so the free plan
 carries some tens of thousands of new lines a day.
 
+## SESU's own name
+
+The page gives [@sesuai0918](https://www.instagram.com/sesuai0918/) as SESU's account, so a line under that name on a board
+would read as SESU's word. The service therefore writes that name only for the browsers the keeper has named as SESU's own,
+and answers everybody else `409 { "error": "reserved" }` before anything is written or counted. The same holds for every
+name that reads like it or holds it: the name is compared in small letters, without dots, lines and other marks, with the
+letters of other alphabets that look like the Latin ones turned into those, with `o` read as `0` and `i` and `l` read as `1`
+(`alike` and `reserved` in `worker.js`; `OWN_NAMES` is the list of names kept, one at present). So `SESUAI0918`,
+`sesu.ai_0918`, `sesuaiO9l8` and `real_sesuai0918` are refused, and `sesu`, `sesuai` and `sesuai0919` are names like any other.
+
+The keeper names a browser in the keeper's view of the page (`?keeper=1`): type the `ADMIN_KEY`, press "LET THIS BROWSER
+WRITE AS @sesuai0918". The page sends the arcade's own key of that browser with the `ADMIN_KEY`; the service keeps a hash of
+the browser's key in the table `owners`, which it makes itself the first time, and the browser remembers that it was named.
+From then on that browser writes under the name like under any other, on every board, and so does every other browser named:
+the name belongs to SESU, not to the browser that wrote it first. "FORGET EVERY BROWSER" in the same view empties the list
+(for a browser that is lost or given away); lines already written stay until they are taken off. A browser whose data is
+cleared has a new key and must be named again.
+
+What this does not do: it does not prove to a visitor that a line under @sesuai0918 is SESU's (the board shows no mark), it
+does not look at names already on the boards, and a look-alike that the comparison does not know (a letter of yet another
+alphabet, `v` for `u`) still passes. The keeper's view lists every line and takes off what should not stand.
+
 ## What it cannot do
 
 - The page reckons a score itself, so a board cannot be made proof against a player who alters the page. The service refuses
   what is plainly impossible (more than a ladder can bring by that stage), what is rude (a short list of words, and any the
   keeper adds in `BLOCK`), and what comes too fast (200 writes a day from one address).
 - A name on a board belongs to the browser that wrote it first: the browser keeps a random key and the service a hash of it.
-  Nobody checks that an Instagram name is the player's own, and a player who clears the browser's data cannot write under the
-  old name on the boards where it stands.
+  Nobody checks that an Instagram name is the player's own (one name is kept for SESU, see above), and a player who clears the
+  browser's data cannot write under the old name on the boards where it stands.
 - No address of a visitor is kept. The daily count of writes is held under a hash, salted once the keeper has set `SALT`, and
   deleted after two days.
 

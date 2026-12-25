@@ -5,7 +5,7 @@ const { DatabaseSync } = require('node:sqlite'), fs = require('fs'), vm = requir
 let bad = 0; function ok(c, m) { if (!c) { bad++; console.log('FAIL', m); } }
 const ctx = vm.createContext({ URL: URL, Promise: Promise, Math: Math, Date: Date, String: String, Array: Array, encodeURIComponent: encodeURIComponent, setTimeout: setTimeout });
 const G = vm.runInContext(fs.readFileSync(__dirname + '/../src/guard.js', 'utf8') + ';({ ccgAway, ccgAtHome, ccgKin, CCG_HOME, CCG_MORE })', ctx);
-const K = vm.runInContext(fs.readFileSync(__dirname + '/../src/keeper.js', 'utf8').split('function createKeeper')[0] + ';({ kpWhen, kpSort, kpMatch, kpScan, kpRemove, kpAll, kpKey, KP_NOBODY })', ctx);
+const K = vm.runInContext(fs.readFileSync(__dirname + '/../src/keeper.js', 'utf8').split('function createKeeper')[0] + ';({ kpWhen, kpSort, kpMatch, kpScan, kpRemove, kpAll, kpOwn, kpKey, KP_NOBODY })', ctx);
 
 /* ---- where the page may start ---- */
 const L = function (h, p) { return { hostname: h, protocol: p || 'https:' }; }, H = L('climate.sesu.ai');
@@ -57,6 +57,25 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper' }, SITE = 'https:
   const pre = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: SITE, 'access-control-request-method': 'DELETE', 'access-control-request-headers': 'x-admin' } }), env, null);
   const pre2 = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: 'https://elsewhere.example', 'access-control-request-method': 'DELETE' } }), env, null);
   ok(pre.status === 204 && pre.headers.get('access-control-allow-origin') === SITE && /DELETE/.test(pre.headers.get('access-control-allow-methods')) && /x-admin/.test(pre.headers.get('access-control-allow-headers')) && !pre2.headers.get('access-control-allow-origin'), 'a browser at the site is let through to ask for a removal; a browser on another site is not');
+  /* ---- SESU's own name on the boards: the page and the service know it alike, and the keeper's view names a browser as SESU's with the key ---- */
+  { const P = vm.runInContext(fs.readFileSync(__dirname + '/../src/arcade.js', 'utf8').split('function createArcade')[0] + ';({ ARC_SESU, arcAlike, arcOwnName, arcName, arcStore })', vm.createContext({ Math: Math }));
+    const names = ['sesuai0918', 'SESUAI0918', '@sesuai0918', 'sesu.ai_0918', 'sesuaiO9l8', 'sesuaI0918', 'real_sesuai0918', 'sesuai0918.official', '\uff53\uff45\uff53\uff55\uff41\uff49\uff10\uff19\uff11\uff18', '\u0455\u0435\u0455u\u0430\u04560918', '\uc138\uc218sesuai0918', 'sesu', 'sesuai', 'sesu.ai', 'sesuai0919', 'player.one', '\ud558\ub298', 'Oil.Lil_10', '', null];
+    const kept = names.filter(function (n) { return W.reserved(W.cleanName(n)); });
+    ok(names.every(function (n) { return P.arcAlike(n) === W.alike(n) && P.arcOwnName(P.arcName(n)) === W.reserved(W.cleanName(n)); }) && kept.length === 11 && P.arcOwnName(P.ARC_SESU) && W.reserved(P.ARC_SESU),
+      'the page and the board service read ' + names.length + ' names alike, and both keep the ' + kept.length + ' of them that read as @' + P.ARC_SESU);
+    const mine = 'f'.repeat(32), other = 'a'.repeat(32), told = async function (r) { return r.status + ' ' + ((await r.json()).error || 'ok'); };
+    ok(await K.kpOwn(API, 'a-guess', mine, F, false) === 'key' && await K.kpOwn(API, 'a-guess', '', F, true) === 'key' && await told(await post('x-us-sphere', P.ARC_SESU, 800, 2, '', mine)) === '409 reserved', 'a wrong key names no browser, and the browser stays shut out of SESU\'s name');
+    let o = await K.kpOwn(API, 'open-sesame', mine, F, false); const w1 = await told(await post('x-us-sphere', P.ARC_SESU, 800, 2, 'from SESU', mine)), w2 = await told(await post('x-us-sphere', P.ARC_SESU, 900, 2, '', other));
+    ok(o && o.n === 1 && w1 === '200 ok' && w2 === '409 reserved' && (await K.kpScan(API, places.slice(0, 1), F)).rows.some(function (q) { return q.n === P.ARC_SESU && q.m === 'from SESU'; }), 'with the right key the view names this browser: it writes under @' + P.ARC_SESU + ', and another browser does not');
+    o = await K.kpOwn(API, 'open-sesame', '', F, true); ok(o && o.removed === 1 && await told(await post('x-us-sphere', P.ARC_SESU, 9000, 3, '', mine)) === '409 reserved', 'the view forgets every named browser, and the name is shut to this one again');
+    ok(await K.kpOwn(API, 'open-sesame', mine, function () { return Promise.resolve(new Response('{"error":"no such board"}', { status: 404 })); }, false) === 'old' && await K.kpOwn(API, 'open-sesame', mine, function () { return Promise.resolve(new Response('{"error":"full"}', { status: 409 })); }, false) === 'full' && await K.kpOwn(API, 'open-sesame', mine, function () { return Promise.reject(new Error('offline')); }, false) === 'fail',
+      'a board service of before, a full list and no answer are each told apart');
+    ok(P.arcStore({ name: 'a', own: true }).own === true && !('own' in P.arcStore({ name: 'a', own: 'yes' })) && !('own' in P.arcStore({ name: 'a' })), 'a browser remembers that the keeper named it, and takes nothing else for it');
+    const page = fs.readFileSync(__dirname + '/../src/index.html', 'utf8'), arc = fs.readFileSync(__dirname + '/../src/arcade.js', 'utf8'), kp = fs.readFileSync(__dirname + '/../src/keeper.js', 'utf8');
+    ok(/One name is kept: @sesuai0918 is SESU’s/.test(page) && /if \(arcOwnName\(n\) && !store\.own\) \{ A\.kept = n; return false; \}/.test(arc) && /error === 'reserved'/.test(arc) && /kpOwn\(API, k, own\.key\(\), F, false\)/.test(kp) && !/localStorage|sessionStorage|document\.cookie/.test(kp),
+      'the page says that the name is kept; the arcade does not take it from a browser that is not SESU\'s and knows the service\'s refusal; the keeper\'s view sends the key to the board service and stores it nowhere');
+    await K.kpRemove(API, 'x-us-sphere', P.ARC_SESU, 'open-sesame', F); }
+
   /* ---- the place of the device: asked for at one spot of the code, kept nowhere, and in blocks the build can leave out of the live page (its owner said yes on 25 December 2026, so it does not) ---- */
   const S = function (f) { return fs.readFileSync(__dirname + '/../' + f, 'utf8'); }, pageSrc = S('src/index.html'), appSrc = S('src/app.js'), buildSrc = S('build.py');
   const all = fs.readdirSync(__dirname + '/../src').filter(function (f) { return /\.js$/.test(f); }).map(function (f) { return S('src/' + f); }).join('\n');

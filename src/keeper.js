@@ -4,7 +4,8 @@
    board service takes a line off for whoever sends its ADMIN_KEY (server/README.md). This view reads the board of every place of the arcade,
    as any visitor's page may, lists the lines, newest first, and takes off the ones the keeper chooses. The key is typed by the keeper into
    the box, stays there for as long as the page is open, is stored nowhere, and is sent to the board service alone. Without the right key the
-   view can read, and can change nothing. */
+   view can read, and can change nothing.
+   The view also names this browser as one of SESU's own, with the same key: the board service writes SESU's name (@sesuai0918) for named browsers alone. */
 function kpWhen(t) { if (!(t > 0)) return ''; const d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
 function kpSort(rows) { return rows.slice().sort(function (a, b) { return b.t - a.t || (a.pid < b.pid ? -1 : a.pid > b.pid ? 1 : 0) || b.s - a.s; }); }      /* newest first */
 function kpMatch(r, q) { q = String(q == null ? '' : q).trim().toLowerCase(); return !q || (r.n + '\n' + r.m + '\n' + r.place + '\n' + r.pid).toLowerCase().indexOf(q) >= 0; }
@@ -38,6 +39,15 @@ function kpAll(api, key, fetcher, names) {
       return { rows: kpSort(j.lines.map(function (e) { const pid = String(e.p); return { pid: pid, place: (names && names[pid]) || 'A place found on the map (' + pid + ')', n: String(e.n), s: Math.round(+e.s) || 0, g: Math.round(+e.g) || 0, m: String(e.m == null ? '' : e.m), t: +e.t || 0 }; })) };
     }, function () { return null; });
   }, function () { return null; });
+}
+/* SESU's own name on the boards (@sesuai0918) is written only for the browsers the keeper has named. This names the browser that has the key `mine`
+   (the arcade's own key of this browser), or, with forget, forgets every browser named. Resolves with { n } (so many browsers are named now) or
+   { removed }, or with 'key' (the key was not accepted), 'full' (twenty are named already), 'old' (the service does not keep names yet) or 'fail' */
+function kpOwn(api, key, mine, fetcher, forget) {
+  return Promise.resolve().then(function () { return fetcher(api + '/own', forget ? { method: 'DELETE', headers: { 'x-admin': String(key) } } : { method: 'POST', headers: { 'x-admin': String(key) }, body: JSON.stringify({ key: String(mine) }) }); }).then(function (r) {
+    if (r.status === 403) return 'key'; if (r.status === 404 || r.status === 405) return 'old'; if (r.status === 409) return 'full'; if (!r.ok) return 'fail';
+    return r.json().then(function (j) { return forget ? { removed: Math.round(+(j && j.removed)) || 0 } : { n: Math.round(+(j && j.n)) || 0 }; }, function () { return 'fail'; });
+  }, function () { return 'fail'; });
 }
 function kpKey(v) { const k = String(v == null ? '' : v).trim(); return /^[\x21-\x7e]+$/.test(k) ? k : ''; }   /* the key as a header can carry it: no spaces, no letters beyond ASCII; '' if it cannot */
 const KP_NOBODY = 'keeper check!';                        /* a name no line can carry (a space, a mark): asking to take it off tries the key and takes nothing off */
@@ -95,6 +105,25 @@ function createKeeper(O) {
     if (S.busy) return; if (!kpKey(key.value)) { say.textContent = nokey(); key.focus(); return; } if (!places.length) return; S.busy = true; say.textContent = 'Asking the board service…';
     kpRemove(API, places[0].id, KP_NOBODY, kpKey(key.value), F).then(function (res) { S.busy = false; say.textContent = res === 'none' || res === 'gone' ? 'The key is right. Nothing was taken off.' : res === 'key' ? 'The key was not accepted.' : 'The board service did not answer.'; });
   });
+  if (O.own && API) {                                     /* SESU's own name: this browser is named as one of SESU's, or every named browser is forgotten */
+    const own = O.own, tell = E('p'), row = E('div', 'kp-bar'), bOwn = E('button', null, 'LET THIS BROWSER WRITE AS @' + own.name), bNone = E('button', 'kp-q', 'FORGET EVERY BROWSER');
+    const state = function () { tell.textContent = 'The board service writes the name @' + own.name + ', and any name that reads like it, only for the browsers named here with the key. ' + (own.has() ? 'This browser is named: set @' + own.name + ' as your name in the arcade, and what you play here is written under it.' : 'This browser is not named.'); };
+    bOwn.addEventListener('click', function () {
+      if (S.busy) return; const k = kpKey(key.value); if (!k) { say.textContent = nokey(); key.focus(); return; } S.busy = true; say.textContent = 'Asking the board service…';
+      kpOwn(API, k, own.key(), F, false).then(function (res) { S.busy = false;
+        if (res && res.n != null) { own.set(true); say.textContent = 'This browser now writes as @' + own.name + '. ' + res.n + (res.n === 1 ? ' browser is' : ' browsers are') + ' named.'; }
+        else say.textContent = res === 'key' ? 'The key was not accepted. No browser was named.' : res === 'full' ? 'Twenty browsers are named already: forget them all, then name the ones in use.' : res === 'old' ? 'The board service does not keep names yet.' : 'The board service did not answer.';
+        state(); });
+    });
+    sure(bNone, 'FORGET EVERY BROWSER', function () {
+      S.busy = true; say.textContent = 'Asking the board service…';
+      kpOwn(API, kpKey(key.value), '', F, true).then(function (res) { S.busy = false;
+        if (res && res.removed != null) { own.set(false); say.textContent = res.removed + (res.removed === 1 ? ' browser' : ' browsers') + ' forgotten. Nobody writes as @' + own.name + ' until a browser is named again.'; }
+        else say.textContent = res === 'key' ? 'The key was not accepted. Nothing was changed.' : res === 'old' ? 'The board service does not keep names yet.' : 'The board service did not answer.';
+        state(); });
+    });
+    row.appendChild(bOwn); row.appendChild(bNone); state(); box.insertBefore(tell, say); box.insertBefore(row, say);
+  }
   x.addEventListener('click', function () { box.remove(); });
   (O.host || document.body).appendChild(box);
   return { el: box, read: read, state: S };
