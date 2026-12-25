@@ -169,6 +169,7 @@ function wxQuakeRead(j, nowMs, minMag, hours) {
   return out;
 }
 /* the National Weather Service's warnings in force at a point of the United States: the severe and the extreme ones */
+function wxNwsPoint(lon, lat) { const la = Math.max(-90, Math.min(90, lat)).toFixed(2); let lo = +(((lon + 540) % 360 + 360) % 360 - 180).toFixed(2); if (lo >= 180) lo -= 360; return { lon: lo, lat: +la, key: la + ',' + lo.toFixed(2) }; }
 function wxNwsUrl(p) { return WX_NWS + '?status=actual&message_type=alert,update&point=' + p.lat.toFixed(2) + ',' + p.lon.toFixed(2); }
 function wxNwsRead(j, nowMs, p) {
   const out = []; if (!j || !Array.isArray(j.features)) return out;
@@ -261,7 +262,7 @@ function wxIcon(sky) {
 function createWeather(o) {
   const G = o.globe, now = o.now || function () { return Date.now(); }, ALT = 2000, pr = { x: 0, y: 0, visible: false }, pn = { x: 0, y: 0, visible: false };
   const st = { key: null, p: null, name: null, named: false, since: 0, show: false, open: false, wx: null, state: 'off', zone: undefined, tzAsked: false, tick: 0, clockAt: 0, north: 0,
-    cache: new Map(), metLog: [], metDown: 0, metLast: 0, asking: null, alerts: [], here: [], nwsKey: null, nws: [], alertAt: 0, alertFail: [], alertTimer: 0, pop: null,
+    cache: new Map(), metLog: [], metDown: 0, metLast: 0, asking: null, alerts: [], here: [], nwsKey: null, nwsWait: null, nwsSince: 0, nwsLast: 0, nwsLog: [], nwsAt: null, nws: [], alertAt: 0, alertFail: [], alertTimer: 0, pop: null,
     runs: {}, wind: null, pic: null, picWant: false, born: now(), tickAt: 0, unit: { t: 'C', w: 'ms' }, stopped: false, sig: '' };
   try { const us = /^en-US$/i.test(navigator.language || ''); if (us) st.unit = { t: 'F', w: 'mph' }; const sv = JSON.parse(localStorage.getItem('ccg.wx.units') || 'null'); if (sv && /^[CF]$/.test(sv.t) && /^(ms|kmh|mph)$/.test(sv.w)) st.unit = { t: sv.t, w: sv.w }; } catch (e) { /* the units stay as they are */ }
   let h12 = false; try { h12 = !!new Intl.DateTimeFormat(navigator.language || 'en-GB', { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { h12 = false; }
@@ -343,10 +344,20 @@ function createWeather(o) {
       .then(function (ls) { st.alertFail = fail; if (ls[0] || ls[1]) { st.alerts = wxMerge([ls[1] || st.alerts.filter(function (a) { return a.src === 'USGS'; }), ls[0] || st.alerts.filter(function (a) { return a.src === 'GDACS'; })]); markAlerts(); } st.sig = ''; });
   }
   const US_ZONE = /^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Juneau|Sitka|Nome|Yakutat|Metlakatla|Adak|Menominee|Indiana\/|Kentucky\/|North_Dakota\/|Puerto_Rico)|Pacific\/(Honolulu|Guam|Pago_Pago))/;
-  function askNws(p) {
-    if (st.nwsKey === p.key || !st.zone || !US_ZONE.test(st.zone)) { if (st.zone && !US_ZONE.test(st.zone) && st.nws.length) { st.nws = []; st.sig = ''; } return; }
-    st.nwsKey = p.key; st.nws = [];
-    get(wxNwsUrl(p), 'json', null, 12000).then(function (r) { if (st.nwsKey === p.key) { st.nws = wxNwsRead(r.body, now(), p); st.sig = ''; } }, function () { /* no warnings shown is all that follows */ });
+  /* the United States only: the warnings in force at the very point in view. A warning can cover a few kilometres, so the point asked is the one in view to a
+     hundredth of a degree and not the coarser point of the weather; it is asked once the view has rested there, never more often than every two and a half
+     seconds, and a list is dropped as soon as the view is five kilometres from the point it was given for */
+  function askNws(lon, lat) {
+    if (!st.zone || !US_ZONE.test(st.zone)) { if (st.nws.length) { st.nws = []; st.sig = ''; } st.nwsKey = st.nwsWait = null; return; }
+    const q = wxNwsPoint(lon, lat), t = now();
+    if (st.nws.length && st.nwsAt && wxKm(st.nwsAt.lon, st.nwsAt.lat, q.lon, q.lat) > 5) { st.nws = []; st.sig = ''; }
+    if (q.key === st.nwsKey) return;
+    if (q.key !== st.nwsWait) { st.nwsWait = q.key; st.nwsSince = t; return; }
+    st.nwsLog = st.nwsLog.filter(function (x) { return t - x < 600000; });
+    if (t - st.nwsSince < 700 || t - st.nwsLast < 2500 || st.nwsLog.length >= 40) return;
+    st.nwsKey = q.key; st.nwsLast = t; st.nwsLog.push(t);
+    get(wxNwsUrl(q), 'json', null, 12000).then(function (r) { if (st.nwsKey === q.key) { st.nws = wxNwsRead(r.body, now(), q); st.nwsAt = q; st.sig = ''; } },
+      function () { if (st.nwsKey === q.key && st.nws.length) { st.nws = []; st.sig = ''; } /* no answer: no warning is shown, and none is made up */ });
   }
   const marks = new Map();
   function markAlerts() {
@@ -437,7 +448,8 @@ function createWeather(o) {
       if (p.key !== st.key) { st.key = p.key; st.p = p; st.since = t; st.name = null; st.named = false; st.zone = undefined; st.sig = ''; askTz(); }
       if (st.zone === undefined) { const lk = lookup(); if (lk) st.zone = wxZone(p.lat, p.lon, lk); }
       if (!st.named && o.nameOf) { const n = o.nameOf(p.lon, p.lat); if (n !== undefined) { st.name = n; st.named = true; st.sig = ''; } }
-      if (t - st.since >= 700) { ask(p); if (st.zone) askNws(p); }
+      if (t - st.since >= 700) ask(p);
+      if (st.zone) askNws(v.lon, v.lat);
       G.project(p.lon, p.lat, pr); G.project(p.lon, Math.min(89.9, p.lat + 0.02), pn); if (pr.visible && pn.visible) st.north = Math.atan2(pn.x - pr.x, -(pn.y - pr.y)) / WX_D;
       paint();
     },

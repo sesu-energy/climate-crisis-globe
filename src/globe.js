@@ -893,19 +893,25 @@ function createGlobe(canvas, A, stageEl) {
   }
 
   const camV = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
+  const pk3 = new THREE.Vector3();
   function pick(cx, cy) {
     const r = canvas.getBoundingClientRect(); const nx = ((cx - r.left) / r.width) * 2 - 1, ny = -((cy - r.top) / r.height) * 2 + 1;
     o3.copy(camera.position); d3.set(nx, ny, 0.5).unproject(camera).sub(o3).normalize();
-    const b = o3.dot(d3), c = o3.dot(o3) - 1, disc = b * b - c; if (disc < 0) return null;
-    const t = -b - Math.sqrt(disc); if (t < 0) return null;
-    const p = o3.clone().addScaledVector(d3, t);
-    return { lon: Math.atan2(-p.z, p.x) / DEG, lat: Math.asin(Math.max(-1, Math.min(1, p.y))) / DEG };
+    const b = o3.dot(d3); let R = 1, lon = 0, lat = 0;
+    for (let k = 0; k < 3; k++) {                   /* where the relief is drawn, the point is where the line of sight meets the raised ground: found in a few steps */
+      const c = o3.dot(o3) - R * R, disc = b * b - c; if (disc < 0) return k ? { lon: lon, lat: lat } : null;
+      const t = -b - Math.sqrt(disc); if (t < 0) return k ? { lon: lon, lat: lat } : null;
+      const p = pk3.copy(o3).addScaledVector(d3, t); lon = Math.atan2(-p.z, p.x) / DEG; lat = Math.asin(Math.max(-1, Math.min(1, p.y / R))) / DEG;
+      if (!(relK > 0)) break; R = 1 + lift(lon, lat);
+    }
+    return { lon: lon, lat: lat };
   }
   const pv = new THREE.Vector3();
   function project(lon, lat, out) {
-    const lift = 1 + 0.012 * Math.max(0.04, Math.min(1, view.range / 3));
-    ll2v(lon, lat, lift, pv); const cl = camera.position.length(), pc = pv.dot(camera.position), pp = lift * lift;
-    const vis = pc > pp + 0.22 * (lift * cl - pp);
+    /* a marker floats a little above the globe from far away; near the ground it stands on the ground itself, relief included, so that it marks the right spot on a city map */
+    const up = 1 + 0.012 * Math.max(0.04, Math.min(1, view.range / 3)) * smooth(0.002, 0.02, view.range) + lift(lon, lat);
+    ll2v(lon, lat, up, pv); const cl = camera.position.length(), pc = pv.dot(camera.position), pp = up * up;
+    const vis = pc > pp + 0.22 * (up * cl - pp);
     pv.project(camera); out.x = (pv.x * 0.5 + 0.5) * width; out.y = (-pv.y * 0.5 + 0.5) * height; out.visible = vis && pv.z < 1; return out;
   }
 

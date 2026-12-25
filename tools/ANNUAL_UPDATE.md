@@ -26,15 +26,17 @@ Check every figure against its primary source and note the URL for the commit me
 ## 3. Build and check
 
 1. `python3 -I build.py --public --out docs --site-url https://climate.sesu.ai/`, then the preview page from the same source: `python3 -I build.py --public --preview --out docs/next`. Both carry the address of the arcade's board service by themselves (`BOARDS` in `build.py`); do not pass `--api none`, or the live boards go back into each browser. In the same way both carry the site tag of Cloudflare Web Analytics (`COUNT`), so do not pass `--analytics none`; and the live build writes `docs/robots.txt` from `src/robots.txt`. Work on `main`, where the source of the live page is.
-2. All ten tests: `node tests/test_engine.js`, `test_levers.js`, `test_places.js`, `test_tiles.js`, `test_streets.js`, `test_arcade.js`, `test_server.js`, `test_facts.js`, `test_search.js` and `test_guard.js`. The first three test the model, so they must print the same numbers as before the update.
+2. All twelve tests: `node tests/test_engine.js`, `test_levers.js`, `test_places.js`, `test_tiles.js`, `test_streets.js`, `test_arcade.js`, `test_server.js`, `test_facts.js`, `test_search.js`, `test_guard.js`, `test_weather.js` and `test_relief.js`. The first three test the model, so they must print the same numbers as before the update.
 3. Serve `docs/` locally (`python3 -m http.server 8765 --bind 127.0.0.1`) and open it in a headless browser, once plain and once with `?place=TV`. Check that:
    - the year shows the new `TODAY`, and the Today button returns to it;
    - the observed line under the warming gauge, the CO₂ note and the sea-ice note show the new figures;
    - Readouts shows the 1.5 °C year with the IGCC estimate;
    - the Tuvalu card reads correctly;
-   - the page logs no errors other than failed requests to gibs.earthdata.nasa.gov. The satellite tiles stream from NASA GIBS, which a sandbox often cannot reach; the page then shows its bundled Blue Marble, and that is expected. The street map (tiles.openfreemap.org) only loads when the view goes below the imagery, which this check does not do.
+   - the page logs no errors other than failed requests to the outside services: gibs.earthdata.nasa.gov and tiles.mapterhorn.com (imagery and terrain), and, a few seconds after the page opens, noaa-gfs-bdp-pds.s3.amazonaws.com, www.gdacs.org and earthquake.usgs.gov (winds of now and signals of disaster; api.met.no and api.weather.gov only once the view is below 2,000 km). A sandbox often cannot reach them; the page then shows its bundled Blue Marble, the winds of 31 January 2014 and no signals, and that is expected. `?weather=off` keeps the weather requests out of a check. The street map (tiles.openfreemap.org) only loads when the view goes below the imagery, which this check does not do.
 
    three.js loads from cdnjs. If the sandbox cannot reach it, serve the same release locally for the check, or check the 2D fallback.
+
+The weather, the signals and the relief need no yearly step: they are read live. Once a year it is worth opening each of these and reading whether its terms or its address changed: the terms of MET Norway's API (https://api.met.no/doc/TermsOfService), Mapterhorn's list of sources (https://mapterhorn.com/attribution), and whether `docs/data/tz.js` (tz-lookup, the time zone of a point) has a newer release with redrawn boundaries.
 
 ## 4. Publish
 

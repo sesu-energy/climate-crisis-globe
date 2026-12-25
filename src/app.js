@@ -79,7 +79,7 @@ const SOURCES = [
   ['U.S. Geological Survey, Earthquake Hazards Program: earthquakes of magnitude 6 and more', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php'],
   ['U.S. National Weather Service: severe and extreme warnings in force, for places in the United States', 'https://www.weather.gov/documentation/services-web-api'],
   ['Time zones of places: tz-lookup by PhotoStructure (CC0), made from timezone-boundary-builder, which is built on OpenStreetMap data (ODbL)', 'https://github.com/photostructure/tz-lookup'],
-  ['Copernicus Sentinel-2 cloud-free mosaic at 10 m and terrain heights (Copernicus GLO-30 and national surveys), as tiles by Mapterhorn: the photograph from about 600 km down, and the relief of the ground. Contains modified Copernicus Sentinel data; the sources and their licences are listed by Mapterhorn', 'https://mapterhorn.com/attribution'],
+  ['Copernicus Sentinel-2 cloud-free mosaic at 10 m and terrain heights, as tiles by Mapterhorn: the photograph from about 600 km down, and the relief of the ground. Contains modified Copernicus Sentinel data. The heights are Copernicus GLO-30 (DLR and Airbus, provided under Copernicus by the European Union and ESA) and, where finer, open national surveys (among them the USGS, swisstopo and the Geospatial Information Authority of Japan); in Switzerland the photograph is SWISSIMAGE of swisstopo. Mapterhorn lists every source and its licence', 'https://mapterhorn.com/attribution'],
   ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
   ['three.js r187 (MIT licence), loaded from cdnjs', 'https://threejs.org/'],
 ];
@@ -688,15 +688,17 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     else if (s2) t = 'Sentinel-2';
     else if (im.src && im.src.sparse) t = map ? 'Landsat, about 2000' : 'Landsat (Global WELD, about 2000), 30 m';
     else t = im.src.label + (im.level >= 6 ? ', ' + im.src.res : '');
-    const key = (map ? 'map|' : '') + t + (globe.relief && globe.relief().on ? '|relief' : ''), box = $('imgcred');
+    /* inside Switzerland the tiles are made from the photographs of swisstopo, which are credited by name (the box is a little wider than the country) */
+    const v = globe.view, swiss = s2 && v.lat > 45.75 && v.lat < 47.9 && v.lon > 5.9 && v.lon < 10.6;
+    const key = (map ? 'map|' : '') + t + (swiss ? '|ch' : '') + (globe.relief && globe.relief().on ? '|relief' : ''), box = $('imgcred');
     if (key !== credKey) {                        /* the credits are rebuilt only when they change, so their links stay clickable */
       credKey = key; box.textContent = '';
       const a = function (txt, href) { const e = el('a', null, txt); e.href = href; e.target = '_blank'; e.rel = 'noopener'; return e; };
       if (map) box.append('Map: ', a('© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'), ', ', a('© OpenMapTiles', 'https://openmaptiles.org/'), ', ', a('OpenFreeMap', 'https://openfreemap.org/'));
       /* the imagery and the altitude are a part of their own: a game on the street map keeps the map's credit and leaves this part out */
       const im2 = el('span', 'im'); im2.append((map ? ' · ' : '') + 'Imagery: ');
-      if (s2) im2.append('contains modified ', a('Copernicus Sentinel', 'https://dataspace.copernicus.eu/'), ' data, 10 m, tiles ', a('© Mapterhorn', 'https://mapterhorn.com/attribution')); else im2.append(t);
-      if (/\|relief$/.test(key)) im2.append(' · terrain ', a('© Mapterhorn', 'https://mapterhorn.com/attribution'));
+      if (s2) { im2.append('contains modified ', a('Copernicus Sentinel', 'https://dataspace.copernicus.eu/'), ' data, 10 m'); if (swiss) im2.append(', ', a('© swisstopo', 'https://www.swisstopo.admin.ch/de/orthobilder-swissimage-10-cm')); im2.append(', tiles ', a('© Mapterhorn', 'https://mapterhorn.com/attribution')); } else im2.append(t);
+      if (/\|relief$/.test(key)) im2.append(' · terrain ', a('© Mapterhorn and its sources', 'https://mapterhorn.com/attribution'));
       im2.append(' · altitude '); credAlt = document.createTextNode(''); im2.append(credAlt); box.append(im2);
     }
     if (credAlt.nodeValue !== at) credAlt.nodeValue = at;

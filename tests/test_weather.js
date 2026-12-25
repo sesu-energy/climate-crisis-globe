@@ -4,7 +4,7 @@ const fs = require('fs'), vm = require('vm');
 let bad = 0; function ok(c, m) { if (!c) { bad++; console.log('FAIL', m); } }
 const src = function (f) { return fs.readFileSync(__dirname + '/../src/' + f, 'utf8'); };
 const ctx = vm.createContext({ Math: Math, console: console, Promise: Promise, Uint8Array: Uint8Array, Uint32Array: Uint32Array, Float32Array: Float32Array, Float64Array: Float64Array, DataView: DataView, Map: Map, Date: Date, Intl: Intl, JSON: JSON, RegExp: RegExp });
-const W = vm.runInContext(src('grib.js') + '\n' + src('wx.js') + '\n;({ gribRead, gribRange, gribBits, wxZone, wxClock, wxOffsetMin, wxOffsetText, wxCompass, wxTemp, wxSpeed, wxAmount, wxSky, wxSkyOf, wxSunUp, wxPoint, wxMetUrl, wxMetRead, wxRuns, wxGfsFile, wxGrid, wxSample, wxFromGrid, wxPicture, wxWindArrays, wxKm, wxGdacsUrl, wxGdacsRead, wxQuakeRead, wxNwsUrl, wxNwsRead, wxMerge, wxNear, wxAgo, wxTown, wxCoords, WX_KIND })', ctx);
+const W = vm.runInContext(src('grib.js') + '\n' + src('wx.js') + '\n;({ gribRead, gribRange, gribBits, wxZone, wxClock, wxOffsetMin, wxOffsetText, wxCompass, wxTemp, wxSpeed, wxAmount, wxSky, wxSkyOf, wxSunUp, wxPoint, wxMetUrl, wxMetRead, wxRuns, wxGfsFile, wxGrid, wxSample, wxFromGrid, wxPicture, wxWindArrays, wxKm, wxGdacsUrl, wxGdacsRead, wxQuakeRead, wxNwsUrl, wxNwsPoint, wxNwsRead, wxMerge, wxNear, wxAgo, wxTown, wxCoords, WX_KIND })', ctx);
 const tz = require(__dirname + '/../docs/data/tz.js'), H = 3600000, NOW = Date.UTC(2026, 11, 25, 1, 41, 0);
 
 /* ---- GRIB2: every packing NOAA's files use, against the reference library ---- */
@@ -99,6 +99,13 @@ ok(W.wxNear(all, 126.98, 37.57).length === 0 && W.wxNear(all, 129, 24).map(funct
 const NW = { features: [{ id: '1', properties: { id: '1', status: 'Actual', severity: 'Severe', event: 'Winter Storm Warning', headline: 'Warning until tomorrow', areaDesc: 'A County', effective: new Date(NOW - H).toISOString(), expires: new Date(NOW + 12 * H).toISOString() } }, { properties: { id: '2', status: 'Actual', severity: 'Minor', event: 'Advisory' } }, { properties: { id: '3', status: 'Actual', severity: 'Extreme', event: 'Old', expires: new Date(NOW - H).toISOString() } }, { properties: { id: '4', status: 'Test', severity: 'Extreme', event: 'Test' } }, { properties: { id: '5', status: 'Actual', severity: 'Extreme', event: 'Tornado Warning', headline: 'Take shelter', ends: new Date(NOW + H).toISOString() } }] };
 const nw = W.wxNwsRead(NW, NOW, W.wxPoint(-74, 40.7));
 ok(nw.length === 2 && nw[0].what === 'Winter Storm Warning' && nw[0].level === 'orange' && nw[0].here && nw[1].level === 'red' && W.wxNear(nw, 0, 0).length === 2 && W.wxNwsUrl(W.wxPoint(-74.006, 40.7128)) === 'https://api.weather.gov/alerts/active?status=actual&message_type=alert,update&point=40.70,-74.00', 'the warnings in force at a point of the United States: the severe and the extreme ones, not the minor, the ended or the tests');
+/* the point asked about warnings is the one in view to a hundredth of a degree, not the coarser point of the weather: a warning can cover a few kilometres */
+{ const q = W.wxNwsPoint(-124.1423, 40.8671), w = W.wxPoint(-124.1423, 40.8671);
+  ok(q.lat === 40.87 && q.lon === -124.14 && q.key === '40.87,-124.14' && w.key === '40.85,-124.15', 'the point asked about warnings: ' + JSON.stringify([q, w]));
+  ok(W.wxNwsUrl(q) === 'https://api.weather.gov/alerts/active?status=actual&message_type=alert,update&point=40.87,-124.14', 'the address asked: ' + W.wxNwsUrl(q));
+  { const e = W.wxNwsPoint(179.996, 95), f = W.wxNwsPoint(-180.004, -12.344), g = W.wxNwsPoint(540.25, 0);
+    ok(e.lon === -180 && e.lat === 90 && f.lon === -180 && f.lat === -12.34 && f.key === '-12.34,-180.00' && g.lon === -179.75, 'the point asked wraps at the date line: ' + JSON.stringify([e, f, g])); }
+  ok(W.wxNwsPoint(-74.0061, 40.7128).key === '40.71,-74.01' && W.wxKm(-124.14, 40.87, -124.15, 40.85) < 5 && W.wxKm(-124.14, 40.87, -124.14, 40.93) > 5, 'five kilometres about the point'); }
 ok(W.wxAgo(NOW - 5 * 60000, NOW) === '5 min ago' && W.wxAgo(NOW - 3 * H, NOW) === '3 h ago' && W.wxAgo(NOW - 72 * H, NOW) === '3 days ago', 'how long ago, in words');
 
 /* ---- the name of a place ---- */
