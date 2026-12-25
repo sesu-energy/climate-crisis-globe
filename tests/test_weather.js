@@ -111,5 +111,9 @@ const A = vm.createContext({ Math: Math, console: console, Promise: Promise, Uin
 let places = []; try { places = vm.runInContext(['campus.js', 'world.js'].map(src).join('\n') + '\n;(typeof arcWorld === "function" ? arcWorld() : []).concat(typeof arcCampus === "function" ? arcCampus() : [])', A); } catch (e) { places = []; }
 let noZone = 0; places.forEach(function (p) { if (typeof p.lat === 'number' && !W.wxZone(p.lat, p.lon, tz)) noZone++; });
 ok(noZone === 0, 'every place of the lists has a time zone (' + places.length + ' checked)');
+/* ---- the surface shader reads no more pictures than the commonest graphics cards allow ---- */
+const gsrc = src('globe.js'), sh = gsrc.slice(gsrc.indexOf('function surfaceShader(patch)'), gsrc.indexOf('const globeMat = '));
+const samplers = function (patch) { const names = {}; sh.split('\n').forEach(function (l) { const m = /^\s*(G|P)?\(?'uniform sampler2D ([^;]+);/.exec(l); if (!m || (m[1] === 'G' && patch) || (m[1] === 'P' && !patch)) return; m[2].split(',').forEach(function (n) { names[n.trim()] = 1; }); }); return Object.keys(names).length; };
+ok(samplers(false) >= 10 && samplers(false) <= 16 && samplers(true) >= 10 && samplers(true) <= 16, 'the globe is drawn from ' + samplers(false) + ' pictures and the ground near the camera from ' + samplers(true) + ': 16 is what a graphics card commonly allows');
 console.log(bad ? bad + ' FAILED' : 'weather ok | ' + cases + ' GRIB cases against the reference library | time zones of ' + CAP.length + ' cities and ' + places.length + ' places | signals from three services');
 process.exit(bad ? 1 : 0);
