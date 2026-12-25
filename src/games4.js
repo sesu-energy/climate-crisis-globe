@@ -633,8 +633,10 @@ function arcadeGames4(K, A, games, places, kit) {
     { id: 'x-ca-ubc-university-boulevard', g: 'ramen', name: 'University Boulevard, UBC', lon: -123.2483, lat: 49.2661, aka: 'ubc vancouver university of british columbia 밴쿠버 브리티시컬럼비아 라멘 ramen canada 캐나다' },
     { id: 'x-ca-pacific-spirit-park', g: 'maple', name: 'Pacific Spirit Park, by UBC', lon: -123.2300, lat: 49.2625, aka: 'ubc vancouver university of british columbia 밴쿠버 메이플 단풍 maple syrup canada 캐나다' }
   );
-  /* ---- held back (build.py, HELD_LIVE): in private builds and in the preview page, and in the live page only once the owner of the site has said yes. The headquarters of the Asian Development Bank in Mandaluyong, Metro Manila: a place the owner named, with the hard Sudoku of 20 stages. The point is the middle of the compound as OpenStreetMap draws it (way 27261460), looked up there in December 2026; the nearest place of worship that the map shows stands 400 m from it. The bank has no part in this site, and nothing of its emblem is drawn ---- */   /*HELD*/
-  places.push({ id: 'x-ph-adb-headquarters', g: 'quadx', n: 20, name: 'Asian Development Bank HQ, Mandaluyong', lon: 121.0583, lat: 14.5881, aka: 'adb 아시아개발은행 아시아 개발 은행 본부 만달루용 마닐라 메트로마닐라 오르티가스 필리핀 수도쿠 스도쿠 sudoku asian development bank headquarters hq manila mandaluyong ortigas philippines' });   /*HELD*/
+  /* ---- the headquarters of the Asian Development Bank in Mandaluyong, Metro Manila: a place the owner named, with the hard Sudoku of 20 stages (in the
+     live page since 25 December 2026). The point is the middle of the compound as OpenStreetMap draws it (way 27261460), looked up there in December 2026;
+     the nearest place of worship that the map shows stands 400 m from it. The bank has no part in this site, and nothing of its emblem is drawn ---- */
+  places.push({ id: 'x-ph-adb-headquarters', g: 'quadx', n: 20, name: 'Asian Development Bank HQ, Mandaluyong', lon: 121.0583, lat: 14.5881, aka: 'adb 아시아개발은행 아시아 개발 은행 본부 만달루용 마닐라 메트로마닐라 오르티가스 필리핀 수도쿠 스도쿠 sudoku asian development bank headquarters hq manila mandaluyong ortigas philippines' });
   /* ---- the universities (campus.js): a Sudoku at each, the hard one at those at the top of a world ranking, and at some a second game whose
      landmark is the symbol of the university ---- */
   if (typeof arcCampus === 'function') arcCampus().forEach(function (p) { places.push(p); });

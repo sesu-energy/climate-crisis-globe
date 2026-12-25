@@ -32,7 +32,7 @@ const ARC_PRIZE_OF = {
   "x-kr-kaist-natural-science": "calc.allnighter.10.1.b|ALL-NIGHTER CALCULATOR, KAIST",
   "x-ca-ubc-university-boulevard": "ramen.chef.15.0.b|CHEF RAMEN, UBC",
   "x-ca-pacific-spirit-park": "maple.gardener.6.2.b|GARDENING MAPLE LEAF, UBC",
-  "x-ph-adb-headquarters": "calc.gardener.12.3.b|GARDENING CALCULATOR, MANDALUYONG",   /*HELD*/
+  "x-ph-adb-headquarters": "calc.gardener.12.3.b|GARDENING CALCULATOR, MANDALUYONG",
   "u-kr-seoul-national-university": "book.astronaut.15.5.s|TEXTBOOK IN SPACE, SNU",
   "u-kr-yonsei-university": "cube.bath.15.2.s|NUMBER CUBE AT BATH TIME, YONSEI",
   "u-kr-korea-university": "flask.astronaut.13.5.s|FLASK IN SPACE, KOREA UNIV",

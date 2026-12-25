@@ -57,7 +57,7 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper' }, SITE = 'https:
   const pre = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: SITE, 'access-control-request-method': 'DELETE', 'access-control-request-headers': 'x-admin' } }), env, null);
   const pre2 = await app.fetch(new Request(API + '/b/x-us-sphere/cy', { method: 'OPTIONS', headers: { origin: 'https://elsewhere.example', 'access-control-request-method': 'DELETE' } }), env, null);
   ok(pre.status === 204 && pre.headers.get('access-control-allow-origin') === SITE && /DELETE/.test(pre.headers.get('access-control-allow-methods')) && /x-admin/.test(pre.headers.get('access-control-allow-headers')) && !pre2.headers.get('access-control-allow-origin'), 'a browser at the site is let through to ask for a removal; a browser on another site is not');
-  /* ---- the place of the device: asked for at one spot of the code, kept nowhere, and left out of the live page until its owner says yes ---- */
+  /* ---- the place of the device: asked for at one spot of the code, kept nowhere, and in blocks the build can leave out of the live page (its owner said yes on 25 December 2026, so it does not) ---- */
   const S = function (f) { return fs.readFileSync(__dirname + '/../' + f, 'utf8'); }, pageSrc = S('src/index.html'), appSrc = S('src/app.js'), buildSrc = S('build.py');
   const all = fs.readdirSync(__dirname + '/../src').filter(function (f) { return /\.js$/.test(f); }).map(function (f) { return S('src/' + f); }).join('\n');
   ok((all.match(/getCurrentPosition/g) || []).length === 1 && !/watchPosition/.test(all) && /navigator\.geolocation\.getCurrentPosition\(/.test(appSrc) && /enableHighAccuracy: false/.test(appSrc), 'the position of the device is asked for at one spot, once a press, and never watched');
@@ -72,16 +72,21 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper' }, SITE = 'https:
   ok(acct === 'sesuai0918' && igLinks.length === 2 && igLinks.every(function (l) { return l === 'https://www.instagram.com/' + acct + '/'; }) && (pageSrc.match(/>@sesuai0918<\/a>/g) || []).length === 2 && /take a line off a board on request: write to <a [^>]*>@sesuai0918<\/a> on Instagram\./.test(pageSrc) && /To write to SESU about this page, use its account on Instagram, <a [^>]*>@sesuai0918<\/a>\./.test(pageSrc) && !/jazzson|mailto:/i.test(all + pageSrc),
     'the page gives one way to write to SESU, its account @' + acct + ' on Instagram, in the two places where it speaks of writing, and names no person');
   /* ---- what the owner of the site has not released yet: lines of the scripts that end with the mark HELD, and blocks of the page. The live
-     page is built without them, so each script must still read as a script when its marked lines are gone, and name nothing of them ---- */
-  const MARK = '/*HELD*/', heldLines = [], wrong = [];
+     page is built without them, so each script must still read as a script when its marked lines are gone, and name nothing of them.
+     HELD_NOW says what is held at present: the files of the marked lines, the number of blocks, and words that may stand in held lines only.
+     Nothing is: the one place that was held, the headquarters of the Asian Development Bank, went to the live page on 25 December 2026 ---- */
+  const MARK = '/*HELD*/', heldLines = [], wrong = [], HELD_NOW = { lines: '', blocks: 0, words: null };
   fs.readdirSync(__dirname + '/../src').filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
     const rest = S('src/' + f).split('\n').filter(function (l) { if (l.indexOf(MARK) < 0) return true; heldLines.push(f); if (!/\/\*HELD\*\/\s*$/.test(l) || l.split(MARK).length !== 2) wrong.push(f + ': the mark does not stand once, at the end of its line'); return false; }).join('\n');
     try { new vm.Script(rest, { filename: f }); } catch (e) { wrong.push(f + ' does not read without its held lines: ' + e.message); }
-    if (/asian development bank|x-ph-adb|mandaluyong/i.test(rest)) wrong.push(f + ' names what is held back outside a held line');
+    if (HELD_NOW.words && HELD_NOW.words.test(rest)) wrong.push(f + ' names what is held back outside a held line');
   });
   const heldBlocks = pageSrc.match(/<!--HELD:[\s\S]*?:HELD-->/g) || [], pageLive = pageSrc.replace(/<!--HELD:[\s\S]*?:HELD-->/g, ''), hl = /^HELD_LIVE = (True|False)$/m.exec(buildSrc);
-  ok(!wrong.length && heldLines.join() === 'games4.js,games4.js,prizelist.js' && heldBlocks.length === 1 && /Asian Development Bank/.test(heldBlocks[0]) && /has no part in this site/.test(heldBlocks[0]) && /sponsored, approved or endorsed/.test(heldBlocks[0]) && !/Asian Development Bank|Mandaluyong|HELD/.test(pageLive),
-    'what is held back stands in ' + heldLines.length + ' marked lines and ' + heldBlocks.length + ' block that the build can leave out, and nowhere else' + (wrong.length ? ': ' + wrong.join('; ') : ''));
+  ok(!wrong.length && heldLines.join() === HELD_NOW.lines && heldBlocks.length === HELD_NOW.blocks && !/HELD/.test(pageLive) && !(HELD_NOW.words && HELD_NOW.words.test(pageLive)),
+    'what is held back stands in ' + heldLines.length + ' marked lines and ' + heldBlocks.length + ' blocks that the build can leave out, and nowhere else' + (wrong.length ? ': ' + wrong.join('; ') : ''));
+  /* a place that carries the name of an institution: where the page lists it, it says in the same breath that the institution has no part in the site */
+  ok(/id: 'x-ph-adb-headquarters'/.test(all) && (pageSrc.match(/Asian Development Bank/g) || []).length === 1 && /the headquarters of the Asian Development Bank in Mandaluyong, Metro Manila, a place the owner of this site named\. The bank has no part in this site and has not sponsored, approved or endorsed it\./.test(pageSrc),
+    'the page names the Asian Development Bank once, as the place of a game, and says there that the bank has no part in the site and has not sponsored, approved or endorsed it');
   ok(hl && /held = \(HELD_LIVE or args\.preview or not args\.public\) if args\.held is None else/.test(buildSrc) && /re\.sub\(r'<!--HELD:\(\.\*\?\):HELD-->'/.test(buildSrc) && /MARK, waiting = '\/\*HELD\*\/'/.test(buildSrc), 'the live page gets what is held back only when HELD_LIVE says so (it says ' + (hl && hl[1]) + '), the preview and private builds always');
   console.log((bad ? bad + ' problem(s)' : 'guard ok') + ' | the page starts at home and in SESU\'s frames only; the keeper reads every board and takes lines off with the key; the place of the device is kept in the browser; what is held back stays out of the live page');
   process.exit(bad ? 1 : 0);
