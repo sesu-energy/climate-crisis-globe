@@ -203,6 +203,7 @@ body #top{padding-right:144px}
     <button class="btn only-narrow" id="btn-right" aria-controls="right" aria-expanded="false">Readouts</button>
     <button class="btn tour" id="btn-tour" aria-pressed="false">▶ Tour</button>
     <button class="btn" id="btn-methods">Methods<span class="wide"> &amp; sources</span></button>
+    <button class="btn" id="btn-wx" aria-pressed="false" aria-label="Weather now: cloud, rain and snow on the globe" title="Weather now"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 14.4h9.9a3.4 3.4 0 0 0 .5-6.8a5 5 0 0 0-9.7-1.2a4 4 0 0 0-.7 8z"/><path d="M8.4 17l-1 2.8M12.2 17l-1 2.8M16 17l-1 2.8"/></svg></button>
     <button class="btn" id="btn-find" aria-haspopup="true" aria-expanded="false" aria-controls="find" aria-label="Find a place" title="Find a place ( / )"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.6" cy="6.6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 10l4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
     <button class="btn" id="btn-menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu">☰</button>
     <div id="menu" hidden>
@@ -1487,6 +1488,12 @@ function stopColor(s, v) {
   }
 }
 function tempColor(v) { return stopColor(TEMP_STOPS, v); }
+/* the air temperature now, in degrees Celsius: blues below freezing, a pale neutral at 0, warm colours above */
+const NOW_T_STOPS = [[-50, '#2a1c6e'], [-35, '#3742ae'], [-20, '#3c7fd6'], [-10, '#74b3ec'], [-3, '#c3def6'], [0, '#f0f1ec'], [5, '#f7e9b6'], [12, '#f8d27e'], [20, '#f4a650'], [28, '#e86e36'], [35, '#d13d2b'], [42, '#a0202f'], [50, '#60112e']];
+/* rain and snow now, by the square root of the rate from 0 to 30 mm an hour: one blue, dim where it is light and bright where it pours */
+const NOW_R_STOPS = [[0, '#1d4f8f'], [0.18, '#2f7fd0'], [0.37, '#45a9ee'], [0.58, '#7fd0fb'], [0.8, '#c4ecff'], [1, '#ffffff']];
+function nowTColor(v) { return stopColor(NOW_T_STOPS, v); }
+function nowRColor(v) { return stopColor(NOW_R_STOPS, v); }
 function rainColor(v) { return stopColor(RAIN_STOPS, v); }
 
 /* ---- satellite imagery: NASA GIBS tiles in geographic (EPSG:4326) tile matrices ----
@@ -1565,6 +1572,11 @@ function createGlobe(canvas, A, stageEl) {
   const lutP = new Uint8Array(256 * 4);
   for (let i = 0; i < 256; i++) { const c = rainColor(-40 + 80 * i / 255); lutP[i * 4] = c[0]; lutP[i * 4 + 1] = c[1]; lutP[i * 4 + 2] = c[2]; lutP[i * 4 + 3] = 255; }
   const cmapP = new THREE.DataTexture(lutP, 256, 1, THREE.RGBAFormat); cmapP.minFilter = cmapP.magFilter = THREE.LinearFilter; cmapP.needsUpdate = true;
+  /* the live maps: one row of colours for the temperature now (-60 to +60 degrees) and under it one for rain; the picture itself arrives later */
+  const lutW = new Uint8Array(256 * 2 * 4);
+  for (let i = 0; i < 256; i++) { const c = nowTColor(-60 + 120 * i / 255), d = nowRColor(i / 255); lutW.set([c[0], c[1], c[2], 255], i * 4); lutW.set([d[0], d[1], d[2], 255], (256 + i) * 4); }
+  const cmapW = new THREE.DataTexture(lutW, 256, 2, THREE.RGBAFormat); cmapW.minFilter = cmapW.magFilter = THREE.LinearFilter; cmapW.needsUpdate = true;
+  const liveTex = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat); liveTex.needsUpdate = true; let liveOn = false;
 
   /* ---- particle trails are drawn into an equirectangular texture that the globe samples ---- */
   const TW = 2048, TH = 1024;
@@ -1904,7 +1916,7 @@ function createGlobe(canvas, A, stageEl) {
   /* ---- globe surface ---- */
   const U = {
     tBase: { value: baseRT.texture }, tNight: { value: tex.night }, tTopo: { value: tex.topo }, tPattern: { value: tex.pattern }, tPrecip: { value: tex.precip }, tMask: { value: tex.mask },
-    tCmap: { value: cmap }, tCmapP: { value: cmapP }, uMode: { value: 1 }, tTrail: { value: rtA.texture }, uSun: { value: new THREE.Vector3(1, 0.4, 0.6).normalize() }, uCam: { value: new THREE.Vector3() },
+    tCmap: { value: cmap }, tCmapP: { value: cmapP }, tCmapW: { value: cmapW }, tLive: { value: liveTex }, uLiveN: { value: new THREE.Vector2(1, 1) }, uMode: { value: 1 }, tTrail: { value: rtA.texture }, uSun: { value: new THREE.Vector3(1, 0.4, 0.6).normalize() }, uCam: { value: new THREE.Vector3() },
     uT: { value: 1.4 }, uNight: { value: 0 }, uTrailOn: { value: 1 }, uIceOn: { value: 1 }, uIceR: { value: 0.2 },
     uIceC: { value: ll2v(-75, 84.5, 1) }, uPlume: { value: new THREE.Vector3(0.80, 0.52, 1.0) },
     tL0: { value: lenses[0].rt.texture }, tL1: { value: lenses[1].rt.texture }, tL2: { value: lenses[2].rt.texture },
@@ -1924,7 +1936,7 @@ function createGlobe(canvas, A, stageEl) {
     return [
       '#define LC ' + LC.toFixed(1), '#define LR ' + LR.toFixed(1), '#define SC ' + SC.toFixed(1), '#define SR ' + SR.toFixed(1),
       'uniform sampler2D tBase, tL0, tL1, tL2, tI0, tI1, tI2;',
-      G('uniform sampler2D tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tTrail;'),
+      G('uniform sampler2D tNight, tTopo, tPattern, tPrecip, tMask, tCmap, tCmapP, tCmapW, tLive, tTrail; uniform vec2 uLiveN;'),
       P('uniform sampler2D tS0, tS1, tS2, tJ0, tJ1, tJ2; uniform vec4 uS0, uS1, uS2; uniform vec2 uO0, uO1, uO2; uniform float uStreet, uStreetBg, uFog; varying vec2 vM; varying vec3 vV;'),
       'uniform vec4 uL0, uL1, uL2; uniform vec3 uLs, uSun, uCam, uIceC, uPlume, uOpenAx;',
       'uniform float uT, uMode, uNight, uTrailOn, uIceOn, uIceR, uOpen, uData, uBump, uAtmH, uHazeK; varying vec2 vUv; varying vec3 vW;',
@@ -1997,7 +2009,14 @@ function createGlobe(canvas, A, stageEl) {
       G('  float dv = uData;'),
       G('  if (uData > 0.001 && uData < 0.999) { float dn = vnoise3(P * 9.0) * 0.62 + vnoise3(P * 33.0) * 0.38; dv = smoothstep(dn - 0.1, dn + 0.1, uData * 1.22 - 0.11); }'),
       G('  float lum = dot(col, vec3(0.299, 0.587, 0.114)); vec3 tc = vec3(0.0); float a = 0.0;'),
-      G('  if (uMode > 1.5) {'),
+      G('  float keep = 0.0;'),
+      G('  if (uMode > 2.5) {'),                              /* the weather now: a value at every grid point of the model, the first row at the North Pole */
+      G('    vec4 lv = texture2D(tLive, vec2(vUv.x + 0.5 / uLiveN.x, ((1.0 - vUv.y) * (uLiveN.y - 1.0) + 0.5) / uLiveN.y));'),
+      G('    if (uMode > 3.5) {'),                            /* cloud as a white veil, and over it what falls: rain in blue, snow in a pale lilac */
+      G('      float cl = smoothstep(0.10, 0.92, lv.b) * 0.80, ra = smoothstep(0.04, 0.15, lv.g) * 0.94;'),
+      G('      tc = mix(vec3(0.95, 0.97, 1.0), mix(texture2D(tCmapW, vec2(lv.g, 0.75)).rgb, vec3(0.93, 0.86, 1.0), lv.a * 0.8), ra); a = cl + ra * (1.0 - cl); keep = 1.0;'),
+      G('    } else { tc = texture2D(tCmapW, vec2(lv.r, 0.25)).rgb; a = 0.82; }'),
+      G('  } else if (uMode > 1.5) {'),
       G('    vec4 pp = texture2D(tPrecip, vUv); float dP = (pp.r * 40.0 - 20.0) * uT;'),
       G('    tc = texture2D(tCmapP, vec2(clamp((dP + 40.0) / 80.0, 0.0, 1.0), 0.5)).rgb;'),
       G('    a = smoothstep(1.5, 9.0, abs(dP)) * 0.86 * mix(0.28, 1.0, smoothstep(0.66, 0.80, pp.g));'),
@@ -2006,7 +2025,7 @@ function createGlobe(canvas, A, stageEl) {
       G('    tc = texture2D(tCmap, vec2(clamp((dT + 2.0) / 10.0, 0.0, 1.0), 0.5)).rgb;'),
       G('    a = smoothstep(0.15, 2.3, abs(dT)) * 0.84;'),
       G('  }'),
-      G('  col = mix(col, tc * (0.50 + 0.85 * lum) * (0.80 + 0.35 * diff), a * dv);'),
+      G('  col = mix(col, tc * mix(0.50 + 0.85 * lum, 0.92, keep) * (0.80 + 0.35 * diff), a * dv);'),
       G('  float land = texture2D(tMask, vUv).r; float ang = acos(clamp(dot(P, uIceC), -1.0, 1.0));'),
       G('  float ice = (1.0 - smoothstep(uIceR - 0.035, uIceR + 0.02, ang)) * (1.0 - smoothstep(0.35, 0.65, land)) * uIceOn * step(0.001, uIceR);'),
       G('  col = mix(col, vec3(0.88, 0.94, 1.0) * (0.70 + 0.36 * diff), ice * 0.88 * dv);'),
@@ -2216,7 +2235,7 @@ function createGlobe(canvas, A, stageEl) {
 
   /* ---- camera: a point on the ground (lon, lat), the distance to it, a tilt toward the horizon and a heading ---- */
   const view = { lon: 104, lat: 27, range: 3.5, goal: { lon: 104, lat: 27, range: 3.5 }, tilt: 0, tiltUser: 0, heading: 0, zoom: 1, vlon: 0, vlat: 0, auto: true, idle: 0, baseDist: 4.5, fly: null, minRange: 0.0075 };
-  const layers = { temp: true, rain: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, night: false, borders: true, emitters: true };
+  const layers = { temp: true, rain: false, nowT: false, nowC: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, night: false, borders: true, emitters: true };
   let width = 1, height = 1, dpr = 1, dprCap = 2, paused = false, sized = false;
   const focus = { cx: 0, cy: 0, x: 0, y: 0, tx: null, ty: null, ox: -1, oy: -1 };   /* where on screen the point in view sits: the stage centre, or a spot beside a story */
   function defaultRange() { return view.baseDist - 1; }
@@ -2759,9 +2778,18 @@ function createGlobe(canvas, A, stageEl) {
   const api = {
     view: view, layers: layers, pick: pick, project: project, resize: resize, renderer: renderer,
     setLayers: function () {
-      U.uMode.value = layers.temp ? 1 : layers.rain ? 2 : 0; U.uNight.value = layers.night ? 1 : 0; U.uIceOn.value = layers.ice ? 1 : 0;
+      U.uMode.value = liveOn && layers.nowT ? 3 : liveOn && layers.nowC ? 4 : layers.temp ? 1 : layers.rain ? 2 : 0; U.uNight.value = layers.night ? 1 : 0; U.uIceOn.value = layers.ice ? 1 : 0;
       coast.visible = layers.borders; borders.visible = layers.borders; reefPts.visible = layers.reefs; emitters.visible = layers.co2 && layers.emitters;
     },
+    /* the wind the streaks follow, a value a degree (360 by 181, the first row at the North Pole, the first column at 180 degrees west) */
+    setWind: function (u, v) { if (u && v && u.length === 360 * 181 && v.length === u.length) { W.u = u; W.v = v; return true; } return false; },
+    /* the picture of the weather now (src/wx.js: wxPicture): four bytes a grid point */
+    setLive: function (px, nx, ny) {
+      if (!px || px.length !== nx * ny * 4) return false;
+      const t = new THREE.DataTexture(px, nx, ny, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+      const old = U.tLive.value; U.tLive.value = t; U.uLiveN.value.set(nx, ny); if (old && old !== t) old.dispose(); liveOn = true; api.setLayers(); return true;
+    },
+    liveReady: function () { return liveOn; },
     setClimate: function (T, iceArea) { U.uT.value = T; rMat.uniforms.uT.value = T; U.uIceR.value = iceRadius(iceArea); },
     setEmitters: function (mt, totalGt) {            /* mt: per-country fossil CO2 in Mt for the current year */
       let sum = 0;
@@ -2991,6 +3019,573 @@ function findPlaces(q, places, cities, n, title) {
   out.sort(function (a, b) { return b.s - a.s || (a.name < b.name ? -1 : a.name > b.name ? 1 : first(a) - first(b) || ((a.id || '') < (b.id || '') ? -1 : 1)); });
   if (out.length && out[0].s >= 58) return out.filter(function (r) { return r.s >= 45; }).slice(0, n);      /* where something answers well, what only holds the letters somewhere inside a word is left out */
   return out.slice(0, n);
+}
+
+/* ---- reading one GRIB2 message, as NOAA publishes its GFS fields ----
+   A message holds one field on a regular latitude and longitude grid. NOAA packs the numbers as whole numbers in groups of
+   varying bit width, after taking differences between neighbours (data template 5.3); the plain packing (5.0) and the grouped
+   packing without differences (5.2) are read too. Other packings are refused, and the caller then shows nothing. */
+function gribBits(u8, pos) {                                /* reads whole numbers of any width up to 32 bits from a bit position */
+  let p = pos;
+  return {
+    at: function () { return p; }, seek: function (q) { p = q; }, align: function () { p = (p + 7) & ~7; },
+    get: function (n) {
+      if (n === 0) return 0;
+      let v = 0, left = n;
+      while (left > 0) {
+        const byte = u8[p >> 3], off = p & 7, take = Math.min(8 - off, left);
+        v = v * (1 << take) + ((byte >> (8 - off - take)) & ((1 << take) - 1));
+        p += take; left -= take;
+      }
+      return v;
+    }
+  };
+}
+function gribU(u8, o, n) { let v = 0; for (let i = 0; i < n; i++) v = v * 256 + u8[o + i]; return v; }
+function gribS(u8, o, n) { const neg = u8[o] & 128; let v = u8[o] & 127; for (let i = 1; i < n; i++) v = v * 256 + u8[o + i]; return neg ? -v : v; }   /* sign and magnitude, as GRIB writes negatives */
+function gribF(u8, o) { return new DataView(u8.buffer, u8.byteOffset + o, 4).getFloat32(0, false); }
+function gribRead(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), n = u8.length;
+  if (n < 40 || u8[0] !== 71 || u8[1] !== 82 || u8[2] !== 73 || u8[3] !== 66) return { ok: false, why: 'not a GRIB message' };
+  if (u8[7] !== 2) return { ok: false, why: 'GRIB edition ' + u8[7] };
+  const total = gribU(u8, 8, 8); if (total > n) return { ok: false, why: 'message cut short' };
+  const out = { ok: false, discipline: u8[6] }; let o = 16, s5 = null, s6 = null, s7 = null;
+  while (o + 5 <= total - 4) {
+    const len = gribU(u8, o, 4), sec = u8[o + 4]; if (len < 5 || o + len > total) return { ok: false, why: 'bad section length' };
+    if (sec === 1) out.ref = Date.UTC(gribU(u8, o + 12, 2), u8[o + 14] - 1, u8[o + 15], u8[o + 16], u8[o + 17], u8[o + 18]);
+    else if (sec === 3) {
+      if (gribU(u8, o + 12, 2) !== 0) return { ok: false, why: 'grid template ' + gribU(u8, o + 12, 2) };
+      out.nx = gribU(u8, o + 30, 4); out.ny = gribU(u8, o + 34, 4);
+      out.la1 = gribS(u8, o + 46, 4) / 1e6; out.lo1 = gribS(u8, o + 50, 4) / 1e6; out.la2 = gribS(u8, o + 55, 4) / 1e6; out.lo2 = gribS(u8, o + 59, 4) / 1e6;
+      out.di = gribU(u8, o + 63, 4) / 1e6; out.dj = gribU(u8, o + 67, 4) / 1e6; out.scan = u8[o + 71];
+    } else if (sec === 4) {
+      out.pdt = gribU(u8, o + 7, 2); out.cat = u8[o + 9]; out.num = u8[o + 10];
+      const unit = u8[o + 17], t = gribU(u8, o + 18, 4); out.fcstH = unit === 1 ? t : unit === 0 ? t / 60 : unit === 2 ? t * 24 : unit === 10 ? t * 3 : unit === 11 ? t * 6 : unit === 12 ? t * 12 : NaN;
+      out.level = u8[o + 22];
+    } else if (sec === 5) s5 = o; else if (sec === 6) s6 = o; else if (sec === 7) s7 = o;
+    o += len;
+  }
+  if (s5 == null || s7 == null || !out.nx || !out.ny) return { ok: false, why: 'a section is missing' };
+  const tmpl = gribU(u8, s5 + 9, 2), npts = out.nx * out.ny; out.tmpl = tmpl;
+  if (tmpl !== 0 && tmpl !== 2 && tmpl !== 3) return { ok: false, why: 'data template ' + tmpl };
+  const R = gribF(u8, s5 + 11), E = gribS(u8, s5 + 15, 2), D = gribS(u8, s5 + 17, 2), nb = u8[s5 + 19], bs = Math.pow(2, E), ds = Math.pow(10, -D);
+  let map = null, have = npts;                              /* a bitmap marks the grid points that carry a value */
+  if (s6 != null && u8[s6 + 5] === 0) { map = u8.subarray(s6 + 6, s6 + 6 + Math.ceil(npts / 8)); have = 0; for (let i = 0; i < npts; i++) if (map[i >> 3] & (128 >> (i & 7))) have++; }
+  else if (s6 != null && u8[s6 + 5] !== 255) return { ok: false, why: 'a bitmap kept elsewhere' };
+  const packed = gribU(u8, s5 + 5, 4); if (packed !== have) return { ok: false, why: 'value count ' + packed + ' against ' + have };
+  const iv = new Float64Array(have); let miss = null;
+  const B = gribBits(u8, (s7 + 5) * 8);
+  if (tmpl === 0) { for (let i = 0; i < have; i++) iv[i] = B.get(nb); }
+  else {
+    const mm = u8[s5 + 22], NG = gribU(u8, s5 + 31, 4), wRef = u8[s5 + 35], wBits = u8[s5 + 36], lRef = gribU(u8, s5 + 37, 4), lInc = u8[s5 + 41], lLast = gribU(u8, s5 + 42, 4), lBits = u8[s5 + 46];
+    const order = tmpl === 3 ? u8[s5 + 47] : 0, extra = tmpl === 3 ? u8[s5 + 48] : 0;
+    if (order > 2 || (order && !extra && NG) || NG < 1 || NG > have) return { ok: false, why: 'grouping not understood' };
+    let v1 = 0, v2 = 0, vmin = 0;
+    if (order && extra) {
+      const rd = function () { const s = B.get(1), m = B.get(extra * 8 - 1); return s ? -m : m; };
+      v1 = rd(); if (order === 2) v2 = rd(); vmin = rd();
+    }
+    const gref = new Float64Array(NG), gw = new Uint8Array(NG), gl = new Uint32Array(NG);
+    if (nb) for (let j = 0; j < NG; j++) gref[j] = B.get(nb); B.align();
+    if (wBits) for (let j = 0; j < NG; j++) gw[j] = B.get(wBits); B.align();
+    for (let j = 0; j < NG; j++) { gw[j] += wRef; if (gw[j] > 32) return { ok: false, why: 'a group too wide' }; }
+    if (lBits) for (let j = 0; j < NG; j++) gl[j] = B.get(lBits); B.align();
+    let sum = 0; for (let j = 0; j < NG; j++) { gl[j] = j === NG - 1 ? lLast : gl[j] * lInc + lRef; sum += gl[j]; }
+    if (sum !== have) return { ok: false, why: 'group lengths add to ' + sum + ' against ' + have };
+    let bits = 0; for (let j = 0; j < NG; j++) bits += gw[j] * gl[j];
+    if ((B.at() + bits + 7 >> 3) > s7 + gribU(u8, s7, 4)) return { ok: false, why: 'data section too short' };
+    if (mm) miss = new Uint8Array(have);
+    const refMiss1 = Math.pow(2, nb) - 1, refMiss2 = refMiss1 - 1;
+    let k = 0;
+    for (let j = 0; j < NG; j++) {
+      const w = gw[j], len = gl[j], r = gref[j];
+      if (w === 0) {
+        if (mm && (r === refMiss1 || (mm === 2 && r === refMiss2))) { for (let q = 0; q < len; q++) miss[k++] = 1; }
+        else for (let q = 0; q < len; q++) iv[k++] = r;
+      } else {
+        const m1 = Math.pow(2, w) - 1, m2 = m1 - 1;
+        for (let q = 0; q < len; q++) { const x = B.get(w); if (mm && (x === m1 || (mm === 2 && x === m2))) miss[k++] = 1; else iv[k++] = x + r; }
+      }
+    }
+    if (order) {                                            /* undo the differences, over the values that are present */
+      let a = 0, b = 0, seen = 0;
+      for (let i = 0; i < have; i++) {
+        if (miss && miss[i]) continue;
+        if (seen === 0) iv[i] = v1; else if (seen === 1 && order === 2) iv[i] = v2;
+        else iv[i] = order === 1 ? iv[i] + vmin + a : iv[i] + vmin + 2 * a - b;
+        b = a; a = iv[i]; seen++;
+      }
+    }
+  }
+  const vals = new Float32Array(npts); let k = 0;
+  for (let i = 0; i < npts; i++) {
+    if (map && !(map[i >> 3] & (128 >> (i & 7)))) { vals[i] = NaN; continue; }
+    vals[i] = miss && miss[k] ? NaN : (R + iv[k] * bs) * ds; k++;
+  }
+  out.values = vals; out.ok = true; out.valid = out.ref + (out.fcstH || 0) * 3600000;
+  return out;
+}
+/* the byte range of one field in a GRIB file, from the lines of its index; the last field runs to the end of the file */
+function gribRange(idx, name, level, kind) {
+  const L = String(idx || '').split('\n');
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i].split(':'); if (a.length < 6 || a[3] !== name || a[4] !== level) continue;
+    if (kind === 'inst' ? /ave|acc|max|min/.test(a[5]) : kind && a[5].indexOf(kind) < 0) continue;
+    const from = +a[1], nx = L[i + 1] ? +L[i + 1].split(':')[1] : NaN; if (!(from >= 0)) return null;
+    return { from: from, to: nx > from ? nx - 1 : null, what: a[5] };
+  }
+  return null;
+}
+
+/* ---- the weather now, the local time and signals of disaster for the place in view ----
+   Nothing here forecasts or warns. The page shows what public services publish, names the service beside every figure, and shows
+   nothing at all when a service does not answer.
+     weather at a place   MET Norway, Locationforecast 2.0: the model's value for the present hour at that point
+     the whole globe      NOAA GFS: fields of the latest run for the hour nearest to now, read from NOAA's open archive
+     the local time       the time zone of the point (data/tz.js) and the browser's own calendar of time zones
+     signals of disaster  GDACS (orange and red alerts), USGS (strong earthquakes) and, in the United States, the National Weather Service
+   The pure parts come first and are tested by tests/test_weather.js; createWeather at the end is the part that touches the page. */
+const WX_MET = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
+const WX_GFS = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com/';
+const WX_GDACS = 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH';
+const WX_USGS = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/';
+const WX_NWS = 'https://api.weather.gov/alerts/active';
+const WX_D = Math.PI / 180;
+
+/* ---- time ---- */
+const WX_ZONE_OLD = { 'Europe/Kyiv': 'Europe/Kiev', 'America/Nuuk': 'America/Godthab', 'Asia/Ho_Chi_Minh': 'Asia/Saigon', 'Asia/Kolkata': 'Asia/Calcutta', 'Asia/Yangon': 'Asia/Rangoon', 'Asia/Kathmandu': 'Asia/Katmandu', 'America/Ciudad_Juarez': 'America/Denver', 'Pacific/Kanton': 'Pacific/Enderbury', 'America/Argentina/Buenos_Aires': 'America/Buenos_Aires' };
+function wxZoneOk(z) { try { new Intl.DateTimeFormat('en-GB', { timeZone: z }); return true; } catch (e) { return false; } }
+/* the time zone of a point: the name the lookup gives, or an older name for it that this browser knows; null when neither is known */
+function wxZone(lat, lon, lookup) {
+  let z = null; try { z = lookup ? lookup(Math.max(-90, Math.min(90, lat)), ((lon + 540) % 360) - 180) : null; } catch (e) { z = null; }
+  if (!z || typeof z !== 'string') return null;
+  if (wxZoneOk(z)) return z;
+  return WX_ZONE_OLD[z] && wxZoneOk(WX_ZONE_OLD[z]) ? WX_ZONE_OLD[z] : null;
+}
+/* minutes a zone is ahead of UTC at an instant, read from the zone's own wall clock */
+function wxOffsetMin(ms, zone) {
+  const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+  const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute);
+  return Math.round((wall - Math.floor(ms / 60000) * 60000) / 60000);
+}
+function wxOffsetText(min) { const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60; return 'UTC' + (min === 0 ? '' : (min < 0 ? '−' : '+') + h + (m ? ':' + (m < 10 ? '0' : '') + m : '')); }
+/* the clock of a zone: { day: 'Fri', date: '25 Dec', time: '10:41', off: 'UTC+9', zone }; without a zone, the clock of UTC */
+function wxClock(ms, zone, h12) {
+  const z = zone || 'UTC', d = new Date(ms), part = function (o) { o.timeZone = z; return new Intl.DateTimeFormat(h12 ? 'en-US' : 'en-GB', o); };
+  const time = part(h12 ? { hour: 'numeric', minute: '2-digit', hour12: true } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d).replace(/\u202f|\u00a0/g, ' ').toLowerCase().replace(/^24:/, '00:');
+  const dp = {}; part({ day: 'numeric', month: 'short' }).formatToParts(d).forEach(function (x) { dp[x.type] = x.value; });
+  return { day: part({ weekday: 'short' }).format(d), date: dp.day + ' ' + dp.month, time: time, off: zone ? wxOffsetText(wxOffsetMin(ms, z)) : 'UTC', zone: zone || null };
+}
+
+/* ---- words and units ---- */
+function wxCompass(deg) { return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((deg % 360) + 360) % 360) / 45) % 8]; }
+function wxMinus(s) { return String(s).replace(/^-/, '−'); }
+function wxTemp(c, unit) { if (!(c === c) || c == null) return ''; const v = unit === 'F' ? c * 9 / 5 + 32 : c, r = Math.round(v); return wxMinus(r === 0 ? 0 : r) + ' °' + (unit === 'F' ? 'F' : 'C'); }
+function wxSpeed(ms, unit) { if (!(ms === ms) || ms == null) return ''; return unit === 'mph' ? Math.round(ms * 2.23694) + ' mph' : unit === 'kmh' ? Math.round(ms * 3.6) + ' km/h' : (ms < 9.95 ? Math.round(ms * 10) / 10 : Math.round(ms)) + ' m/s'; }
+function wxAmount(mm, unit) { if (!(mm === mm) || mm == null) return ''; return unit === 'in' ? (mm / 25.4 < 0.095 ? (mm / 25.4).toFixed(2) : (mm / 25.4).toFixed(1)) + ' in/h' : (mm < 9.95 ? Math.round(mm * 10) / 10 : Math.round(mm)) + ' mm/h'; }
+/* MET Norway's name for the sky of an hour, as plain words and as what falls: 'lightrainshowers_day' gives light rain showers, rain */
+function wxSky(code) {
+  const raw = String(code || ''), night = /_night$/.test(raw), s = raw.replace(/_(day|night|polartwilight)$/, ''), thunder = /andthunder$/.test(s), b = s.replace(/andthunder$/, '');
+  const m = /^(lights?|heavy)?(rain|sleet|snow)(showers)?$/.exec(b);
+  if (m) { const w = (m[1] ? (m[1] === 'heavy' ? 'heavy ' : 'light ') : '') + m[2] + (m[3] ? ' showers' : ''); return { words: (thunder ? 'thunder, ' : '') + w, falls: m[2], heavy: m[1] === 'heavy', light: !!m[1] && m[1] !== 'heavy', thunder: thunder, night: night, sky: 'cloud' }; }
+  const plain = { clearsky: ['clear sky', 'clear'], fair: ['mostly clear', 'fair'], partlycloudy: ['partly cloudy', 'partly'], cloudy: ['cloudy', 'cloud'], fog: ['fog', 'fog'] }[b];
+  return plain ? { words: plain[0], falls: null, thunder: false, night: night, sky: plain[1] } : { words: '', falls: null, thunder: false, night: night, sky: null };
+}
+/* a sky from cloud cover alone, for the figures of the global model */
+function wxSkyOf(cloud, rainMm, snow, night) {
+  if (rainMm >= 0.1) { const k = snow ? 'snow' : 'rain', w = rainMm >= 7.6 ? 'heavy ' : rainMm < 1 ? 'light ' : ''; return { words: w + k, falls: k, heavy: rainMm >= 7.6, light: rainMm < 1, thunder: false, night: !!night, sky: 'cloud' }; }
+  const s = cloud < 12 ? ['clear sky', 'clear'] : cloud < 40 ? ['mostly clear', 'fair'] : cloud < 75 ? ['partly cloudy', 'partly'] : ['cloudy', 'cloud'];
+  return { words: s[0], falls: null, thunder: false, night: !!night, sky: s[1] };
+}
+/* is the sun up at a point: the solar elevation from the date and the hour, good to about a degree */
+function wxSunUp(ms, lat, lon) {
+  const d = ms / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * WX_D, q = 280.459 + 0.98564736 * d, L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * WX_D, e = (23.439 - 0.00000036 * d) * WX_D;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+  const ha = (gmst * 15 + lon) * WX_D - ra, el = Math.asin(Math.sin(lat * WX_D) * Math.sin(dec) + Math.cos(lat * WX_D) * Math.cos(dec) * Math.cos(ha));
+  return el > -0.0145;
+}
+
+/* ---- the weather at a point, from MET Norway ---- */
+function wxRound(v, step) { return Math.round(v / step) * step; }
+/* the point a request is made for: a grid of a twentieth of a degree (about 5 km), so that nearby looks share one answer */
+function wxPoint(lon, lat) { const la = Math.max(-90, Math.min(90, wxRound(lat, 0.05))); let lo = wxRound(((lon + 540) % 360) - 180, 0.05); if (lo >= 180) lo -= 360; return { lon: +lo.toFixed(2), lat: +la.toFixed(2), key: la.toFixed(2) + ',' + lo.toFixed(2) }; }
+function wxMetUrl(p) { return WX_MET + '?lat=' + p.lat.toFixed(2) + '&lon=' + p.lon.toFixed(2); }
+/* the hour of the answer that holds now: the last one that has begun, or the first when all lie ahead */
+function wxMetRead(j, nowMs) {
+  const ts = j && j.properties && j.properties.timeseries; if (!Array.isArray(ts) || !ts.length) return { ok: false, why: 'no hours in the answer' };
+  let pick = null; for (let i = 0; i < ts.length; i++) { const t = Date.parse(ts[i].time); if (!(t === t)) continue; if (t <= nowMs + 60000 || pick == null) pick = { e: ts[i], t: t }; if (t > nowMs) break; }
+  if (!pick || !pick.e.data || !pick.e.data.instant) return { ok: false, why: 'no hour for now' };
+  if (Math.abs(pick.t - nowMs) > 3 * 3600000) return { ok: false, why: 'the answer is not about now' };
+  const d = pick.e.data.instant.details || {}, n1 = pick.e.data.next_1_hours || null, n6 = pick.e.data.next_6_hours || null, num = function (v) { return typeof v === 'number' && v === v ? v : null; };
+  const rain = n1 && n1.details ? num(n1.details.precipitation_amount) : n6 && n6.details && num(n6.details.precipitation_amount) != null ? n6.details.precipitation_amount / 6 : null;
+  const code = n1 && n1.summary ? n1.summary.symbol_code : n6 && n6.summary ? n6.summary.symbol_code : '';
+  if (num(d.air_temperature) == null) return { ok: false, why: 'no temperature' };
+  const up = j.properties.meta && Date.parse(j.properties.meta.updated_at);
+  return { ok: true, src: 'met', t: pick.t, tempC: d.air_temperature, windMs: num(d.wind_speed), windFrom: num(d.wind_from_direction), cloud: num(d.cloud_area_fraction), rh: num(d.relative_humidity), hPa: num(d.air_pressure_at_sea_level), rainMm: rain, sky: wxSky(code), updated: up === up ? up : null };
+}
+
+/* ---- the global model: which files hold the hour nearest to now ----
+   A run starts every six hours and is in the archive about four hours later. The candidates are the hour nearest to now of the newest
+   run that should be there, then of the runs before it. stepH is the spacing of a product's hours: 3 for the 1 and 0.5 degree files. */
+function wxRuns(nowMs, stepH, lagH, n) {
+  const H = 3600000, out = [], lag = (lagH == null ? 4.25 : lagH) * H; let run = Math.floor((nowMs - lag) / (6 * H)) * 6 * H;
+  for (let k = 0; k < (n || 3); k++, run -= 6 * H) {
+    const f = Math.max(0, Math.round((nowMs - run) / (stepH * H)) * stepH), d = new Date(run), p2 = function (v) { return (v < 10 ? '0' : '') + v; };
+    out.push({ run: run, f: f, valid: run + f * H, ymd: d.getUTCFullYear() + p2(d.getUTCMonth() + 1) + p2(d.getUTCDate()), hh: p2(d.getUTCHours()) });
+  }
+  return out;
+}
+function wxGfsFile(c, res) { const f = c.f < 10 ? '00' + c.f : c.f < 100 ? '0' + c.f : '' + c.f; return WX_GFS + 'gfs.' + c.ymd + '/' + c.hh + '/atmos/gfs.t' + c.hh + 'z.pgrb2.' + res + '.f' + f; }
+/* a field as the page keeps it: rows from the North Pole down, columns from 180 degrees west eastward */
+function wxGrid(g) {
+  if (!g || !g.ok || g.scan !== 0 || Math.abs(g.la1 - 90) > 1e-6 || Math.abs(g.lo1) > 1e-6 || Math.abs(g.di * g.nx - 360) > 1e-3 || Math.abs(g.dj * (g.ny - 1) - 180) > 1e-3) return null;
+  const nx = g.nx, ny = g.ny, h = nx >> 1, v = new Float32Array(nx * ny);
+  for (let r = 0; r < ny; r++) { const o = r * nx; for (let c = 0; c < nx; c++) v[o + ((c + h) % nx)] = g.values[o + c]; }
+  return { nx: nx, ny: ny, d: g.di, values: v, valid: g.valid, ref: g.ref };
+}
+function wxSample(G, lon, lat) {                           /* between the four grid points around a place; a missing corner is left out */
+  const x = (((lon + 180) % 360) + 360) % 360 / G.d, y = Math.max(0, Math.min(G.ny - 1, (90 - lat) / G.d)), x0 = Math.floor(x) % G.nx, y0 = Math.min(G.ny - 2, Math.floor(y)), x1 = (x0 + 1) % G.nx, fx = x - Math.floor(x), fy = y - y0;
+  const a = G.values[y0 * G.nx + x0], b = G.values[y0 * G.nx + x1], c = G.values[(y0 + 1) * G.nx + x0], e = G.values[(y0 + 1) * G.nx + x1];
+  let s = 0, w = 0; [[a, (1 - fx) * (1 - fy)], [b, fx * (1 - fy)], [c, (1 - fx) * fy], [e, fx * fy]].forEach(function (q) { if (q[0] === q[0]) { s += q[0] * q[1]; w += q[1]; } });
+  return w > 1e-6 ? s / w : NaN;
+}
+/* the weather of a point from the fields of the global model: { t, u, v, rate, snow, cloud } are grids, some may be missing */
+function wxFromGrid(F, lon, lat, nowMs) {
+  if (!F || !F.t) return { ok: false, why: 'no field' };
+  const K = wxSample(F.t, lon, lat); if (!(K === K)) return { ok: false, why: 'no value here' };
+  const u = F.u ? wxSample(F.u, lon, lat) : NaN, v = F.v ? wxSample(F.v, lon, lat) : NaN, sp = Math.hypot(u, v), rate = F.rate ? Math.max(0, wxSample(F.rate, lon, lat)) * 3600 : NaN;
+  const snow = F.snow ? wxSample(F.snow, lon, lat) >= 0.5 : K < 273.65, cloud = F.cloud ? wxSample(F.cloud, lon, lat) : NaN, t = F.t.valid;
+  return { ok: true, src: 'gfs', t: t, tempC: K - 273.15, windMs: sp === sp ? sp : null, windFrom: sp === sp && sp > 0.05 ? (Math.atan2(-u, -v) / WX_D + 360) % 360 : null, cloud: cloud === cloud ? cloud : null, rh: null, hPa: null,
+    rainMm: rate === rate ? rate : null, sky: wxSkyOf(cloud === cloud ? cloud : 50, rate === rate ? rate : 0, snow, !wxSunUp(nowMs == null ? t : nowMs, lat, lon)), updated: F.t.ref, grid: F.t.d };
+}
+/* the three live maps in one picture, a byte a value: red the temperature from -60 to +60 degrees, green the square root of the rain rate
+   up to 30 mm an hour, blue the cloud cover, alpha where what falls is snow */
+function wxPicture(F) {
+  const G = F.t || F.rate || F.cloud; if (!G) return null; const n = G.nx * G.ny, px = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const K = F.t ? F.t.values[i] : NaN, r = F.rate ? F.rate.values[i] * 3600 : 0, c = F.cloud ? F.cloud.values[i] : 0, s = F.snow ? F.snow.values[i] : (K < 273.65 ? 1 : 0);
+    px[i * 4] = K === K ? Math.max(0, Math.min(255, Math.round((K - 273.15 + 60) / 120 * 255))) : 128;
+    px[i * 4 + 1] = r > 0 ? Math.max(0, Math.min(255, Math.round(Math.sqrt(r / 30) * 255))) : 0;
+    px[i * 4 + 2] = c === c ? Math.max(0, Math.min(255, Math.round(c * 2.55))) : 0; px[i * 4 + 3] = s >= 0.5 ? 255 : 0;
+  }
+  return { px: px, nx: G.nx, ny: G.ny, valid: G.valid, ref: G.ref };
+}
+/* the wind as the globe's moving streaks read it: one value a degree, 360 by 181 */
+function wxWindArrays(U, V) {
+  if (!U || !V || U.nx !== V.nx || U.ny !== V.ny) return null; const u = new Float32Array(360 * 181), v = new Float32Array(360 * 181);
+  for (let r = 0; r < 181; r++) for (let c = 0; c < 360; c++) { const lon = c - 180, lat = 90 - r, a = wxSample(U, lon, lat), b = wxSample(V, lon, lat); u[r * 360 + c] = a === a ? a : 0; v[r * 360 + c] = b === b ? b : 0; }
+  return { u: u, v: v, valid: U.valid, ref: U.ref };
+}
+
+/* ---- signals of disaster ---- */
+function wxKm(lon1, lat1, lon2, lat2) { const h = Math.pow(Math.sin((lat2 - lat1) * WX_D / 2), 2) + Math.cos(lat1 * WX_D) * Math.cos(lat2 * WX_D) * Math.pow(Math.sin((lon2 - lon1) * WX_D / 2), 2); return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); }
+const WX_KIND = { EQ: ['Earthquake', 72, 300], TC: ['Tropical cyclone', 36, 600], FL: ['Flood', 96, 250], VO: ['Volcano', 96, 200], WF: ['Wildfire', 72, 200], DR: ['Drought', 336, 0] };   /* name, hours a signal stays after its last date, how near a place it counts */
+function wxGdacsUrl(nowMs) { const d = function (ms) { return new Date(ms).toISOString().slice(0, 10); }; return WX_GDACS + '?eventlist=EQ;TC;FL;VO;DR;WF&fromdate=' + d(nowMs - 30 * 86400000) + '&todate=' + d(nowMs + 86400000) + '&alertlevel=red;orange'; }
+function wxUtc(s) { const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(String(s)) ? s : s + 'Z'); return t === t ? t : null; }       /* GDACS writes its times in UTC without saying so */
+/* GDACS: the orange and red events whose last date is recent enough for their kind; each with its place, level, words and its page at GDACS */
+function wxGdacsRead(j, nowMs) {
+  const out = []; if (!j || !Array.isArray(j.features)) return out;
+  j.features.forEach(function (f) {
+    const p = f && f.properties, g = f && f.geometry; if (!p || !g || g.type !== 'Point' || !Array.isArray(g.coordinates)) return;
+    const K = WX_KIND[p.eventtype], lv = String(p.alertlevel || '').toLowerCase(), lon = +g.coordinates[0], lat = +g.coordinates[1], t0 = wxUtc(p.fromdate), t1 = wxUtc(p.todate) || t0;
+    if (!K || (lv !== 'orange' && lv !== 'red') || !(lon === lon) || !(lat === lat) || Math.abs(lat) > 90 || t0 == null) return;
+    if (nowMs - t1 > K[1] * 3600000 || t0 - nowMs > 86400000) return;
+    const sv = p.severitydata && typeof p.severitydata.severitytext === 'string' ? p.severitydata.severitytext : '', page = p.url && typeof p.url.report === 'string' && /^https:\/\/www\.gdacs\.org\//.test(p.url.report) ? p.url.report : 'https://www.gdacs.org/';
+    out.push({ id: 'gdacs-' + p.eventtype + '-' + p.eventid, src: 'GDACS', kind: p.eventtype, what: K[0], level: lv, title: String(p.name || K[0]).slice(0, 140), detail: sv.slice(0, 160), where: String(p.country || '').slice(0, 120), lon: lon, lat: lat, t0: t0, t1: t1, near: K[2], url: page });
+  });
+  return out;
+}
+/* USGS: earthquakes of magnitude 6 and more in the last three days. The level is the one USGS gives for the likely harm (PAGER), when it gives one */
+function wxQuakeRead(j, nowMs, minMag, hours) {
+  const out = []; if (!j || !Array.isArray(j.features)) return out;
+  j.features.forEach(function (f) {
+    const p = f && f.properties, g = f && f.geometry; if (!p || !g || !Array.isArray(g.coordinates)) return;
+    const m = +p.mag, t = +p.time, lon = +g.coordinates[0], lat = +g.coordinates[1], dep = +g.coordinates[2];
+    if (!(m >= (minMag || 6)) || !(t === t) || nowMs - t > (hours || 72) * 3600000 || t - nowMs > 3600000 || !(lon === lon) || !(lat === lat) || p.type && p.type !== 'earthquake') return;
+    const lv = p.alert === 'red' || p.alert === 'orange' ? p.alert : 'note', page = typeof p.url === 'string' && /^https:\/\/earthquake\.usgs\.gov\//.test(p.url) ? p.url : 'https://earthquake.usgs.gov/';
+    out.push({ id: 'usgs-' + (f.id || t), src: 'USGS', kind: 'EQ', what: 'Earthquake', level: lv, title: 'M ' + m.toFixed(1) + ', ' + String(p.place || '').slice(0, 100), detail: (dep === dep ? 'Depth ' + Math.round(dep) + ' km. ' : '') + (p.tsunami ? 'A tsunami message was issued for this earthquake.' : ''), where: '', lon: lon, lat: lat, t0: t, t1: t, near: m >= 7 ? 500 : 300, url: page, mag: m, tsunami: !!p.tsunami });
+  });
+  return out;
+}
+/* the National Weather Service's warnings in force at a point of the United States: the severe and the extreme ones */
+function wxNwsUrl(p) { return WX_NWS + '?status=actual&message_type=alert,update&point=' + p.lat.toFixed(2) + ',' + p.lon.toFixed(2); }
+function wxNwsRead(j, nowMs, p) {
+  const out = []; if (!j || !Array.isArray(j.features)) return out;
+  j.features.forEach(function (f) {
+    const q = f && f.properties; if (!q || (q.severity !== 'Extreme' && q.severity !== 'Severe') || q.status !== 'Actual') return;
+    const t1 = Date.parse(q.ends || q.expires), t0 = Date.parse(q.onset || q.effective || q.sent); if (t1 === t1 && t1 < nowMs) return;
+    out.push({ id: 'nws-' + (q.id || f.id), src: 'NWS', kind: 'WX', what: String(q.event || 'Weather warning').slice(0, 60), level: q.severity === 'Extreme' ? 'red' : 'orange', title: String(q.headline || q.event || '').slice(0, 200), detail: String(q.areaDesc || '').slice(0, 120), where: '', lon: p.lon, lat: p.lat, t0: t0 === t0 ? t0 : nowMs, t1: t1 === t1 ? t1 : null, near: 0, url: 'https://www.weather.gov/', here: true });
+  });
+  return out;
+}
+/* one list from several: an earthquake that two services report is kept once, with the level of the one that rates the harm */
+function wxMerge(lists) {
+  const all = [].concat.apply([], lists), out = [];
+  all.forEach(function (a) {
+    const twin = a.kind === 'EQ' ? out.filter(function (b) { return b.kind === 'EQ' && b.src !== a.src && Math.abs(b.t0 - a.t0) < 120000 && wxKm(a.lon, a.lat, b.lon, b.lat) < 120; })[0] : null;
+    if (!twin) { out.push(a); return; }
+    const rank = { red: 3, orange: 2, note: 1 }; if (rank[a.level] > rank[twin.level]) twin.level = a.level;
+    if (a.src === 'USGS') { twin.title = a.title; twin.mag = a.mag; twin.tsunami = a.tsunami; if (a.detail) twin.detail = a.detail; twin.also = twin.url; twin.url = a.url; twin.src = 'USGS'; twin.with = 'GDACS'; } else { twin.with = a.src; twin.also = a.url; }
+  });
+  out.sort(function (a, b) { const r = { red: 0, orange: 1, note: 2 }; return r[a.level] - r[b.level] || b.t1 - a.t1; });
+  return out;
+}
+/* the signals that count for a place: those within the reach of their kind */
+function wxNear(alerts, lon, lat) { return (alerts || []).filter(function (a) { return a.here || (a.near > 0 && wxKm(a.lon, a.lat, lon, lat) <= a.near); }); }
+function wxAgo(ms, nowMs) { const m = Math.max(0, Math.round((nowMs - ms) / 60000)); return m < 60 ? m + ' min ago' : m < 48 * 60 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; }
+
+/* ---- the name of a place: the largest town close by, or the nearest one within reach ---- */
+function wxTown(towns, lon, lat) {
+  if (!Array.isArray(towns)) return null; let near = null, nd = 1e9;
+  for (let i = 0; i < towns.length; i++) { const t = towns[i]; if (Math.abs(t[2] - lat) > 0.8) continue; const km = wxKm(lon, lat, t[3], t[2]); if (km <= 12) return { name: t[0], cc: t[1], km: km, at: true }; if (km < nd) { nd = km; near = t; } }
+  return near && nd <= 70 ? { name: near[0], cc: near[1], km: nd, at: false } : null;
+}
+function wxCoords(lon, lat) { return Math.abs(lat).toFixed(1) + '°' + (lat < 0 ? 'S' : 'N') + ' ' + Math.abs(lon).toFixed(1) + '°' + (lon < 0 ? 'W' : 'E'); }
+
+/* ---- the part on the page ----
+   o: { box, markers, globe, base, nameOf(lon, lat), busy(), onWind(w), onPicture(p, why), lookup, met, quiet, now }
+   box is where the line with the place, its hour and its weather goes; markers is the layer the globe's other markers live in;
+   lookup stands in for the time-zone table in trials; met is another address for the weather of a point (a relay of the site's own). */
+const WX_CSS = '#wx{position:absolute;left:50%;top:6px;transform:translateX(-50%);z-index:6;max-width:calc(100% - 20px);pointer-events:auto;font:12.5px/1.35 var(--f-sans);color:var(--text)}' +
+  '#wx[hidden]{display:none}' +
+  '#wx-pill{display:flex;align-items:center;gap:9px;max-width:100%;border:1px solid var(--rule);background:rgba(6,10,16,.86);color:inherit;border-radius:999px;padding:5px 13px 5px 9px;font:inherit;cursor:pointer;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}' +
+  '#wx-pill:hover{border-color:rgba(111,211,255,.5)} #wx-pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}' +
+  '#wx-pill svg{flex:none;width:20px;height:20px;color:#cfe6ff} #wx-pill .w-pl{font-weight:600;overflow:hidden;text-overflow:ellipsis;max-width:16ch}' +
+  '#wx-pill .w-tm{font-family:var(--f-mono);color:#cdd9e6} #wx-pill .w-tm small{color:var(--muted);font-size:11px;margin-left:5px} #wx-pill .w-tp{font:600 14px var(--f-mono)}' +
+  '#wx-pill .w-wd{display:inline-flex;align-items:center;gap:4px;color:#cdd9e6} #wx-pill .w-wd svg{width:13px;height:13px;color:#9edbff} #wx-pill .w-sk{color:var(--muted)} #wx-pill .w-sk.wet{color:#9edbff}' +
+  '#btn-wx svg{display:block} #btn-wx[aria-pressed="true"]{color:#fff;border-color:rgba(111,211,255,.6);background:rgba(28,52,72,.85)}' +
+  '#wx-pill .w-sep{width:1px;align-self:stretch;background:var(--rule);margin:1px 0} #wx-pill .w-wait{color:var(--muted)}' +
+  '#wx-pill .w-al{display:inline-flex;align-items:center;gap:4px;font:600 11px var(--f-cond);letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px 2px 6px;background:rgba(241,138,89,.18);color:#ffb38f;border:1px solid rgba(241,138,89,.55)}' +
+  '#wx-pill .w-al.red{background:rgba(220,60,61,.22);color:#ff9c9c;border-color:rgba(220,60,61,.7)} #wx-pill .w-al svg{width:12px;height:12px;color:inherit}' +
+  '#wx-more{margin:6px auto 0;width:min(336px,100%);background:rgba(6,10,16,.93);border:1px solid var(--rule);border-radius:12px;padding:10px 12px 9px;box-shadow:0 8px 28px rgba(0,0,0,.5);white-space:normal}' +
+  '#wx-more[hidden]{display:none} #wx-more h4{margin:0 0 2px;font:600 15px var(--f-sans)} #wx-more .big{font:500 26px/1.1 var(--f-mono)} #wx-more .big small{font:12.5px var(--f-sans);color:var(--muted);margin-left:8px}' +
+  '#wx-more dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 6px} #wx-more dt{color:var(--muted)} #wx-more dd{margin:0;font-family:var(--f-mono);font-size:12px}' +
+  '#wx-more .src,#wx-more .fine{color:var(--muted);font-size:11px;margin:5px 0 0} #wx-more a,#wx-pop a{color:#bfe3ff;text-underline-offset:2px}' +
+  '#wx-more .un{display:flex;gap:6px;margin-top:8px} #wx-more .un button{border:1px solid var(--rule);background:rgba(20,28,39,.9);color:var(--muted);border-radius:999px;padding:2px 10px;font:11.5px var(--f-sans);cursor:pointer} #wx-more .un button[aria-pressed="true"]{color:var(--text);border-color:rgba(111,211,255,.55)}' +
+  '#wx-more ul{list-style:none;margin:8px 0 0;padding:7px 0 0;border-top:1px solid var(--rule)} #wx-more li{margin:0 0 6px;padding-left:9px;border-left:3px solid var(--serious)} #wx-more li.red{border-left-color:var(--crit)} #wx-more li.note{border-left-color:#c9b27a} #wx-more li b{display:block;font-weight:600} #wx-more li small{color:var(--muted)}' +
+  '.wxa{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;margin:0;padding:3px 0;border:0;background:none;color:#ffd0b8;font:600 11px/1.15 var(--f-cond);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;will-change:transform;pointer-events:auto;cursor:pointer}' +
+  '.wxa i{position:relative;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--serious);box-shadow:0 0 0 2px rgba(4,7,12,.7);flex:none}' +
+  '.wxa i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--serious);animation:wxa 2.2s ease-out infinite}' +
+  '.wxa.red{color:#ffb3b3} .wxa.red i{background:var(--crit)} .wxa.red i::after{border-color:var(--crit)} .wxa.note{color:#f0dfb4} .wxa.note i{background:#c9b27a} .wxa.note i::after{border-color:#c9b27a}' +
+  '.wxa span{background:rgba(4,7,12,.72);border-radius:4px;padding:1px 5px} .wxa:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}' +
+  '@keyframes wxa{0%{transform:scale(.6);opacity:.95}80%,100%{transform:scale(2.5);opacity:0}}' +
+  '#wx-pop{position:absolute;z-index:8;width:min(292px,calc(100% - 16px));background:rgba(6,10,16,.95);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;font:12.5px/1.4 var(--f-sans);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.55);pointer-events:auto}' +
+  '#wx-pop[hidden]{display:none} #wx-pop .k{font:600 10.5px var(--f-cond);letter-spacing:.09em;text-transform:uppercase;color:#ffb38f} #wx-pop.red .k{color:#ff9c9c} #wx-pop.note .k{color:#e6d3a0} #wx-pop b{display:block;font-size:14px;line-height:1.25;margin:1px 0 3px} #wx-pop p{margin:4px 0 0} #wx-pop .fine{color:var(--muted);font-size:11px}' +
+  'body.arcade #wx,body.arcade #wx-pop,body.cinema #wx,body.cinema #wx-pop{display:none!important}' +
+  '@media (max-width:720px){#wx{top:58px} #wx-pill{gap:7px;padding:5px 10px 5px 8px} #wx-pill .w-sk:not(.wet),#wx-pill .w-tm small,#wx-pill .w-sep{display:none} #wx-pill .w-pl{max-width:11ch}}';
+const WX_NS = 'http://www.w3.org/2000/svg';
+function wxSvg(paths, fill) {
+  const s = document.createElementNS(WX_NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.6'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+  paths.forEach(function (d) { const p = document.createElementNS(WX_NS, 'path'); p.setAttribute('d', d); if (fill) { p.setAttribute('fill', 'currentColor'); p.setAttribute('stroke', 'none'); } s.appendChild(p); });
+  return s;
+}
+/* a small drawing of the sky: sun or moon, cloud, and what falls from it */
+function wxIcon(sky) {
+  const SUN = ['M12 8.2a3.8 3.8 0 1 0 0 7.6a3.8 3.8 0 0 0 0-7.6z', 'M12 2.6v2M12 19.4v2M2.6 12h2M19.4 12h2M5.4 5.4l1.4 1.4M17.2 17.2l1.4 1.4M5.4 18.6l1.4-1.4M17.2 6.8l1.4-1.4'], MOON = ['M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z'];
+  const CLOUD = 'M7 17.5h9.6a3.6 3.6 0 0 0 .5-7.2a5.2 5.2 0 0 0-10-1.3A4.3 4.3 0 0 0 7 17.5z', LOW = 'M6.6 14.4h9.9a3.4 3.4 0 0 0 .5-6.8a5 5 0 0 0-9.7-1.2a4 4 0 0 0-.7 8z';
+  const SMALLSUN = ['M7.2 4.6a3 3 0 0 0-2.3 4.9', 'M7.2 1.4v1.2M2.6 6.2l.9.9M1.4 10.8h1.2M11.8 6.2l-.9.9'], SMALLMOON = ['M9.6 3.4a3.6 3.6 0 0 0-4.6 4.5a3.6 3.6 0 0 1 4.6-4.5z'];
+  const k = sky || {};
+  if (k.falls) {
+    const d = [LOW]; if (k.thunder) d.push('M12.6 14.6l-2 3.2h2.6l-1.8 3.4');
+    if (k.falls === 'snow') d.push(k.thunder ? 'M7.6 18.6v.01M16.6 18.6v.01' : 'M8 17.8v.01M12 19.6v.01M16 17.8v.01M10 21.4v.01M14 21.4v.01');
+    else if (k.falls === 'sleet') d.push(k.thunder ? 'M8 17l-.9 2.4M16.6 18.6v.01' : 'M8.4 17l-.9 2.4M12 19.4v.01M15.6 17l-.9 2.4');
+    else d.push(k.thunder ? 'M8 17l-.9 2.4M17 17l-.9 2.4' : k.heavy ? 'M7.6 17l-1.2 3.4M11 17l-1.2 3.4M14.4 17l-1.2 3.4M17.8 17l-1.2 3.4' : k.light ? 'M9.4 17l-.8 2.2M14.4 17l-.8 2.2' : 'M8.4 17l-1 2.8M12.2 17l-1 2.8M16 17l-1 2.8');
+    return wxSvg(d);
+  }
+  if (k.sky === 'clear') return wxSvg(k.night ? MOON : SUN);
+  if (k.sky === 'fair' || k.sky === 'partly') return wxSvg((k.night ? SMALLMOON : SMALLSUN).concat(['M8.6 19.4h8.2a3.1 3.1 0 0 0 .4-6.2a4.5 4.5 0 0 0-8.6-1.1a3.7 3.7 0 0 0 0 7.3z']));
+  if (k.sky === 'fog') return wxSvg(['M4 9h16M6 13h12M4 17h16']);
+  return wxSvg([CLOUD]);
+}
+function createWeather(o) {
+  const G = o.globe, now = o.now || function () { return Date.now(); }, ALT = 2000, pr = { x: 0, y: 0, visible: false }, pn = { x: 0, y: 0, visible: false };
+  const st = { key: null, p: null, name: null, named: false, since: 0, show: false, open: false, wx: null, state: 'off', zone: undefined, tzAsked: false, tick: 0, clockAt: 0, north: 0,
+    cache: new Map(), metLog: [], metDown: 0, metLast: 0, asking: null, alerts: [], here: [], nwsKey: null, nws: [], alertAt: 0, alertFail: [], alertTimer: 0, pop: null,
+    runs: {}, wind: null, pic: null, picWant: false, born: now(), tickAt: 0, unit: { t: 'C', w: 'ms' }, stopped: false, sig: '' };
+  try { const us = /^en-US$/i.test(navigator.language || ''); if (us) st.unit = { t: 'F', w: 'mph' }; const sv = JSON.parse(localStorage.getItem('ccg.wx.units') || 'null'); if (sv && /^[CF]$/.test(sv.t) && /^(ms|kmh|mph)$/.test(sv.w)) st.unit = { t: sv.t, w: sv.w }; } catch (e) { /* the units stay as they are */ }
+  let h12 = false; try { h12 = !!new Intl.DateTimeFormat(navigator.language || 'en-GB', { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { h12 = false; }
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function link(text, href) { const a = el('a', null, text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+  if (!document.getElementById('wx-style')) { const s = el('style'); s.id = 'wx-style'; s.textContent = WX_CSS; document.head.appendChild(s); }
+  const root = el('div'); root.id = 'wx'; root.hidden = true;
+  const pill = el('button'); pill.id = 'wx-pill'; pill.type = 'button'; pill.setAttribute('aria-expanded', 'false'); pill.setAttribute('aria-controls', 'wx-more'); pill.setAttribute('aria-label', 'Weather and local time at the place in view');
+  const more = el('div'); more.id = 'wx-more'; more.hidden = true; root.appendChild(pill); root.appendChild(more); o.box.appendChild(root);
+  const pop = el('div'); pop.id = 'wx-pop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Signal of a disaster'); o.box.appendChild(pop);
+  pill.addEventListener('click', function () { st.open = !st.open; pill.setAttribute('aria-expanded', String(st.open)); more.hidden = !st.open; if (st.open) { paintMore(); loadAlerts(false); } });
+  document.addEventListener('pointerdown', function (e) { const t = e.target; if (!pop.hidden && !(t.closest && (t.closest('#wx-pop') || t.closest('.wxa')))) { pop.hidden = true; st.pop = null; } if (st.open && !(t.closest && t.closest('#wx'))) { st.open = false; more.hidden = true; pill.setAttribute('aria-expanded', 'false'); } }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!pop.hidden) { pop.hidden = true; st.pop = null; } if (st.open) { st.open = false; more.hidden = true; pill.setAttribute('aria-expanded', 'false'); } } });
+
+  /* asking a service: a time limit, and never an answer that is not what was asked for */
+  function get(url, kind, range, ms) {
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, ms || 15000), opt = { signal: ac ? ac.signal : undefined };
+    if (range) opt.headers = { Range: 'bytes=' + range.from + '-' + (range.to == null ? '' : range.to) };
+    return fetch(url, opt).then(function (r) { if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } const exp = Date.parse(r.headers.get('expires') || ''); return (kind === 'json' ? r.json() : kind === 'text' ? r.text() : r.arrayBuffer()).then(function (b) { return { body: b, expires: exp === exp ? exp : null }; }); })
+      .then(function (v) { clearTimeout(t); return v; }, function (e) { clearTimeout(t); throw e; });
+  }
+
+  /* ---- the time-zone table, read when a place is first looked at ---- */
+  function askTz() {
+    if (st.tzAsked) return; st.tzAsked = true; if (o.lookup) return;
+    const s = document.createElement('script'); s.src = (o.base || '') + 'data/tz.js'; s.async = true; s.onload = function () { st.zone = undefined; st.sig = ''; }; s.onerror = function () { /* without the table the clock shows UTC */ }; document.head.appendChild(s);
+  }
+  function lookup() { return o.lookup || (typeof window.tzlookup === 'function' ? window.tzlookup : null); }
+
+  /* ---- the global model ---- */
+  function loadRun(res, fields) {                           /* fields: [[name in NOAA's index, its level, the key here]]; the newest run that answers */
+    const cands = wxRuns(now(), 3), tryOne = function (i) {
+      if (i >= cands.length) return Promise.reject(new Error('no run answers'));
+      const file = wxGfsFile(cands[i], res);
+      return get(file + '.idx', 'text', null, 12000).then(function (ix) {
+        return Promise.all(fields.map(function (f) { const r = gribRange(ix.body, f[0], f[1], 'inst'); if (!r) throw new Error('no ' + f[0]); return get(file, 'buf', r, 25000).then(function (b) { const g = wxGrid(gribRead(b.body)); if (!g) throw new Error('unreadable ' + f[0]); return g; }); }));
+      }).then(function (gs) { const F = {}; fields.forEach(function (f, k) { F[f[2]] = gs[k]; }); return F; }, function () { return tryOne(i + 1); });
+    };
+    return tryOne(0);
+  }
+  function loadWind() {                                     /* the wind of the hour nearest to now, a value a degree: what the globe's streaks follow */
+    if (st.runs.wind) return st.runs.wind;
+    st.runs.wind = loadRun('1p00', [['UGRD', '10 m above ground', 'u'], ['VGRD', '10 m above ground', 'v']]).then(function (F) { const w = wxWindArrays(F.u, F.v); if (!w) throw new Error('no wind'); st.wind = w; if (o.onWind) o.onWind(w); return w; });
+    st.runs.wind.catch(function () { setTimeout(function () { st.runs.wind = null; }, 120000); });
+    return st.runs.wind;
+  }
+  function loadFields() {                                   /* temperature, wind, rain, snow and cloud at half a degree: the three live maps, and the weather of a place when MET Norway does not answer */
+    if (st.runs.half) return st.runs.half;
+    st.runs.half = loadRun('0p50', [['TMP', '2 m above ground', 't'], ['UGRD', '10 m above ground', 'u'], ['VGRD', '10 m above ground', 'v'], ['PRATE', 'surface', 'rate'], ['CSNOW', 'surface', 'snow'], ['TCDC', 'entire atmosphere', 'cloud']])
+      .then(function (F) { st.fields = F; st.pic = wxPicture(F); if (o.onPicture && st.pic) o.onPicture(st.pic); st.sig = ''; return F; });
+    st.runs.half.catch(function () { setTimeout(function () { st.runs.half = null; }, 120000); });
+    return st.runs.half;
+  }
+
+  /* ---- the weather of the place in view ---- */
+  function metAllowed(t) { st.metLog = st.metLog.filter(function (x) { return t - x < 600000; }); return t >= st.metDown && st.metLog.length < 24 && t - st.metLast >= 2000; }
+  function ask(p) {
+    const t = now(), c = st.cache.get(p.key);
+    if (c && (c.until > t || c.pending)) return;
+    if (st.asking) return;
+    const fall = function () { return loadFields().then(function (F) { const w = wxFromGrid(F, p.lon, p.lat, now()); if (!w.ok) throw new Error(w.why); return { w: w, until: now() + 30 * 60000 }; }); };
+    let job;
+    if (metAllowed(t)) {
+      st.metLog.push(t); st.metLast = t;
+      job = get(o.met ? o.met + '?lat=' + p.lat.toFixed(2) + '&lon=' + p.lon.toFixed(2) : wxMetUrl(p), 'json', null, 12000).then(function (r) { const w = wxMetRead(r.body, now()); if (!w.ok) throw new Error(w.why); return { w: w, until: Math.max(now() + 10 * 60000, Math.min(r.expires || 0, now() + 60 * 60000)) }; })
+        .catch(function (e) { if (e && (e.status === 429 || e.status === 403 || e.status >= 500 || !e.status)) st.metDown = now() + 10 * 60000; return fall(); });
+    } else if (t < st.metDown || st.metLog.length >= 24) job = fall(); else return;      /* too soon after the last request: the next look asks */
+    st.cache.set(p.key, { pending: true, until: 0, w: c ? c.w : null }); st.asking = p.key;
+    job.then(function (v) { st.cache.set(p.key, { pending: false, until: v.until, w: v.w }); }, function () { st.cache.set(p.key, { pending: false, until: now() + 3 * 60000, w: null, failed: true }); })
+      .then(function () { st.asking = null; st.sig = ''; if (st.cache.size > 60) st.cache.delete(st.cache.keys().next().value); paint(); });
+  }
+
+  /* ---- signals of disaster ---- */
+  function loadAlerts(force) {
+    const t = now(); if (!force && t - st.alertAt < 15 * 60000) return; st.alertAt = t; const fail = [];
+    const part = function (name, p) { return p.catch(function () { fail.push(name); return null; }); };
+    Promise.all([part('GDACS', get(wxGdacsUrl(t), 'json', null, 20000).then(function (r) { return wxGdacsRead(r.body, now()); })),
+      part('USGS', Promise.all([get(WX_USGS + 'significant_week.geojson', 'json', null, 15000), get(WX_USGS + '4.5_day.geojson', 'json', null, 15000)]).then(function (rs) { const seen = {}, out = []; rs.forEach(function (r) { wxQuakeRead(r.body, now(), 6, 72).forEach(function (a) { if (!seen[a.id]) { seen[a.id] = 1; out.push(a); } }); }); return out; }))])
+      .then(function (ls) { st.alertFail = fail; if (ls[0] || ls[1]) { st.alerts = wxMerge([ls[1] || st.alerts.filter(function (a) { return a.src === 'USGS'; }), ls[0] || st.alerts.filter(function (a) { return a.src === 'GDACS'; })]); markAlerts(); } st.sig = ''; });
+  }
+  const US_ZONE = /^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Juneau|Sitka|Nome|Yakutat|Metlakatla|Adak|Menominee|Indiana\/|Kentucky\/|North_Dakota\/|Puerto_Rico)|Pacific\/(Honolulu|Guam|Pago_Pago))/;
+  function askNws(p) {
+    if (st.nwsKey === p.key || !st.zone || !US_ZONE.test(st.zone)) { if (st.zone && !US_ZONE.test(st.zone) && st.nws.length) { st.nws = []; st.sig = ''; } return; }
+    st.nwsKey = p.key; st.nws = [];
+    get(wxNwsUrl(p), 'json', null, 12000).then(function (r) { if (st.nwsKey === p.key) { st.nws = wxNwsRead(r.body, now(), p); st.sig = ''; } }, function () { /* no warnings shown is all that follows */ });
+  }
+  const marks = new Map();
+  function markAlerts() {
+    const keep = {}; st.alerts.forEach(function (a) {
+      keep[a.id] = 1; if (marks.has(a.id)) { marks.get(a.id).a = a; return; }
+      const b = el('button', 'wxa ' + a.level); b.type = 'button'; b.appendChild(el('i')); b.appendChild(el('span', null, a.kind === 'EQ' && a.mag ? 'M ' + a.mag.toFixed(1) : a.what)); b.setAttribute('aria-label', a.what + ': ' + a.title);
+      b.addEventListener('click', function (e) { e.stopPropagation(); showPop(marks.get(a.id).a, b); }); o.markers.appendChild(b); marks.set(a.id, { a: a, el: b });
+    });
+    marks.forEach(function (m, id) { if (!keep[id]) { m.el.remove(); marks.delete(id); } });
+  }
+  function alertBody(a, into) {
+    into.appendChild(el('div', 'k', a.what + ' · ' + (a.level === 'red' ? 'red alert' : a.level === 'orange' ? 'orange alert' : 'strong earthquake')));
+    into.appendChild(el('b', null, a.title)); if (a.detail) into.appendChild(el('p', null, a.detail));
+    const z = wxZone(a.lat, a.lon, lookup()), c = wxClock(a.t0, z, h12), p = el('p', 'fine'); p.append((a.kind === 'DR' || a.kind === 'FL' || a.kind === 'TC' ? 'Since ' : '') + c.day + ' ' + c.date + ', ' + c.time + ' ' + c.off + (a.t1 && a.kind !== 'EQ' && a.src === 'GDACS' ? ' · last update ' + wxAgo(a.t1, now()) : a.kind === 'EQ' ? ' · ' + wxAgo(a.t0, now()) : '')); into.appendChild(p);
+    const s = el('p', 'fine'); s.append('Source: ', link(a.src === 'USGS' ? 'U.S. Geological Survey' : a.src === 'NWS' ? 'U.S. National Weather Service' : 'GDACS (United Nations and European Commission)', a.url)); if (a.with && a.also) s.append(' and ', link(a.with, a.also)); else if (a.with) s.append(' and ' + a.with); s.append('. An automatic notice, not a warning for the public: follow your national authorities.'); into.appendChild(s);
+  }
+  function showPop(a, at) {
+    askTz(); pop.textContent = ''; pop.className = a.level; alertBody(a, pop); pop.hidden = false; st.pop = a.id;
+    const br = o.box.getBoundingClientRect(), r = at.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(br.width - w - 8, r.left - br.left + 14)) + 'px'; pop.style.top = Math.max(8, Math.min(br.height - hh - 8, r.top - br.top + 22)) + 'px';
+  }
+
+  /* ---- drawing ---- */
+  function arrow(deg) { const s = wxSvg(['M12 3l5.2 16.2L12 15.6l-5.2 3.6z'], true); s.style.transform = 'rotate(' + deg.toFixed(0) + 'deg)'; return s; }
+  function warnIcon() { return wxSvg(['M12 4.2l8.6 15H3.4z', 'M12 10v4.4M12 17v.01']); }
+  function hereAlerts() { return st.p ? wxNear(st.alerts, st.p.lon, st.p.lat).concat(st.nws) : []; }
+  function paint() {
+    const t = now(), c = st.p ? st.cache.get(st.p.key) : null, w = c && c.w, clock = wxClock(t, st.zone || null, h12), al = hereAlerts();
+    const sig = [st.show, st.name, clock.time, clock.off, w ? w.src + w.t + Math.round(w.tempC * 10) : c && c.failed ? 'x' : '?', st.unit.t, st.unit.w, al.map(function (a) { return a.id; }).join(), Math.round(st.north / 4), st.open].join('|');
+    if (sig === st.sig) return; st.sig = sig; root.hidden = !st.show; if (!st.show) return;
+    pill.textContent = ''; pill.appendChild(wxIcon(w ? w.sky : { sky: null })); pill.appendChild(el('span', 'w-pl', st.name || wxCoords(st.p.lon, st.p.lat)));
+    const tm = el('span', 'w-tm', clock.day + ' ' + clock.time); tm.appendChild(el('small', null, clock.off)); pill.appendChild(tm);
+    if (w) {
+      pill.appendChild(el('span', 'w-sep')); pill.appendChild(el('span', 'w-tp', wxTemp(w.tempC, st.unit.t)));
+      if (w.windMs != null) { const wd = el('span', 'w-wd'); if (w.windFrom != null && w.windMs >= 0.3) wd.appendChild(arrow(w.windFrom + 180 + st.north)); wd.append(wxSpeed(w.windMs, st.unit.w)); pill.appendChild(wd); }
+      const wet = w.rainMm != null && w.rainMm >= 0.05; pill.appendChild(el('span', 'w-sk' + (wet ? ' wet' : ''), wet ? (w.sky.falls || 'rain') + ' ' + wxAmount(w.rainMm, st.unit.t === 'F' ? 'in' : 'mm') : w.sky.words || ''));
+    } else pill.appendChild(el('span', 'w-wait', c && c.failed ? 'weather not available' : 'reading the weather'));
+    if (al.length) { const top = al[0], tag = el('span', 'w-al' + (top.level === 'red' ? ' red' : '')); tag.appendChild(warnIcon()); tag.append(top.what + (al.length > 1 ? ' +' + (al.length - 1) : '')); pill.appendChild(tag); }
+    if (st.open) paintMore();
+  }
+  function paintMore() {
+    const t = now(), c = st.p ? st.cache.get(st.p.key) : null, w = c && c.w, clock = wxClock(t, st.zone || null, h12), al = hereAlerts(); more.textContent = '';
+    more.appendChild(el('h4', null, st.name || (st.p ? wxCoords(st.p.lon, st.p.lat) : '')));
+    if (w) {
+      const big = el('div', 'big', wxTemp(w.tempC, st.unit.t)); big.appendChild(el('small', null, w.sky.words)); more.appendChild(big);
+      const dl = el('dl'), row = function (k, v) { dl.appendChild(el('dt', null, k)); dl.appendChild(el('dd', null, v)); };
+      if (w.windMs != null) row('Wind', (w.windFrom != null && w.windMs >= 0.3 ? 'from ' + wxCompass(w.windFrom) + ', ' : '') + wxSpeed(w.windMs, st.unit.w));
+      if (w.rainMm != null) row(w.sky.falls === 'snow' ? 'Snow' : 'Rain', w.rainMm < 0.05 ? 'none' : wxAmount(w.rainMm, st.unit.t === 'F' ? 'in' : 'mm').replace('/h', '') + (w.src === 'met' ? ' in the hour ahead' : ' an hour') + (w.sky.falls === 'snow' ? ', as water' : ''));
+      if (w.cloud != null) row('Cloud', Math.round(w.cloud) + '%'); if (w.rh != null) row('Humidity', Math.round(w.rh) + '%'); if (w.hPa != null) row('Pressure', Math.round(w.hPa) + ' hPa');
+      row('Local time', clock.day + ' ' + clock.date + ', ' + clock.time + ' · ' + clock.off); more.appendChild(dl);
+      const hour = wxClock(w.t, st.zone || null, h12), s = el('p', 'src');
+      if (w.src === 'met') s.append('The model’s value for ' + hour.time + ' at this point, from ', link('MET Norway', 'https://www.met.no/en'), ' (', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ').');
+      else s.append('The global model’s value for ' + hour.time + ' on a grid of about ' + Math.round((w.grid || 0.5) * 111) + ' km, from ', link('NOAA GFS', 'https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast'), '. Rough in mountains and on coasts.');
+      more.appendChild(s);
+    } else {
+      const dl = el('dl'); dl.appendChild(el('dt', null, 'Local time')); dl.appendChild(el('dd', null, clock.day + ' ' + clock.date + ', ' + clock.time + ' · ' + clock.off)); more.appendChild(dl);
+      more.appendChild(el('p', 'src', c && c.failed ? 'The weather services did not answer for this place. Nothing is shown rather than an old figure.' : 'Reading the weather for this place.'));
+    }
+    if (al.length) { const ul = el('ul'); al.forEach(function (a) { const li = el('li', a.level); alertBody(a, li); ul.appendChild(li); }); more.appendChild(ul); }
+    if (st.alertFail.length) more.appendChild(el('p', 'fine', 'Signals of disaster: ' + st.alertFail.join(' and ') + ' did not answer just now, so the map may be missing some.'));
+    const un = el('div', 'un'), ub = function (label, on, set) { const b = el('button', null, label); b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', function (e) { e.stopPropagation(); set(); try { localStorage.setItem('ccg.wx.units', JSON.stringify(st.unit)); } catch (x) { /* kept for this visit only */ } st.sig = ''; paint(); }); un.appendChild(b); };
+    ub('°C', st.unit.t === 'C', function () { st.unit.t = 'C'; }); ub('°F', st.unit.t === 'F', function () { st.unit.t = 'F'; }); ub('m/s', st.unit.w === 'ms', function () { st.unit.w = 'ms'; }); ub('km/h', st.unit.w === 'kmh', function () { st.unit.w = 'kmh'; }); ub('mph', st.unit.w === 'mph', function () { st.unit.w = 'mph'; }); more.appendChild(un);
+    more.appendChild(el('p', 'fine', 'Figures of a weather model for this hour, not a measurement, a forecast or a warning. For decisions, use your national weather service.'));
+  }
+  function placeMarks() {
+    marks.forEach(function (m) {
+      G.project(m.a.lon, m.a.lat, pr);
+      if (!pr.visible) { if (m.on !== false) { m.el.style.display = 'none'; m.on = false; } if (st.pop === m.a.id) { pop.hidden = true; st.pop = null; } return; }
+      if (m.on !== true) { m.el.style.display = ''; m.on = true; } m.el.style.transform = 'translate(' + pr.x.toFixed(1) + 'px,' + (pr.y - 9).toFixed(1) + 'px)';
+    });
+  }
+
+  const api = {
+    /* every frame: the markers follow the globe; a few times a second, the place in view is read and the line kept true */
+    frame: function () {
+      if (st.stopped) return; placeMarks(); const t = now(); if (t - st.tickAt < 180) return; st.tickAt = t; st.tick++;
+      const v = G.view, alt = G.altitudeKm(), busy = !!(o.busy && o.busy()) || !!v.fly;
+      if (!st.alertTimer && t - st.born > 2500) { st.alertTimer = 1; loadAlerts(true); loadWind().catch(function () { /* the streaks keep the sample they had */ }); }
+      if (st.alertTimer && t - st.alertAt > 15 * 60000 && !document.hidden) loadAlerts(false);
+      if (st.picWant && !st.pic) loadFields().catch(function () { /* the map stays as it was */ });
+      if (st.tick % 300 === 0 && !document.hidden) {         /* about once a minute: fields more than two hours from now are read again */
+        if (st.wind && Math.abs(t - st.wind.valid) > 2.2 * 3600000) { st.runs.wind = null; loadWind().catch(function () { /* the streaks keep what they had */ }); }
+        if (st.pic && Math.abs(t - st.pic.valid) > 2.2 * 3600000) { st.runs.half = null; if (st.picWant) loadFields().catch(function () { /* the map stays as it was */ }); }
+      }
+      const show = !busy && alt <= ALT; if (show !== st.show) { st.show = show; st.sig = ''; if (!show) { st.open = false; more.hidden = true; pill.setAttribute('aria-expanded', 'false'); } }
+      if (!show) { paint(); return; }
+      const p = wxPoint(v.lon, v.lat);
+      if (p.key !== st.key) { st.key = p.key; st.p = p; st.since = t; st.name = null; st.named = false; st.zone = undefined; st.sig = ''; askTz(); }
+      if (st.zone === undefined) { const lk = lookup(); if (lk) st.zone = wxZone(p.lat, p.lon, lk); }
+      if (!st.named && o.nameOf) { const n = o.nameOf(p.lon, p.lat); if (n !== undefined) { st.name = n; st.named = true; st.sig = ''; } }
+      if (t - st.since >= 700) { ask(p); if (st.zone) askNws(p); }
+      G.project(p.lon, p.lat, pr); G.project(p.lon, Math.min(89.9, p.lat + 0.02), pn); if (pr.visible && pn.visible) st.north = Math.atan2(pn.x - pr.x, -(pn.y - pr.y)) / WX_D;
+      paint();
+    },
+    wantPicture: function (on) { st.picWant = !!on; if (on) loadFields().catch(function () { /* the map stays as it was */ }); return st.pic; },
+    picture: function () { return st.pic; }, wind: function () { return st.wind; }, alerts: function () { return st.alerts.slice(); },
+    refresh: function () { loadAlerts(true); }, stop: function () { st.stopped = true; root.hidden = true; marks.forEach(function (m) { m.el.remove(); }); marks.clear(); },
+    state: function () { const c = st.p ? st.cache.get(st.p.key) : null; return { show: st.show, key: st.key, name: st.name, zone: st.zone, wx: c ? c.w : null, failed: !!(c && c.failed), pending: !!(c && c.pending), alerts: st.alerts.length, here: hereAlerts().length, alertFail: st.alertFail.slice(), wind: st.wind ? st.wind.valid : null, picture: st.pic ? st.pic.valid : null, metAsked: st.metLog.length, text: pill.textContent }; }
+  };
+  return api;
 }
 
 /* The arcade: small retro games played on the map itself. A game takes a real place (a wide landmark, a street grid, an airport, a launch pad,
@@ -7448,7 +8043,7 @@ const LEVERS = [
   { id: 'other', label: 'N₂O and F-gases', hint: 'Fertiliser management, refrigerants' },
   { id: 'delay', label: 'Delay before action starts', hint: 'Years lost before the levers begin to move', years: true }
 ];
-const LAYERS = [['temp', 'Temperature', '#e87a40'], ['rain', 'Rainfall', '#1f8f86'], ['wind', 'Winds', '#9edbff'], ['ocean', 'Ocean currents', '#40ffd1'], ['co2', 'CO₂ plumes', '#c98bff'],
+const LAYERS = [['temp', 'Temperature', '#e87a40'], ['rain', 'Rainfall', '#1f8f86'], ['nowC', 'Clouds & rain now', '#dfeaf6'], ['nowT', 'Temperature now', '#f4a650'], ['wind', 'Winds', '#9edbff'], ['ocean', 'Ocean currents', '#40ffd1'], ['co2', 'CO₂ plumes', '#c98bff'],
   ['ice', 'Sea ice', '#dcecff'], ['reefs', 'Coral reefs', '#1af2cc'], ['tipping', 'Tipping elements', '#fbb315'], ['night', 'Night lights', '#ffd27a'], ['borders', 'Borders', '#ffffff']];
 /* threshold ranges: Armstrong McKay et al. 2022, except warm-water coral reefs from the Global Tipping Points Report 2025;
    global warming in degC, central estimate (minimum to maximum) */
@@ -7487,6 +8082,12 @@ const SOURCES = [
   ['NASA Earth Observatory: Blue Marble Next Generation (April 2004) and topography, used if the imagery service cannot be reached', 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'],
   ['NASA Earth Observatory: Earth at Night (Black Marble) 2016', 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps'],
   ['NOAA GFS wind and OSCAR ocean-current samples, as packaged in cambecc/earth', 'https://github.com/cambecc/earth'],
+  ['MET Norway, Locationforecast 2.0: the weather shown for the place in view (data from MET Norway, CC BY 4.0)', 'https://api.met.no/doc/License'],
+  ['NOAA Global Forecast System, read from NOAA Open Data Dissemination: the winds now and the live maps of temperature, cloud, rain and snow (open data; this page reads and redraws it, and is not affiliated with NOAA)', 'https://registry.opendata.aws/noaa-gfs-bdp-pds/'],
+  ['GDACS, the Global Disaster Alert and Coordination System of the United Nations and the European Commission: orange and red alerts', 'https://www.gdacs.org/'],
+  ['U.S. Geological Survey, Earthquake Hazards Program: earthquakes of magnitude 6 and more', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php'],
+  ['U.S. National Weather Service: severe and extreme warnings in force, for places in the United States', 'https://www.weather.gov/documentation/services-web-api'],
+  ['Time zones of places: tz-lookup by PhotoStructure (CC0), made from timezone-boundary-builder, which is built on OpenStreetMap data (ODbL)', 'https://github.com/photostructure/tz-lookup'],
   ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
   ['three.js r187 (MIT licence), loaded from cdnjs', 'https://threejs.org/'],
 ];
@@ -7614,7 +8215,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   function runLevers(lv) { const p = LM.build(lv); return makeSeries(p, eng.run(p)); }
   const S = {
     year: TODAY, playing: false, speed: 9, scen: 'trend', lv: Object.assign({}, LM.presets.trend),
-    layers: { temp: true, rain: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, tipping: true, night: false, borders: true },
+    layers: { temp: true, rain: false, nowT: false, nowC: false, wind: true, ocean: false, co2: true, ice: true, reefs: false, tipping: true, night: false, borders: true },
     series: {}
   };
   for (const k of ['trend', 'max', 'plan']) { S.series[k] = runLevers(LM.presets[k]); await breathe(); }
@@ -7697,12 +8298,13 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
 
   /* ---- static interface ---- */
-  const layerBox = $('layers'), chipEl = {};
+  const layerBox = $('layers'), chipEl = {}, COLOURED = ['temp', 'rain', 'nowT', 'nowC'];
+  let weather = null;                             /* the weather now and the signals of disaster, made further down (src/wx.js) */
   LAYERS.forEach(function (L) {
     const b = el('button', 'chip'); b.type = 'button'; b.style.setProperty('--c', L[2]); b.appendChild(el('i')); b.appendChild(document.createTextNode(L[1]));
     b.addEventListener('click', function () {
       S.layers[L[0]] = !S.layers[L[0]];
-      if (L[0] === 'temp' && S.layers.temp) S.layers.rain = false; if (L[0] === 'rain' && S.layers.rain) S.layers.temp = false;
+      if (COLOURED.indexOf(L[0]) >= 0 && S.layers[L[0]]) COLOURED.forEach(function (k) { if (k !== L[0]) S.layers[k] = false; });      /* one colour over the globe at a time */
       applyLayers();
     });
     layerBox.appendChild(b); chipEl[L[0]] = b;
@@ -7903,8 +8505,21 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   function applyLayers() {
     Object.keys(S.layers).forEach(function (k) { if (k in globe.layers) globe.layers[k] = S.layers[k]; if (chipEl[k]) chipEl[k].setAttribute('aria-pressed', String(!!S.layers[k])); });
     globe.setLayers();
-    const mode = S.layers.temp ? 'temp' : S.layers.rain ? 'rain' : null; $('templegend').style.display = mode ? '' : 'none';
-    if (mode) {
+    const live = S.layers.nowT ? 'nowT' : S.layers.nowC ? 'nowC' : null, pic = weather ? weather.wantPicture(!!live) : null, wxBtn = $('btn-wx');
+    if (wxBtn) wxBtn.setAttribute('aria-pressed', String(!!live));
+    const mode = live ? (pic ? live : null) : S.layers.temp ? 'temp' : S.layers.rain ? 'rain' : null; $('templegend').style.display = mode || live ? '' : 'none';
+    if (live) {
+      const bar = $('tempbar'), tk = $('tempticks'), hour = pic ? utcHour(pic.valid) : ''; tk.textContent = '';
+      const tick = function (at, text, last) { const e = el('span', null, text); e.style.left = at + '%'; if (last) e.style.transform = 'translateX(-100%)'; tk.appendChild(e); };
+      if (live === 'nowT') {
+        bar.style.background = 'linear-gradient(90deg,' + NOW_T_STOPS.filter(function (q) { return q[0] >= -40 && q[0] <= 45; }).map(function (q) { return q[1] + ' ' + ((q[0] + 40) / 85 * 100).toFixed(1) + '%'; }).join(',') + ')';
+        [[-40, '−40'], [-20, '−20'], [0, '0'], [20, '20'], [40, '40']].forEach(function (q, i, arr) { tick((q[0] + 40) / 85 * 100, q[1], i === arr.length - 1); });
+      } else {
+        bar.style.background = 'linear-gradient(90deg,' + NOW_R_STOPS.map(function (q) { return q[1] + ' ' + (q[0] * 100).toFixed(0) + '%'; }).join(',') + ')';
+        [[0.5, '0.5'], [2, '2'], [8, '8'], [30, '30']].forEach(function (q, i, arr) { tick(Math.sqrt(q[0] / 30) * 100, q[1], i === arr.length - 1); });
+      }
+      $('tempcap').textContent = !pic ? 'Reading the fields of the hour from NOAA…' : (live === 'nowT' ? 'Air temperature now, °C, 2 m above the ground' : 'Rain and snow now, mm an hour (snow in lilac), under the model’s cloud in white') + ' · NOAA GFS for ' + hour + ' · a model, not a measurement';
+    } else if (mode) {
       const stops = mode === 'temp' ? TEMP_STOPS.filter(function (s) { return s[0] >= -1; }) : RAIN_STOPS, a = mode === 'temp' ? -1 : -40, w = mode === 'temp' ? 9 : 80;
       $('tempbar').style.background = 'linear-gradient(90deg,' + stops.map(function (s) { return s[1] + ' ' + ((s[0] - a) / w * 100).toFixed(1) + '%'; }).join(',') + ')';
       const tk = $('tempticks'); tk.textContent = '';
@@ -7915,7 +8530,8 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     }
     const fk = $('flowkey'); fk.textContent = '';
     function key(color, text, cls) { const s = el('span'), i = el('i', cls); i.style.setProperty('--c', color); s.appendChild(i); s.appendChild(document.createTextNode(text)); fk.appendChild(s); }
-    if (S.layers.wind) key('#9edbff', 'Winds: NOAA GFS, 31 Jan 2014');
+    const wnd = weather ? weather.wind() : null;
+    if (S.layers.wind) key('#9edbff', wnd ? 'Winds now: NOAA GFS for ' + utcHour(wnd.valid) : 'Winds: NOAA GFS, 31 Jan 2014');
     if (S.layers.ocean) key('#40ffd1', 'Currents: OSCAR, 31 Jan 2014');
     if (S.layers.co2) key('#c98bff', 'CO₂ plumes: illustrative, scaled to national emissions');
     if (S.layers.tipping) { key('#b9c5d2', 'Tipping element: below range', 'dm'); key('#fbb315', 'in range', 'dm f'); key('#dc3c3d', 'past central estimate', 'dm f'); }
@@ -7991,7 +8607,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   function setPlaying(p) { S.playing = p; $('play').textContent = p ? '❚❚' : '▶'; $('play').setAttribute('aria-label', p ? 'Pause timeline' : 'Play timeline'); }
   globe.onFrame(function (dt) {
     if (S.playing) { S.year += S.speed * dt; if (S.year >= Y1) { S.year = Y1; setPlaying(false); } render(false); }
-    placeMarkers();
+    placeMarkers(); if (weather) weather.frame();
     if (++story.tick % 12 === 0) storyWatch(); if (story.tick % 20 === 0) { credit(); veilLegend(); tiltHint(); }
     if (hoverAt && !hov.hidden && ++hoverTick % 8 === 0) regionInfo(hoverAt[0], hoverAt[1]);       /* keep the card true while the globe turns or the year runs */
   });
@@ -8160,6 +8776,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
 
   /* ---- the arcade: retro games on the map ---- */
   let ARC_API = 'https://ccg-arcade.jazzson.workers.dev';                               /* the address of the board service of the arcade, once there is one */
+  const WX_RELAY = '';                            /* another address for the weather of a point: a relay of the site's own that keeps answers for a while; empty, the page asks MET Norway itself */
   const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag, site: /\/next\/(index\.html)?$/.test(location.pathname) ? location.origin + location.pathname.replace(/index\.html$/, '') : null }) : null;   /* a card made on the preview page leads back to the preview, where its place is known */
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   /* the keeper's view of the boards, for whoever opens the page with ?keeper=1: without the key of the board service it can change nothing */
@@ -8181,8 +8798,25 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
   function findShow(on) {
     findBox.hidden = !on; findBtn.setAttribute('aria-expanded', String(on)); if (!on) return; showMenu(false); findQ.value = ''; findFill(); setTimeout(function () { findQ.focus(); }, 20);
-    if (!townsAsked) { townsAsked = true; fetch(AP + 'data/cities.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.towns)) { towns = j.towns; if (!findBox.hidden) findFill(); } }).catch(function () { /* the places of the arcade can still be found */ }); }
+    askTowns();
   }
+  function askTowns() { if (townsAsked) return; townsAsked = true; fetch(AP + 'data/cities.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.towns)) { towns = j.towns; if (!findBox.hidden) findFill(); } }).catch(function () { /* the places of the arcade can still be found */ }); }
+  /* ---- the weather now, the local hour and signals of disaster (src/wx.js). The line at the top names the place in view: a place of the
+     arcade when the view stands on one, otherwise the largest town close by ---- */
+  function utcHour(ms) { const d = new Date(ms), p2 = function (v) { return (v < 10 ? '0' : '') + v; }; return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' UTC'; }
+  function nameHere(lon, lat) {
+    if (arcade) { let best = null, bd = 1.0; arcade.places.forEach(function (p) { if (/^lab-/.test(p.id)) return; const km = wxKm(lon, lat, p.lon, p.lat); if (km < bd) { bd = km; best = p; } }); if (best) return best.name; }
+    if (!towns) { askTowns(); return undefined; }
+    const t = wxTown(towns, lon, lat); return t ? (t.at ? t.name : 'near ' + t.name) : null;
+  }
+  weather = globe.at && typeof createWeather === 'function' && !/[?&]weather=off/.test(location.search) ? createWeather({ box: $('stage'), markers: markerBox, globe: globe, base: AP, nameOf: nameHere, met: WX_RELAY,
+    busy: function () { return tour.on || !!story.cur || document.body.classList.contains('arcade') || document.body.classList.contains('cinema'); },
+    onWind: function (w) { if (globe.setWind(w.u, w.v)) applyLayers(); }, onPicture: function (p) { if (globe.setLive(p.px, p.nx, p.ny)) applyLayers(); } }) : null;
+  const wxBtn = $('btn-wx');
+  if (wxBtn && weather) wxBtn.addEventListener('click', function () {      /* the cloud in the top bar: the live map of cloud, rain and snow, on and off */
+    const on = !(S.layers.nowC || S.layers.nowT); COLOURED.forEach(function (k) { S.layers[k] = false; }); if (on) S.layers.nowC = true; else S.layers.temp = true;
+    document.body.classList.toggle('show-layers', on || menu.querySelector('[data-act=layers]').getAttribute('aria-pressed') === 'true'); applyLayers(); window.dispatchEvent(new Event('resize'));
+  }); else if (wxBtn) wxBtn.hidden = true;
   function findGo(r) {
     findShow(false); if (tour.on) endTour(false); closeStory(true);
     if (r.kind === 'game' && arcade) arcade.flyTo(r.id); else if (arcade) arcade.cruise({ name: r.name, lon: r.lon, lat: r.lat }); else globe.flyTo(r.lon, r.lat, 0.0045);
@@ -8228,7 +8862,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   fetch(AP + 'data/stars.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && globe.setStars) globe.setStars(j.stars); }).catch(function () {});
   setTimeout(showHint, reduce ? 600 : 5600);
   if (bigScreen && !reduce) setTimeout(function () { globe.loadSky(AP + 'img/sky_4k.jpg'); }, 7000);
-  window.__sim = { arcade: arcade, S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (k === 'temp' && v) S.layers.rain = false; if (k === 'rain' && v) S.layers.temp = false; applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
+  window.__sim = { arcade: arcade, weather: weather, S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (v && COLOURED.indexOf(k) >= 0) COLOURED.forEach(function (q) { if (q !== k) S.layers[q] = false; }); applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
   } catch (e) { fail('The page hit a problem while starting (' + (e && e.message ? e.message : e) + '). Reload to try again.'); throw e; }
 })();
 
