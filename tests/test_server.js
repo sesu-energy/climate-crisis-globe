@@ -56,6 +56,35 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper', BLOCK: 'grumpkin
   r = await call('DELETE', '/b/x-us-sphere/player.one', null, { admin: 'open-sesame' }); ok(r.status === 200 && r.j.removed === 1 && (await call('GET', '/b/x-us-sphere')).j.top.length === 0, 'with it, the line is gone');
   r = await call('OPTIONS', '/b/x-us-sphere'); ok(r.status === 204 && r.cors === SITE, 'a browser may ask first');
 
+  /* ---- SESU's own name: the page gives @sesuai0918 as SESU's account, so the service writes it, and what reads like it, for SESU's own browsers alone ---- */
+  { const KEY3 = 'c'.repeat(32), KEY4 = 'd'.repeat(32), rows = function () { return db.prepare('SELECT COUNT(*) AS c FROM scores').get().c; }, counted = function () { return db.prepare('SELECT COALESCE(SUM(n), 0) AS c FROM quota').get().c; }, line = async function () { return (await call('GET', '/b/x-us-sphere')).j.top.filter(function (e) { return e.n === 'sesuai0918'; })[0]; };
+    const KEPT = ['sesuai0918', 'SESUAI0918', '@sesuai0918', 'sesu.ai_0918', 'SESU_AI_09_18', 'sesuaiO9l8', 'sesuaI0918', 'real_sesuai0918', 'sesuai0918.official', '\uff53\uff45\uff53\uff55\uff41\uff49\uff10\uff19\uff11\uff18', '\u0455\u0435\u0455u\u0430\u04560918', '\uc138\uc218sesuai0918'], FREE = ['sesu', 'sesuai', 'sesu.ai', 'sesuai0919', 'sesuai091', 'player.one', '\ud558\ub298', ''];
+    ok(KEPT.every(function (n) { return W.reserved(W.cleanName(n)); }) && FREE.every(function (n) { return !W.reserved(W.cleanName(n)); }) && W.alike('S.e_s-U A\u0456 O9l8') === W.alike('sesuai0918'),
+      'SESU\'s name is known in capitals, with dots and lines, with look-alike letters of other alphabets, with o for 0 and l for 1, and inside a longer name; sesu, sesuai and sesuai0919 are other names');
+    db.exec('DROP TABLE owners');                                                              /* the database as it stands before the keeper has named a browser: the table is not there */
+    const r0 = rows(), c0 = counted();
+    for (const n of ['sesuai0918', '@SESUAI0918', 'sesu.ai_0918', 'sesuaiO9l8', 'real_sesuai0918']) { r = await call('POST', '/b/x-us-sphere', { n: n, s: 500, g: 2, key: KEY3 }); ok(r.status === 409 && r.j.error === 'reserved', 'refused to a browser that is not SESU\'s: ' + n + ' (' + r.status + ' ' + (r.j && r.j.error) + ')'); }
+    ok(rows() === r0 && counted() === c0 && !(await line()), 'and nothing of it is written or counted');
+    r = await call('POST', '/b/x-us-sphere', { n: 'sesu', s: 500, g: 2, key: KEY3 }); ok(r.status === 200 && r.j.ok, 'a name that only begins like it is written as any other');
+    r = await call('POST', '/own', { key: KEY3 }); const w2 = await call('POST', '/own', { key: KEY3 }, { admin: 'guess' }), w3 = await call('DELETE', '/own'), w4 = await call('GET', '/own', null, { admin: 'open-sesame' });
+    ok(r.status === 403 && w2.status === 403 && w3.status === 403 && w4.status === 405, 'without the keeper\'s key no browser is named and none is forgotten');
+    { const keep = env.ADMIN_KEY; delete env.ADMIN_KEY; r = await call('POST', '/own', { key: KEY3 }, { admin: 'undefined' }); env.ADMIN_KEY = keep; ok(r.status === 403, 'a service with no key set names nobody'); }
+    r = await call('POST', '/own', { key: 'short' }, { admin: 'open-sesame' }); ok(r.status === 400, 'what is no key of a browser is not named');
+    r = await call('POST', '/own', { key: KEY3 }, { admin: 'open-sesame', origin: 'https://elsewhere.example' }); ok(r.status === 403 && !r.cors, 'a page elsewhere cannot name a browser, even with the key');
+    r = await call('POST', '/own', { key: KEY3 }, { admin: 'open-sesame' }); const again = await call('POST', '/own', { key: KEY3 }, { admin: 'open-sesame' }), kept = db.prepare('SELECT own FROM owners').all();
+    ok(r.status === 200 && r.j.ok && r.j.n === 1 && again.j.n === 1 && kept.length === 1 && kept[0].own !== KEY3 && /^[0-9a-f]{32}$/.test(kept[0].own), 'with the key a browser is named, once however often it is asked, and the service keeps a hash of its key alone (it makes the table for it)');
+    r = await call('POST', '/b/x-us-sphere', { n: '@sesuai0918', s: 7000, g: 3, m: 'hello from SESU', key: KEY3 }); let own = await line();
+    ok(r.status === 200 && r.j.ok && own && own.s === 7000 && own.m === 'hello from SESU', 'the browser the keeper named writes under SESU\'s name');
+    r = await call('POST', '/b/x-us-sphere', { n: 'sesuai0918', s: 9999, g: 4, key: KEY4 }); ok(r.status === 409 && r.j.error === 'reserved' && (await line()).s === 7000, 'another browser still cannot, also where the name already stands');
+    await call('POST', '/own', { key: KEY4 }, { admin: 'open-sesame' }); r = await call('POST', '/b/x-us-sphere', { n: 'sesuai0918', s: 9999, g: 4, key: KEY4 });
+    ok(r.status === 200 && r.j.ok && (await line()).s === 9999 && db.prepare('SELECT COUNT(*) AS c FROM owners').get().c === 2, 'a second browser of SESU\'s, once named, betters the same line: the name belongs to SESU, not to one browser');
+    r = await call('POST', '/b/x-us-sphere', { n: 'sesu', s: 9000, g: 4, key: KEY4 }); ok(r.status === 409 && r.j.error === 'taken', 'for any other name a named browser is a browser like the rest');
+    for (let i = 0; i < 30; i++) await call('POST', '/own', { key: (i + 16).toString(16).padStart(2, '0').repeat(16) }, { admin: 'open-sesame' });
+    r = await call('POST', '/own', { key: 'e'.repeat(32) }, { admin: 'open-sesame' }); ok(r.status === 409 && r.j.error === 'full' && db.prepare('SELECT COUNT(*) AS c FROM owners').get().c === 20, 'twenty browsers at most are named');
+    r = await call('DELETE', '/own', null, { admin: 'open-sesame' }); const after = await call('POST', '/b/x-us-sphere', { n: 'sesuai0918', s: 20000, g: 5, key: KEY3 });
+    ok(r.status === 200 && r.j.removed === 20 && after.status === 409 && after.j.error === 'reserved' && (await line()).s === 9999, 'the keeper forgets every named browser at once: the lines written stay, and nobody writes under the name until a browser is named again');
+    r = await call('DELETE', '/b/x-us-sphere/sesuai0918', null, { admin: 'open-sesame' }); await call('DELETE', '/b/x-us-sphere/sesu', null, { admin: 'open-sesame' }); ok(r.j.removed === 1 && (await call('GET', '/b/x-us-sphere')).j.top.length === 0, 'and a line under the name is taken off like any other'); }
+
   /* ---- the weather relay: MET Norway's answer for a point of the grid, for the site alone, asked once until it expires ---- */
   { const store = new Map(); globalThis.caches = { default: { match: async function (q) { const v = store.get(q.url); return v ? new Response(v.body, { headers: v.headers }) : undefined; }, put: async function (q, res) { const h = {}; res.headers.forEach(function (v, k) { h[k] = v; }); store.set(q.url, { body: await res.text(), headers: h }); }, delete: async function (q) { return store.delete(q.url); } } };
     let clock = Date.UTC(2026, 11, 25, 5, 20, 0), asked = [], answer = null; const H = 3600000;
@@ -98,6 +127,6 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper', BLOCK: 'grumpkin
     r = await wx('?lat=-30&lon=-40', { ip: '192.0.2.77' }); ok(r.status === 200, 'what is kept is still given to that address');
     r = await call('GET', '/b/x-us-sphere'); ok(r.status === 200 && Array.isArray(r.j.top), 'and the boards answer as before');
     delete globalThis.caches; }
-  console.log((bad ? bad + ' problem(s)' : 'server ok') + ' | boards of fifty, one line a name, 200 writes a day an address | the weather relay asks MET Norway once a point until its answer expires');
+  console.log((bad ? bad + ' problem(s)' : 'server ok') + ' | boards of fifty, one line a name, 200 writes a day an address | SESU\'s name for SESU\'s browsers alone | the weather relay asks MET Norway once a point until its answer expires');
   process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log('ERROR', e.stack || e); process.exit(1); });

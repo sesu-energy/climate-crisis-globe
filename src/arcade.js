@@ -126,6 +126,13 @@ function arcBoard(table, e, keep) {
 }
 /* SESU's own account on Instagram. The words that go with a shared card name it, and the page gives it as the way to write to SESU (Methods) */
 const ARC_SESU = 'sesuai0918';
+/* SESU's name on the boards. The page gives @sesuai0918 as SESU's account, so a line under that name would read as SESU's word. The board service
+   writes it, and every name that reads like it or holds it, only for a browser the keeper of the site has named as SESU's own (server/worker.js,
+   alike and reserved: arcAlike and arcOwnName here must give the same answers, and a test holds them to it). The page tells a player before a
+   line is sent; the answer that counts is the service's. A browser the keeper has named remembers it (own, in what the browser keeps). */
+const ARC_LOOKS = { '\u0455': 's', '\u0435': 'e', '\u03b5': 'e', '\u0430': 'a', '\u03b1': 'a', '\u0456': 'i', '\u03b9': 'i', '\u0131': 'i', '\u043e': 'o', '\u03bf': 'o', '\u03c5': 'u', '\u057d': 'u' };
+function arcAlike(s) { return Array.from(String(s == null ? '' : s).normalize('NFKC').toLowerCase()).map(function (c) { return ARC_LOOKS[c] || c; }).join('').replace(/[^a-z0-9]/g, '').replace(/o/g, '0').replace(/[il]/g, '1'); }
+function arcOwnName(n) { return arcAlike(n).indexOf(arcAlike(ARC_SESU)) >= 0; }
 /* the words that go with a shared card: the result, the record, the trophy when it is won, where to play (and what to beat), and the tags */
 function arcCaption(o) {
   const lines = [(o.done ? 'ALL ' + o.n + ' STAGES CLEAR' : 'STAGE ' + o.k + '/' + o.n) + ' - ' + o.game + ' at ' + o.place,
@@ -174,6 +181,7 @@ function arcStore(j, old) {
     s.name = typeof j.name === 'string' ? j.name : ''; s.places = obj(j.places); s.boards = obj(j.boards); s.facts = obj(j.facts);
     if (typeof j.key === 'string' && /^[0-9a-f]{32}$/.test(j.key)) s.key = j.key;
     if (typeof j.trip === 'boolean') s.trip = j.trip;
+    if (j.own === true) s.own = true;                                                    /* the keeper named this browser as one of SESU's own */
   } else if (old && typeof old.name === 'string') s.name = old.name;                     /* the name given before places had ladders */
   return s;
 }
@@ -317,7 +325,9 @@ function createArcade(globe, O) {
     if (msg == null && (p.hs <= (p.sent || 0) || (c && c.rows.length >= 50 && p.hs <= c.rows[c.rows.length - 1].s))) return;
     const body = { n: store.name, s: p.hs, g: p.hg, key: store.key }; if (msg != null) body.m = msg;
     fetch(API + '/b/' + encodeURIComponent(pid), { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); }).then(function (o) {
-      if (o[0] === 200) { p.sent = p.hs; A.taken = ''; saveStore(); if (net[pid]) net[pid].t = 0; } else if (o[0] === 409) A.taken = store.name;   /* that name stands on this board from another browser */
+      if (o[0] === 200) { p.sent = p.hs; A.taken = ''; A.kept = ''; saveStore(); if (net[pid]) net[pid].t = 0; }
+      else if (o[0] === 409 && o[1] && o[1].error === 'reserved') { A.kept = store.name; if (store.own) { delete store.own; saveStore(); } }   /* SESU's own name, and the service does not know this browser as SESU's (any more) */
+      else if (o[0] === 409) A.taken = store.name;   /* that name stands on this board from another browser */
     }).catch(function () { /* it stays on the board of this browser */ });
   }
 
@@ -506,15 +516,16 @@ function createArcade(globe, O) {
     items.forEach(function (it) { const b = el('button', it[2] ? 'on' : null, it[0]); b.addEventListener('click', function () { K.hits = {}; K.ptr.tap = false; it[1](); }); d.appendChild(b); }); ui.appendChild(d);
   }
   function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  function setName(n) {                               /* a new name: the lines this browser wrote under the old one go with it */
-    const old = store.name || 'PLAYER'; n = arcName(n); store.name = n === 'PLAYER' ? '' : n; if (n === old) { saveStore(); return; }
+  function setName(n) {                               /* a new name: the lines this browser wrote under the old one go with it. False if the name was not taken: SESU's own name is for SESU's own browsers */
+    const old = store.name || 'PLAYER'; n = arcName(n); if (arcOwnName(n) && !store.own) { A.kept = n; return false; }
+    A.kept = ''; store.name = n === 'PLAYER' ? '' : n; if (n === old) { saveStore(); return true; }
     Object.keys(store.boards).forEach(function (pid) { const t = store.boards[pid], mine = t.filter(function (e) { return e.n === old; })[0]; if (mine && !t.some(function (e) { return e.n === n; })) mine.n = n; });
-    saveStore();
+    saveStore(); return true;
   }
   function nameForm(done) {                           /* '@' and a field for the name; the name is cleaned before it is kept */
     const f = el('form', 'arc-name'); f.append('@'); const i = el('input'); i.maxLength = 30; i.value = store.name || ''; i.setAttribute('aria-label', 'Your name for the boards, as on Instagram'); i.autocomplete = 'off'; i.spellcheck = false; f.appendChild(i);
     const b = el('button', 'arc-x arc-btn', 'OK'); b.style.position = 'static'; b.style.marginTop = '0'; f.appendChild(b); setTimeout(function () { i.focus(); i.select(); }, 30);
-    f.addEventListener('submit', function (e) { e.preventDefault(); setName(i.value); f.remove(); done(); });
+    f.addEventListener('submit', function (e) { e.preventDefault(); if (setName(i.value) === false) { i.value = ''; i.placeholder = 'kept for SESU: take another'; i.focus(); return; } f.remove(); done(); });
     return f;
   }
   function askName(then) {
@@ -666,13 +677,14 @@ function createArcade(globe, O) {
     };
     fill(); box.appendChild(list); pull(pl.id, fill);
     const about = (API ? 'The fifty best of this place, from everyone who plays; your name, total, stage and line are shown to all.' : 'Scores are kept in this browser.') + ' A name that could be an Instagram name opens that page; nobody checks that it is the player\'s own.';
-    const note = el('p', 'arc-note', A.taken && A.taken === me() ? 'The name @' + A.taken + ' already stands on this board from another browser: take another name to be listed here.' : about);
+    const kept = function (n) { return 'The name @' + n + ' is kept for SESU: take another name to be listed here.'; };
+    const note = el('p', 'arc-note', A.kept && A.kept === me() ? kept(A.kept) : A.taken && A.taken === me() ? 'The name @' + A.taken + ' already stands on this board from another browser: take another name to be listed here.' : about);
     if (mine) {                                      /* the player's own line: the name, and a few words for the board */
       const f = el('form', 'arc-say'), n = el('input', 'n'), m = el('input', 'm'), ok = el('button', 'arc-btn', 'SAVE'), row = (store.boards[pl.id] || []).filter(function (e) { return e.n === me(); })[0];
       n.maxLength = 30; n.value = store.name || ''; n.placeholder = 'name'; n.setAttribute('aria-label', 'Your name, as on Instagram'); n.autocomplete = 'off'; n.spellcheck = false;
       m.maxLength = 60; m.value = row && row.m ? row.m : ''; m.placeholder = 'One line for the board'; m.setAttribute('aria-label', 'One line for the board'); m.autocomplete = 'off';
       f.append('@'); f.appendChild(n); f.appendChild(m); f.appendChild(ok);
-      f.addEventListener('submit', function (e) { e.preventDefault(); if (n.value.trim()) setName(n.value); n.value = store.name || ''; post(pl.id, arcLine(m.value)); push(pl.id, arcLine(m.value)); fill(); makeCard(pl); ok.textContent = 'SAVED'; setTimeout(function () { ok.textContent = 'SAVE'; }, 1200); });
+      f.addEventListener('submit', function (e) { e.preventDefault(); if (n.value.trim() && setName(n.value) === false) { note.textContent = kept(A.kept); n.value = store.name || ''; return; } note.textContent = about; n.value = store.name || ''; post(pl.id, arcLine(m.value)); push(pl.id, arcLine(m.value)); fill(); makeCard(pl); ok.textContent = 'SAVED'; setTimeout(function () { ok.textContent = 'SAVE'; }, 1200); });
       box.appendChild(f);
     }
     const acts = el('div', 'arc-acts'), sh = el('button', 'arc-btn', 'SHARE CARD'), tg = el('a', 'arc-btn', '#' + pl.tag + ' ↗');
@@ -942,5 +954,6 @@ function createArcade(globe, O) {
 
   K.icons = ICON;                                    /* games2.js adds the coins of its games */
   const ARC = arcadeGames(K, A);
-  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, openShare: openShare, openTrophies: openTrophies, play: play, share: share, snap: snap, shots: shots, prizeOf: prizeOf, drawCabinet: drawCabinet, tally: tally, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, lib: ARC, drawCard: drawCard, flyOn: flyOn, flyTo: flyTo, cruise: cruise, trip: trip, giftsOf: giftsOf };
+  return { start: start, stop: stop, openMenu: openMenu, openBoard: openBoard, openShare: openShare, openTrophies: openTrophies, play: play, share: share, snap: snap, shots: shots, prizeOf: prizeOf, drawCabinet: drawCabinet, tally: tally, state: A, games: ARC.games, kit: K, look: look, store: store, places: ARC.places, lib: ARC, drawCard: drawCard, flyOn: flyOn, flyTo: flyTo, cruise: cruise, trip: trip, giftsOf: giftsOf,
+    own: function (v) { if (v !== undefined) { if (v) store.own = true; else delete store.own; saveStore(); } return store.own === true; } };   /* whether the keeper named this browser as one of SESU's own (the keeper's view sets it) */
 }
