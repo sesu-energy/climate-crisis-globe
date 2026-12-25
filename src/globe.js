@@ -893,18 +893,29 @@ function createGlobe(canvas, A, stageEl) {
   }
 
   const camV = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
-  const pk3 = new THREE.Vector3();
+  const pk3 = new THREE.Vector3(), pkq = { lon: 0, lat: 0 };
+  /* the place on the ground under a point of the screen, or null where the line of sight meets no ground */
   function pick(cx, cy) {
     const r = canvas.getBoundingClientRect(); const nx = ((cx - r.left) / r.width) * 2 - 1, ny = -((cy - r.top) / r.height) * 2 + 1;
     o3.copy(camera.position); d3.set(nx, ny, 0.5).unproject(camera).sub(o3).normalize();
-    const b = o3.dot(d3); let R = 1, lon = 0, lat = 0;
-    for (let k = 0; k < 3; k++) {                   /* where the relief is drawn, the point is where the line of sight meets the raised ground: found in a few steps */
-      const c = o3.dot(o3) - R * R, disc = b * b - c; if (disc < 0) return k ? { lon: lon, lat: lat } : null;
-      const t = -b - Math.sqrt(disc); if (t < 0) return k ? { lon: lon, lat: lat } : null;
-      const p = pk3.copy(o3).addScaledVector(d3, t); lon = Math.atan2(-p.z, p.x) / DEG; lat = Math.asin(Math.max(-1, Math.min(1, p.y / R))) / DEG;
-      if (!(relK > 0)) break; R = 1 + lift(lon, lat);
+    const b = o3.dot(d3), oo = o3.dot(o3);
+    const near = function (R) { const disc = b * b - (oo - R * R); return disc < 0 ? NaN : -b - Math.sqrt(disc); };            /* how far along the line a sphere about the Earth's centre is first met */
+    const at = function (t) { pk3.copy(o3).addScaledVector(d3, t); const rr = pk3.length(); pkq.lon = Math.atan2(-pk3.z, pk3.x) / DEG; pkq.lat = Math.asin(Math.max(-1, Math.min(1, pk3.y / rr))) / DEG; return rr; };
+    if (!(relK > 0)) { const t = near(1); if (!(t >= 0)) return null; at(t); return { lon: pkq.lon, lat: pkq.lat }; }
+    /* where the relief is drawn, the place is where the line first meets the raised ground. The ground lies in a shell between its lowest and its highest point:
+       the line is walked through that shell in short steps, and the step in which it goes under the ground is halved down to the crossing */
+    const sp = relief.span(), up = Math.max(0, sp[1]) * relK / RELIEF.earth + 2e-7, dn = Math.min(0, sp[0]) * relK / RELIEF.earth - 2e-7;
+    let t0 = near(1 + up); if (!(t0 >= 0)) { if (oo < (1 + up) * (1 + up)) t0 = 0; else return null; }
+    let t1 = near(1 + dn); if (!(t1 >= 0)) { const disc = b * b - (oo - (1 + up) * (1 + up)); t1 = disc < 0 ? NaN : -b + Math.sqrt(disc); } if (!(t1 > t0)) return null;
+    const over = function (t) { return at(t) - 1 - lift(pkq.lon, pkq.lat); };                     /* how far above the ground the line is, in Earth radii */
+    if (over(t0) <= 0) return { lon: pkq.lon, lat: pkq.lat };
+    let ta = t0; const N = 96;
+    for (let i = 1; i <= N; i++) {
+      const tb = t0 + (t1 - t0) * i / N;
+      if (over(tb) <= 0) { let lo = ta, hi = tb; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (over(m) <= 0) hi = m; else lo = m; } at(hi); return { lon: pkq.lon, lat: pkq.lat }; }
+      ta = tb;
     }
-    return { lon: lon, lat: lat };
+    return null;
   }
   const pv = new THREE.Vector3();
   function project(lon, lat, out) {

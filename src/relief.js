@@ -92,7 +92,7 @@ function createRelief(o) {
   function mk() {
     const data = new Float32Array(W * W), tex = new T3.DataTexture(data, W, W, T3.RedFormat, T3.FloatType);
     tex.internalFormat = 'R16F'; tex.minFilter = T3.LinearMipmapLinearFilter; tex.magFilter = T3.LinearFilter; tex.wrapS = tex.wrapT = T3.ClampToEdgeWrapping; tex.generateMipmaps = false; tex.mipmaps = reliefMips(data, W); tex.needsUpdate = true;
-    return { tex: tex, data: data, z: -1, n: 1, c0: 0, r0: 0, base: 0, ok: false, want: null, u: new T3.Vector4(1, 0, 0, 0), o: new T3.Vector2(0, 0), mpt: 1, fx: 0, fy: 0 };
+    return { tex: tex, data: data, z: -1, n: 1, c0: 0, r0: 0, base: 0, lo: 0, hi: 0, ok: false, want: null, u: new T3.Vector4(1, 0, 0, 0), o: new T3.Vector2(0, 0), mpt: 1, fx: 0, fy: 0 };
   }
   const lens = [mk(), mk()];
   let cv = null, cx = null;
@@ -116,6 +116,8 @@ function createRelief(o) {
     const t0 = performance.now(), ts = tilesOf(Wn).map(function (q) { if (!q) return null; const k = key(q[0], q[1], q[2]), v = cache.get(k); cache.delete(k); cache.set(k, v); return v; });      /* tiles in use go to the back of the queue for forgetting */
     let base = 0; const mid = ts[(K >> 1) * K + (K >> 1)] || ts[0]; if (mid) base = Math.round((mid[(P >> 1) * P + (P >> 1)] / 4 - 500) / 16) * 16;
     reliefAssemble(ts, base, L.data); L.tex.mipmaps = reliefMips(L.data, W); L.tex.needsUpdate = true;
+    let lo = Infinity, hi = -Infinity; const d = L.data; for (let i = 0; i < d.length; i++) { const v = d[i]; if (v < lo) lo = v; if (v > hi) hi = v; }      /* the lowest and the highest ground of the window, for finding where a line of sight meets the ground */
+    L.lo = lo + base; L.hi = hi + base;
     L.z = Wn.z; L.n = Wn.n; L.c0 = Wn.c0; L.r0 = Wn.r0; L.base = base; L.ok = true; st.built++; st.ms = performance.now() - t0;
   }
   function place(L, lon, lat) {                               /* where the point in view lies in a lens's window, now */
@@ -152,6 +154,8 @@ function createRelief(o) {
       return reliefMix(q(lens[0]), q(lens[1]), st.h0);
     },
     state: function () { return { on: st.on && !st.down && st.k > 0.02, k: +st.k.toFixed(3), h0: Math.round(st.h0), level: st.level, fine: lens[0].ok ? lens[0].z : -1, coarse: lens[1].ok ? lens[1].z : -1, tiles: cache.size, jobs: st.jobs, built: st.built, ms: +st.ms.toFixed(1), down: st.down, fail: st.fail }; },
+    /* between how many metres below and above the height of the point in view the drawn ground lies (ground outside the windows is drawn at that height itself) */
+    span: function () { let lo = 0, hi = 0; if (st.k > 0) lens.forEach(function (L) { if (L.ok) { lo = Math.min(lo, L.lo - st.h0); hi = Math.max(hi, L.hi - st.h0); } }); return [lo, hi]; },
     h0: function () { return st.h0; }, k: function () { return st.k; }
   };
   return api;
