@@ -441,7 +441,7 @@ function createArcade(globe, O) {
   function cruise(c) {
     if (!c || !isFinite(c.lon) || !isFinite(c.lat)) return false;
     if (A.on) leave(); else { A.on = true; document.body.classList.add('arcade'); resize(); cv.tabIndex = 0; try { cv.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
-    const v0 = globe.view, km = arcKm(v0.lon, v0.lat, c.lon, c.lat); A.phase = 'cruise'; A.t = 0; A.pending = null; A.to = { p: { name: c.name || '' }, km: km, west: (((c.lon - v0.lon) % 360) + 540) % 360 - 180 < 0 }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
+    const v0 = globe.view, km = arcKm(v0.lon, v0.lat, c.lon, c.lat); A.phase = 'cruise'; A.t = 0; A.pending = null; A.to = { p: { name: c.name || '' }, km: km, west: (((c.lon - v0.lon) % 360) + 540) % 360 - 180 < 0, lon: c.lon, lat: c.lat, range: c.range || 0.0045, again: false }; A.fact = null; K.keys = {}; K.hits = {}; K.ptr.tap = false; parts.length = 0;
     ui.hidden = false; ui.textContent = '';
     const x = el('button', 'arc-x', '× ESC'); x.setAttribute('aria-label', 'Leave the flight'); x.addEventListener('click', stop); ui.appendChild(x); resize();
     v0.auto = false; globe.flyTo(c.lon, c.lat, c.range || 0.0045, {}); K.snd('coin'); return true;
@@ -580,7 +580,9 @@ function createArcade(globe, O) {
       }
     } else if (A.phase === 'cruise') {                 /* a flight to a town without a game: it ends when the globe has arrived */
       plane(); card([['FLYING TO', '#7dff9b', small], [A.to.p.name, '#fff', u], [far(A.to.km), '#9fb6d4', small]], Math.max(K.top + 6, K.H * 0.09));
-      if ((!globe.view.fly && A.t > 1.2) || A.t > 25) { stop(); return; }
+      /* the globe goes no lower than 48 km until the street map has answered: a flight that had to stop there goes on down once it has */
+      if (!globe.view.fly && A.t > 1.2 && !A.to.again && globe.view.range > A.to.range * 1.25 && globe.view.minRange <= A.to.range) { A.to.again = true; globe.flyTo(A.to.lon, A.to.lat, A.to.range, {}); }
+      else if ((!globe.view.fly && A.t > 1.2) || A.t > 25) { stop(); return; }
     } else if (A.phase === 'fly') {
       const there = steer(dt), ok = there && (!A.game.ready || A.game.ready(A.venue, K)); A.readyT = ok ? A.readyT + dt : 0;
       K.dim(0.38);

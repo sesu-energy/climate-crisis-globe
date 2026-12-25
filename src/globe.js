@@ -962,7 +962,7 @@ function createGlobe(canvas, A, stageEl) {
   }
   function labelCandidates(fine) {                 /* the names of the data tiles around the point in view that belong to this zoom, most important first */
     const zd = Math.min(STREETS.dataZ, fine), n = Math.pow(2, zd), wl = ((view.lon + 180) % 360 + 360) % 360 - 180, wy = mercY(Math.max(-85, Math.min(85, view.lat)));
-    const cx = Math.floor(mercX(wl) * n), cy = Math.floor(wy * n), have = []; let key = fine + ':';
+    const cx = Math.floor(mercX(wl) * n), cy = Math.floor(wy * n), have = [], slim = width < 520; let key = fine + (slim ? 'n:' : ':');      /* a narrow screen (a phone held upright) carries fewer names: roads are named one step later */
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = wrapIdx(cx + dx, n), y = cy + dy; if (y < 0 || y >= n) continue;
       const T = labelTile(zd, x, y); if (T) { have.push(T); key += zd + '/' + x + '/' + y + ' '; }
@@ -989,7 +989,7 @@ function createGlobe(canvas, A, stageEl) {
       T.place.forEach(function (q) { const zr = PLACE_Z[q[3]]; if (zr && fine >= zr[0] && fine <= zr[1]) out.push({ id: 'p' + q[2] + q[0].toFixed(4), text: q[2], style: q[3] === 'quarter' || q[3] === 'neighbourhood' || q[3] === 'hamlet' ? 'place2' : 'place1', lon: q[0], lat: q[1], prio: q[4] * 0.01 }); });
       T.water.forEach(function (q) { out.push({ id: 'w' + q[2] + q[0].toFixed(4), text: q[2], style: 'water', lon: q[0], lat: q[1], prio: 1.5 }); });
       T.road.forEach(function (q) {
-        if (fine < ROAD_Z[q[1]]) return;
+        if (fine < ROAD_Z[q[1]] + (slim ? 1 : 0)) return;
         const ab = Math.hypot((q[6] - q[4]) * Math.cos(q[3] * DEG), q[7] - q[5]) * 111195;
         out.push({ id: 'r' + q[0] + q[2].toFixed(4), text: q[0], style: q[1] >= 4 ? 'road1' : 'road2', lon: q[2], lat: q[3], prio: 1 + (7 - q[1]) * 0.1 - Math.min(0.09, q[8] / 1e5), road: [q[4], q[5], q[6], q[7], ab > 0 ? q[8] / ab : 1] });
       });
@@ -1014,9 +1014,9 @@ function createGlobe(canvas, A, stageEl) {
     if (on) {
       labelCandidates(fine);
       const boxes = [], roadAt = {}, nameAt = {}; let count = 0, marks = 0, stops = 0;
-      const few = SMALL ? 0.6 : 1, lmMax = Math.round((fine <= 13 ? 6 : fine === 14 ? 9 : fine === 15 ? 12 : 14) * few), stMax = Math.round((fine <= 13 ? 3 : fine === 14 ? 5 : 7) * few);   /* landmarks and stations at a time */
+      const few = SMALL || width < 520 ? 0.6 : 1, cap = Math.max(8, Math.min(lab.max, Math.round(width * height / 21000))), lmMax = Math.round((fine <= 13 ? 6 : fine === 14 ? 9 : fine === 15 ? 12 : 14) * few), stMax = Math.round((fine <= 13 ? 3 : fine === 14 ? 5 : 7) * few);   /* landmarks and stations at a time */
       const place = function (c) {
-        if (count >= lab.max || (c.lm && marks >= lmMax) || (c.st && stops >= stMax)) return;
+        if (count >= cap || (c.lm && marks >= lmMax) || (c.st && stops >= stMax)) return;      /* so many names for the size of the screen: about one to a patch of 145 pixels square */
         /* a name that belongs to a building stands on its roof, and rises with it */
         const rise = c.h ? c.h / 6371008.8 * roofRise(c.lon, c.lat, c.tall) : 0, top = c.dot >= 2 ? 96 : 70;
         let seen = labelPoint(c.lon, c.lat, lq, 1 + rise), x = lq[0], y = lq[1];
@@ -1228,6 +1228,7 @@ function createGlobe(canvas, A, stageEl) {
     o = o || {};
     return new Promise(function (resolve) {
       if (view.fly) view.fly.done(false);
+      if (!street.svc && A.streets && range < 0.06 && !img.offline) street.svc = streetService({ json: A.streets.json, tpl: A.streets.tpl, lang: A.streets.lang, small: SMALL, noWorker: A.streets.noWorker });      /* a flight that ends low asks for the street map as it leaves, not as it arrives */
       const a = ll2v(view.lon, view.lat, 1, new THREE.Vector3()), b = ll2v(lon, lat, 1, new THREE.Vector3());
       const ang = Math.acos(Math.max(-1, Math.min(1, a.dot(b)))), r0 = view.range, r1 = clampRange(range);
       const L0 = Math.log(r0), L1 = Math.log(r1), top = Math.log(Math.max(r0, r1, Math.min(maxRange(), 0.25 + ang * 1.35)));

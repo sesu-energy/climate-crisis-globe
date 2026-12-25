@@ -8,6 +8,7 @@
   ... --api none                                          no board service: the boards of the arcade stay in each browser
   ... --analytics none                                    a public build that does not count its visits
   ... --hosts expo.example,kiosk.example                  more hosts where the page is at home (src/guard.js names the site's own)
+  ... --locate on | off                                   with or without the button that goes to the place of the device
 
 A public build carries the address of the arcade's board service (BOARDS below; the service in server/), so that the shared boards do
 not fall away when the site is rebuilt. A private build has none, and takes one from ?api= in the address bar for trials.
@@ -18,6 +19,8 @@ The live build also writes robots.txt (src/robots.txt) beside the page.
 
 --public keeps the blocks marked <!--PUBLIC: ... :PUBLIC--> in src/index.html and drops source lines marked /*PRIVATE*/.
 A build with a board service keeps the blocks marked <!--BOARDS: ... :BOARDS-->, one without it those marked <!--LOCAL: ... :LOCAL-->.
+The button that goes to the place of the device and what the page says of it are the blocks marked <!--LOCATE: ... :LOCATE-->: every
+build keeps them except the live page, which gets them with --locate on, or for good once LOCATE_LIVE below is set.
 When the site URL is a custom domain it also writes the CNAME file that GitHub Pages reads.
 """
 import argparse, os, re, shutil
@@ -28,6 +31,7 @@ ap.add_argument('--preview', action='store_true'); ap.add_argument('--copy-asset
 ap.add_argument('--api', default=None)            # the address of the arcade's board service, or 'none'; left out, a public build uses BOARDS
 ap.add_argument('--analytics', default=None)      # the site tag of Cloudflare Web Analytics, or 'none'; left out, a public build uses COUNT
 ap.add_argument('--hosts', default='')            # more hosts where the page is at home, comma-separated
+ap.add_argument('--locate', default=None)         # 'on' or 'off': the button that goes to the place of the device; left out, see LOCATE_LIVE below
 args = ap.parse_args()
 BOARDS = 'https://ccg-arcade.jazzson.workers.dev'  # the board service of the public site (server/README.md says where it runs)
 api = (BOARDS if args.public else '') if args.api is None else ('' if args.api.strip().lower() in ('', 'none', 'off') else args.api.strip())
@@ -62,6 +66,13 @@ html = re.sub(r'<!--LOCAL:(.*?):LOCAL-->', '' if api else (lambda m: m.group(1))
 assert 'BOARDS:' not in html and 'LOCAL:' not in html
 html = re.sub(r'<!--VISITS:(.*?):VISITS-->', (lambda m: m.group(1)) if tag else '', html, flags=re.S)      # what the page says about counting visits
 assert 'VISITS:' not in html
+# The button that goes to where the visitor is (the position of the device, asked of the browser). It is in every private build and in the
+# preview page. The live page gets it once the owner of the site has said yes: then set LOCATE_LIVE to True. Until then a build of the live
+# page that is asked for nothing leaves the button and its paragraph out, so that a routine rebuild cannot switch it on.
+LOCATE_LIVE = False
+locate = (LOCATE_LIVE or args.preview or not args.public) if args.locate is None else args.locate.strip().lower() == 'on'
+html = re.sub(r'<!--LOCATE:(.*?):LOCATE-->', (lambda m: m.group(1)) if locate else '', html, flags=re.S)
+assert 'LOCATE:' not in html and (('id="btn-locate"' in html) == locate)
 if args.preview:                                  # a page one folder down: noindex, and data and images from the folder above
     assert app.count("const AP = '';") == 1
     app = app.replace("const AP = '';", "const AP = '../';")
@@ -104,4 +115,4 @@ for root, _, files in os.walk(D):
     for f in sorted(files):
         p = os.path.join(root, f); s = os.path.getsize(p); tot += s
         print('%9d  %s' % (s, os.path.relpath(p, D)))
-print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, ('boards at ' + api if api else 'boards in the browser only') + (', visits counted' if tag else ', visits not counted')))
+print('%s build: total %.2f MB, index.html %.1f KB, %s' % ('public' if args.public else 'private', tot / 1e6, len(html.encode()) / 1e3, ('boards at ' + api if api else 'boards in the browser only') + (', visits counted' if tag else ', visits not counted') + (', with the button for the place of the device' if locate else ', without the button for the place of the device')))

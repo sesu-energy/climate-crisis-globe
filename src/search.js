@@ -31,3 +31,42 @@ function findPlaces(q, places, cities, n, title) {
   if (out.length && out[0].s >= 58) return out.filter(function (r) { return r.s >= 45; }).slice(0, n);      /* where something answers well, what only holds the letters somewhere inside a word is left out */
   return out.slice(0, n);
 }
+
+/* ---- any other place of the world, by a search of OpenStreetMap ----
+   The lists above are the page's own. A name they do not hold can be put to Photon, the open search service of komoot over OpenStreetMap data.
+   That happens only when the visitor asks for it, and what is sent is the text that was typed: no position and nothing else.
+     findWorldUrl(q)             the address the question is put to
+     findWorld(answer, q, n)     up to n rows from its answer, best first: { kind: 'map', name, sub, lon, lat, w, h, type }
+                                 w and h are how many kilometres the place is across and from north to south, where the answer says so
+     findRange(row, aspect)      how close a flight to such a row should end, as the globe counts height (in radii of the Earth) */
+const FIND_WORLD = 'https://photon.komoot.io/api/';
+function findWorldUrl(q) { return FIND_WORLD + '?q=' + encodeURIComponent(String(q == null ? '' : q).trim().slice(0, 120)) + '&limit=10&lang=en'; }
+/* what a traveller types a name for comes before what merely carries the name: a town, a mountain or a landmark before a street, a shop or a cafe */
+const FIND_KEY = { place: 3, natural: 3, tourism: 3, man_made: 2.5, historic: 2.5, boundary: 2, waterway: 2, leisure: 2, aeroway: 2, railway: 1.5, amenity: 1, building: 1, highway: -1.5, shop: -3, office: -3, craft: -3 };
+const FIND_DULL = /^(restaurant|cafe|fast_food|food_court|bar|pub|bank|atm|pharmacy|parking|parking_entrance|fuel|charging_station|bus_stop|bus_station|taxi|toilets|hotel|hostel|guest_house|motel|apartment|information|clinic|dentist|doctors|car_rental|bicycle_rental|post_box|bench)$/;
+function findWorld(j, q, n) {
+  const fs = j && Array.isArray(j.features) ? j.features : [], nq = findNorm(q), out = [];
+  fs.forEach(function (f, i) {
+    const p = f && f.properties, g = f && f.geometry, c = g && g.type === 'Point' && Array.isArray(g.coordinates) ? g.coordinates : null;
+    if (!p || !c || typeof p.name !== 'string' || !p.name.trim() || !isFinite(c[0]) || !isFinite(c[1]) || Math.abs(c[1]) > 90 || Math.abs(c[0]) > 180) return;
+    const key = String(p.osm_key || ''), val = String(p.osm_value || ''), name = p.name.trim().slice(0, 80), nn = findNorm(name);
+    let s = -i * 0.5 + (FIND_KEY[key] || 0) + (FIND_DULL.test(val) ? -4 : 0) + (nn === nq ? 8 : nn.indexOf(nq) === 0 ? 0.5 : 0);      /* the name as it was typed, in full, comes before everything else */
+    if (key === 'place' && /^(country|state|city|town|island)$/.test(val)) s += 1;
+    const what = (val && val !== 'yes' ? val : key).replace(/_/g, ' '), where = [];
+    [p.city || p.district || p.county, p.state, p.country].forEach(function (x) { if (typeof x === 'string' && x.trim() && x.trim() !== name && where.indexOf(x.trim()) < 0) where.push(x.trim()); });
+    const row = { kind: 'map', name: name, sub: (what ? what + (where.length ? ' · ' : '') : '') + where.join(', '), lon: +c[0], lat: +c[1], type: String(p.type || ''), s: s };
+    const e = Array.isArray(p.extent) && p.extent.length === 4 && p.extent.every(function (v) { return typeof v === 'number' && isFinite(v); }) ? p.extent : null;      /* west, north, east, south */
+    if (e) { const mid = (e[1] + e[3]) / 2, dl = ((e[2] - e[0]) % 360 + 360) % 360; row.w = 111.32 * Math.cos(mid * Math.PI / 180) * dl; row.h = 111.32 * Math.abs(e[1] - e[3]); }
+    if (out.some(function (r) { return findNorm(r.name) === nn && findKm(r.lon, r.lat, row.lon, row.lat) < 1.5; })) return;      /* one place, mapped twice */
+    out.push(row);
+  });
+  out.sort(function (a, b) { return b.s - a.s; });
+  return out.slice(0, n || 6);
+}
+/* a flight to a row of the world ends where the place fits the screen (the globe sees 3,415 km of ground from north to south at a height of
+   one radius, and as much across as the screen is wide for its height); a single building or a point is looked at from about 8 km */
+function findRange(row, aspect) {
+  const a = aspect > 0 ? aspect : 1;
+  if (row && row.w >= 0 && row.h >= 0 && (row.w > 0 || row.h > 0)) return Math.max(0.0012, Math.min(0.9, Math.max(row.w / a, row.h) * 1.2 / 3415));
+  return { country: 0.4, state: 0.12, county: 0.03, city: 0.0078, district: 0.0045, locality: 0.0045 }[row && row.type] || 0.0012;
+}

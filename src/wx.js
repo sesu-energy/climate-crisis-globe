@@ -235,7 +235,8 @@ const WX_CSS = '#wx{position:absolute;left:50%;top:6px;transform:translateX(-50%
   '@keyframes wxa{0%{transform:scale(.6);opacity:.95}80%,100%{transform:scale(2.5);opacity:0}}' +
   '#wx-pop{position:absolute;z-index:8;width:min(292px,calc(100% - 16px));background:rgba(6,10,16,.95);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;font:12.5px/1.4 var(--f-sans);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.55);pointer-events:auto}' +
   '#wx-pop[hidden]{display:none} #wx-pop .k{font:600 10.5px var(--f-cond);letter-spacing:.09em;text-transform:uppercase;color:#ffb38f} #wx-pop.red .k{color:#ff9c9c} #wx-pop.note .k{color:#e6d3a0} #wx-pop b{display:block;font-size:14px;line-height:1.25;margin:1px 0 3px} #wx-pop p{margin:4px 0 0} #wx-pop .fine{color:var(--muted);font-size:11px}' +
-  'body.arcade #wx,body.arcade #wx-pop,body.cinema #wx,body.cinema #wx-pop{display:none!important}' +
+  'body.arcade #wx,body.arcade #wx-pop{display:none!important}' +
+  '@media (max-width:640px){.wxa span{display:none} .wxa i{width:14px;height:14px;margin-left:-7px} .wxa i::before{content:"";position:absolute;inset:-13px}}' +      /* a small screen: the mark without its word, with room for a finger around it */
   '@media (max-width:720px){#wx{top:58px} #wx-pill{gap:7px;padding:5px 10px 5px 8px} #wx-pill .w-sk:not(.wet),#wx-pill .w-tm small,#wx-pill .w-sep{display:none} #wx-pill .w-pl{max-width:11ch}}';
 const WX_NS = 'http://www.w3.org/2000/svg';
 function wxSvg(paths, fill) {
@@ -264,7 +265,7 @@ function wxIcon(sky) {
 function createWeather(o) {
   const G = o.globe, now = o.now || function () { return Date.now(); }, ALT = 2000, pr = { x: 0, y: 0, visible: false }, pn = { x: 0, y: 0, visible: false };
   const st = { key: null, p: null, name: null, named: false, since: 0, show: false, open: false, wx: null, state: 'off', zone: undefined, tzAsked: false, tick: 0, clockAt: 0, north: 0,
-    cache: new Map(), metLog: [], metDown: 0, metLast: 0, asking: null, alerts: [], here: [], nwsKey: null, nwsWait: null, nwsSince: 0, nwsLast: 0, nwsLog: [], nwsAt: null, nws: [], alertAt: 0, alertFail: [], alertTimer: 0, pop: null,
+    cache: new Map(), metLog: [], metDown: 0, metLast: 0, asking: null, alerts: [], here: [], nwsKey: null, nwsWait: null, nwsSince: 0, nwsLast: 0, nwsLog: [], nwsAt: null, nws: [], own: null, alertAt: 0, alertFail: [], alertTimer: 0, pop: null,
     runs: {}, wind: null, pic: null, picWant: false, born: now(), tickAt: 0, unit: { t: 'C', w: 'ms' }, stopped: false, sig: '' };
   try { const us = /^en-US$/i.test(navigator.language || ''); if (us) st.unit = { t: 'F', w: 'mph' }; const sv = JSON.parse(localStorage.getItem('ccg.wx.units') || 'null'); if (sv && /^[CF]$/.test(sv.t) && /^(ms|kmh|mph)$/.test(sv.w)) st.unit = { t: sv.t, w: sv.w }; } catch (e) { /* the units stay as they are */ }
   let h12 = false; try { h12 = !!new Intl.DateTimeFormat(navigator.language || 'en-GB', { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { h12 = false; }
@@ -321,19 +322,27 @@ function createWeather(o) {
 
   /* ---- the weather of the place in view ---- */
   function metAllowed(t) { st.metLog = st.metLog.filter(function (x) { return t - x < 600000; }); return t >= st.metDown && st.metLog.length < 24 && t - st.metLast >= 2000; }
+  /* the visitor's own place, when the page has been given it (o.own, or own() below): within so many kilometres of it no service is asked
+     about the point in view. The weather there is read from the global model's fields, which are fetched whole and looked up in the
+     browser, so the place itself goes nowhere */
+  function ownAt(lon, lat) { return !!(st.own && wxKm(st.own.lon, st.own.lat, lon, lat) <= st.own.km); }
   function ask(p) {
     const t = now(), c = st.cache.get(p.key);
     if (c && (c.until > t || c.pending)) return;
     if (st.asking) return;
-    const fall = function () { return loadFields().then(function (F) { const w = wxFromGrid(F, p.lon, p.lat, now()); if (!w.ok) throw new Error(w.why); return { w: w, until: now() + 30 * 60000 }; }); };
+    const mine = ownAt(p.lon, p.lat);
+    const fall = function () { return loadFields().then(function (F) { const w = wxFromGrid(F, p.lon, p.lat, now()); if (!w.ok) throw new Error(w.why); if (mine) w.own = true; return { w: w, until: now() + 30 * 60000 }; }); };
     let job;
-    if (metAllowed(t)) {
+    if (mine) job = fall();
+    else if (metAllowed(t)) {
       st.metLog.push(t); st.metLast = t;
       job = get(o.met ? o.met + '?lat=' + p.lat.toFixed(2) + '&lon=' + p.lon.toFixed(2) : wxMetUrl(p), 'json', null, 12000).then(function (r) { const w = wxMetRead(r.body, now()); if (!w.ok) throw new Error(w.why); return { w: w, until: Math.max(now() + 10 * 60000, Math.min(r.expires || 0, now() + 60 * 60000)) }; })
-        .catch(function (e) { if (e && (e.status === 429 || e.status === 403 || e.status >= 500 || !e.status)) st.metDown = now() + 10 * 60000; return fall(); });
+        .catch(function (e) {      /* refused, out of reach, or (the site's relay) not there or resting: the global model for ten minutes. A point the service has nothing for falls back alone */
+          const q = e && e.status; if (!q || q === 429 || q === 403 || (o.met ? q === 404 || q === 500 || q >= 503 : q >= 500)) st.metDown = now() + 10 * 60000; return fall(); });
     } else if (t < st.metDown || st.metLog.length >= 24) job = fall(); else return;      /* too soon after the last request: the next look asks */
     st.cache.set(p.key, { pending: true, until: 0, w: c ? c.w : null }); st.asking = p.key;
-    job.then(function (v) { st.cache.set(p.key, { pending: false, until: v.until, w: v.w }); }, function () { st.cache.set(p.key, { pending: false, until: now() + 3 * 60000, w: null, failed: true }); })
+    job.then(function (v) { if (!mine && ownAt(p.lon, p.lat)) st.cache.delete(p.key); else st.cache.set(p.key, { pending: false, until: v.until, w: v.w }); },      /* an answer about what has become the visitor's own place meanwhile is dropped */
+      function () { st.cache.set(p.key, { pending: false, until: now() + 3 * 60000, w: null, failed: true }); })
       .then(function () { st.asking = null; st.sig = ''; if (st.cache.size > 60) st.cache.delete(st.cache.keys().next().value); paint(); });
   }
 
@@ -350,7 +359,7 @@ function createWeather(o) {
      hundredth of a degree and not the coarser point of the weather; it is asked once the view has rested there, never more often than every two and a half
      seconds, and a list is dropped as soon as the view is five kilometres from the point it was given for */
   function askNws(lon, lat) {
-    if (!st.zone || !US_ZONE.test(st.zone)) { if (st.nws.length) { st.nws = []; st.sig = ''; } st.nwsKey = st.nwsWait = null; return; }
+    if (!st.zone || !US_ZONE.test(st.zone) || ownAt(lon, lat)) { if (st.nws.length) { st.nws = []; st.sig = ''; } st.nwsKey = st.nwsWait = null; return; }
     const q = wxNwsPoint(lon, lat), t = now();
     if (st.nws.length && st.nwsAt && wxKm(st.nwsAt.lon, st.nwsAt.lat, q.lon, q.lat) > 5) { st.nws = []; st.sig = ''; }
     if (q.key === st.nwsKey) return;
@@ -416,6 +425,7 @@ function createWeather(o) {
       row('Local time', clock.day + ' ' + clock.date + ', ' + clock.time + ' · ' + clock.off); more.appendChild(dl);
       const hour = wxClock(w.t, st.zone || null, h12), s = el('p', 'src');
       if (w.src === 'met') s.append('The model’s value for ' + hour.time + ' at this point, from ', link('MET Norway', 'https://www.met.no/en'), ' (', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ').');
+      else if (w.own) s.append('This is your own place, so the page asks no weather service about it: the value for ' + hour.time + ' is looked up in your browser in the global model ', link('NOAA GFS', 'https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast'), ', on a grid of about ' + Math.round((w.grid || 0.5) * 111) + ' km. Rough in mountains and on coasts.');
       else s.append('The global model’s value for ' + hour.time + ' on a grid of about ' + Math.round((w.grid || 0.5) * 111) + ' km, from ', link('NOAA GFS', 'https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast'), '. Rough in mountains and on coasts.');
       more.appendChild(s);
     } else {
@@ -458,6 +468,23 @@ function createWeather(o) {
       if (st.zone) askNws(v.lon, v.lat);
       G.project(p.lon, p.lat, pr); G.project(p.lon, Math.min(89.9, p.lat + 0.02), pn); if (pr.visible && pn.visible) st.north = Math.atan2(pn.x - pr.x, -(pn.y - pr.y)) / WX_D;
       paint();
+    },
+    /* the visitor's own place ({ lon, lat, km }), or null: see ownAt above. What the services said before about points inside it is put away */
+    own: function (p) {
+      st.own = p && isFinite(p.lon) && isFinite(p.lat) ? { lon: +p.lon, lat: +p.lat, km: p.km > 0 ? +p.km : 15 } : null;
+      if (st.own) { Array.from(st.cache.keys()).forEach(function (k) { const q = k.split(','); if (ownAt(+q[1], +q[0])) st.cache.delete(k); }); if (st.nwsAt && ownAt(st.nwsAt.lon, st.nwsAt.lat)) st.nws = []; }
+      st.nwsKey = st.nwsWait = null; st.sig = ''; return st.own;
+    },
+    /* the weather at the visitor's own place, looked up in the fields of the global model, which are fetched whole, so the place itself goes
+       nowhere: a promise of { w, unit, clock, hour }, or of null when the fields cannot be read or hold nothing there. The clock is the one
+       of the time zone at the place, or the device's own when the table of zones is not there */
+    ownWeather: function () {
+      const p = st.own; if (!p) return Promise.resolve(null); askTz();
+      return loadFields().then(function (F) {
+        const w = wxFromGrid(F, p.lon, p.lat, now()); if (!w.ok) return null; w.own = true;
+        let z = wxZone(p.lat, p.lon, lookup()); if (!z) { try { const d = new Intl.DateTimeFormat().resolvedOptions().timeZone; z = d && wxZoneOk(d) ? d : null; } catch (e) { z = null; } }
+        return { w: w, unit: st.unit, clock: wxClock(now(), z, h12), hour: wxClock(w.t, z, h12) };
+      }, function () { return null; });
     },
     wantPicture: function (on) { st.picWant = !!on; if (on) loadFields().catch(function () { /* the map stays as it was */ }); return st.pic; },
     picture: function () { return st.pic; }, wind: function () { return st.wind; }, alerts: function () { return st.alerts.slice(); },

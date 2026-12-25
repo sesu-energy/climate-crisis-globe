@@ -126,5 +126,74 @@ const gsrc = src('globe.js'), sh = gsrc.slice(gsrc.indexOf('function surfaceShad
 const rsrc = src('relief.js'), rsam = /'uniform sampler2D ([^;]+);/.exec(rsrc.slice(rsrc.indexOf('const RELIEF_GLSL = ')))[1].split(',').length;      /* the pictures the relief reads, where the surface shader takes the relief in */
 const samplers = function (patch) { const names = {}; let extra = 0; sh.split('\n').forEach(function (l) { if (/^\s*P\(RELIEF_GLSL\)/.test(l) && patch) extra = rsam; const m = /^\s*(G|P)?\(?'uniform sampler2D ([^;]+);/.exec(l); if (!m || (m[1] === 'G' && patch) || (m[1] === 'P' && !patch)) return; m[2].split(',').forEach(function (n) { names[n.trim()] = 1; }); }); return Object.keys(names).length + extra; };
 ok(samplers(false) === 15 && samplers(true) === 15 && rsam === 2, 'the globe is drawn from ' + samplers(false) + ' pictures and the ground near the camera from ' + samplers(true) + ': 16 is what a graphics card commonly allows');
-console.log(bad ? bad + ' FAILED' : 'weather ok | ' + cases + ' GRIB cases against the reference library | time zones of ' + CAP.length + ' cities and ' + places.length + ' places | signals from three services');
-process.exit(bad ? 1 : 0);
+/* ---- the part on the page: who is asked about which point. The visitor's own place is asked of nobody ----
+   createWeather runs here against a stand-in page and stand-in services that note every address asked. The fields of the global model
+   are the small cases above, served under NOAA's index; the weather of a point comes through a relay, as on the public site. */
+async function pagePart() {
+  const noop = function () {}, T0 = Date.UTC(2026, 11, 25, 6, 10, 0), byName = function (n) { return Buffer.from(G.cases.filter(function (c) { return c.name === n; })[0].grib, 'base64'); };
+  const FIELD = { 0: byName('simple temp, 12 bits'), 10000: byName('differences of order 1, wind'), 20000: byName('differences of order 1, wind'), 30000: byName('differences of order 2, rain'), 40000: byName('differences of order 2, flags'), 50000: byName('simple const') };
+  const IDX2 = ['TMP:2 m above ground', 'UGRD:10 m above ground', 'VGRD:10 m above ground', 'PRATE:surface', 'CSNOW:surface', 'TCDC:entire atmosphere', 'END:none'].map(function (f, i) { return (i + 1) + ':' + i * 10000 + ':d=2026122500:' + f + ':6 hour fcst:'; }).join('\n');
+  const elem = function () { return { children: [], style: {}, hidden: false, textContent: '', className: '', id: '', offsetWidth: 0, offsetHeight: 0, setAttribute: noop, appendChild: function (c) { this.children.push(c); return c; }, append: noop, addEventListener: noop, remove: noop, getBoundingClientRect: function () { return { left: 0, top: 0, width: 0, height: 0 }; } }; };
+  const make = function (hold) {                         /* a page, its services and a weather line; hold keeps the relay's answers back until they are let go */
+    const calls = [], held = []; let t = T0; const view = { lon: 126.98, lat: 37.57, fly: null };
+    const answer = function (status, body, head) { return { ok: status >= 200 && status < 300, status: status, headers: { get: function (k) { return (head || {})[k.toLowerCase()] || null; } }, json: function () { return Promise.resolve(body); }, text: function () { return Promise.resolve(body); }, arrayBuffer: function () { return Promise.resolve(body); } }; };
+    const met = function (lat, lon) { const h0 = Math.floor(t / H) * H; return { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat, 30] }, properties: { meta: { updated_at: new Date(t - 20 * 60000).toISOString() }, timeseries: [-1, 0, 1, 2].map(function (k) { return { time: new Date(h0 + k * H).toISOString().replace('.000Z', 'Z'), data: { instant: { details: { air_temperature: 3.5, wind_speed: 4, wind_from_direction: 300, cloud_area_fraction: 10, relative_humidity: 50, air_pressure_at_sea_level: 1020 } }, next_1_hours: { summary: { symbol_code: 'clearsky_day' }, details: { precipitation_amount: 0 } } } }; }) } }; };
+    const fetch2 = function (url, opt) {
+      calls.push(url); let m;
+      if ((m = /^https:\/\/relay\.example\/wx\?lat=(-?[\d.]+)&lon=(-?[\d.]+)$/.exec(url))) { const a = answer(200, met(+m[1], +m[2]), { expires: new Date(t + 30 * 60000).toUTCString() }); if (!hold) return Promise.resolve(a); return new Promise(function (res) { held.push(function () { res(a); }); }); }
+      if (/noaa-gfs-bdp-pds/.test(url)) { if (/\.idx$/.test(url)) return Promise.resolve(answer(200, IDX2)); const from = +/bytes=(\d+)-/.exec(opt.headers.Range)[1], b = FIELD[from]; return Promise.resolve(answer(206, b.buffer.slice(b.byteOffset, b.byteOffset + b.length))); }
+      if (/gdacs\.org|earthquake\.usgs\.gov|api\.weather\.gov/.test(url)) return Promise.resolve(answer(200, { type: 'FeatureCollection', features: [] }));
+      return Promise.resolve(answer(404, ''));
+    };
+    const c2 = vm.createContext({ Math: Math, console: console, Promise: Promise, Uint8Array: Uint8Array, Uint32Array: Uint32Array, Float32Array: Float32Array, Float64Array: Float64Array, DataView: DataView, Map: Map, Array: Array, Date: Date, Intl: Intl, JSON: JSON, RegExp: RegExp, isFinite: isFinite, setTimeout: setTimeout, clearTimeout: clearTimeout, AbortController: AbortController, fetch: fetch2,
+      document: { createElement: elem, createElementNS: elem, getElementById: function () { return null; }, head: elem(), addEventListener: noop, hidden: false }, navigator: { language: 'en-GB' }, localStorage: { getItem: function () { return null; }, setItem: noop }, window: {} });
+    const api = vm.runInContext(src('grib.js') + '\n' + src('wx.js') + '\n;createWeather', c2)({ box: elem(), markers: elem(), base: '', met: 'https://relay.example/wx', lookup: tz, now: function () { return t; }, nameOf: function () { return null; },
+      globe: { view: view, altitudeKm: function () { return 20; }, project: function (lon, lat, o) { o.x = 100; o.y = 100; o.visible = true; } } });
+    const run = async function (n) { for (let i = 0; i < n; i++) { t += 200; api.frame(); await new Promise(function (r) { setImmediate(r); }); } };
+    const asked = function (re) { return calls.filter(function (u) { return re.test(u); }); };
+    return { api: api, view: view, run: run, calls: calls, held: held, relay: function () { return asked(/relay\.example/); }, nws: function () { return asked(/api\.weather\.gov/); }, gfs: function () { return asked(/noaa-gfs/); }, go: function (lon, lat) { view.lon = lon; view.lat = lat; } };
+  };
+  const HOME = { lon: 127.07, lat: 37.316, km: 15 };
+
+  /* a visitor looks at Seoul, then gives the page the position of the device, 27 km away */
+  let P = make(false); await P.run(30);
+  ok(P.relay().length === 1 && P.relay()[0] === 'https://relay.example/wx?lat=37.55&lon=127.00' && P.api.state().wx && P.api.state().wx.src === 'met' && Math.abs(P.api.state().wx.tempC - 3.5) < 1e-9, 'a place in view is asked of MET Norway through the relay, once: ' + P.relay().join(' '));
+  ok(P.api.own(HOME).km === 15 && P.api.own(null) === null && P.api.own({ lon: 'x', lat: 1 }) === null && P.api.own({ lon: 127.07, lat: 37.316 }).km === 15, 'the own place is taken as given, 15 km around it where no distance is given, and can be taken back');
+  P.api.own(HOME); P.go(HOME.lon, HOME.lat); await P.run(40);
+  let st = P.api.state();
+  ok(P.relay().length === 1 && P.nws().length === 0 && st.wx && st.wx.src === 'gfs' && st.wx.own === true && P.gfs().length >= 7, 'over the own place nothing is asked about the point: the weather is looked up in the fields of the global model (' + P.gfs().length + ' requests for whole fields, none with a place in it)');
+  ok(P.calls.every(function (u) { return !/37\.3|127\.0[5-9]|127\.1/.test(u); }), 'no address that was asked holds the coordinates of the own place');
+  P.go(127.0, 37.26); await P.run(30); st = P.api.state();
+  ok(P.relay().length === 1 && st.wx && st.wx.own === true && st.key === '37.25,127.00', 'eight kilometres from it, still nothing is asked');
+  P.go(127.38, 36.35); await P.run(30); st = P.api.state();
+  ok(P.relay().length === 2 && P.relay()[1] === 'https://relay.example/wx?lat=36.35&lon=127.40' && st.wx && st.wx.src === 'met' && !st.wx.own, 'a town 110 km away is asked as any place is');
+  P.go(HOME.lon + 0.02, HOME.lat - 0.01); await P.run(30);
+  ok(P.relay().length === 2 && P.api.state().wx.own === true, 'and back near the own place nothing is asked again');
+  let o = await P.api.ownWeather();
+  ok(o && o.w.src === 'gfs' && o.w.own === true && isFinite(o.w.tempC) && o.unit && o.unit.t === 'C' && o.clock.zone === 'Asia/Seoul' && o.clock.off === 'UTC+9' && typeof o.hour.time === 'string', 'the weather for the card of the own place: from the fields, with the clock of the place');
+  P.api.own(null); ok((await P.api.ownWeather()) === null, 'without an own place there is no such weather');
+
+  /* what a service said about the spot before it became the own place is put away */
+  P = make(false); P.go(HOME.lon, HOME.lat); await P.run(30);
+  ok(P.relay().length === 1 && P.api.state().wx.src === 'met', 'before the button is pressed the spot is a place like any other');
+  P.api.own(HOME); await P.run(30);
+  ok(P.relay().length === 1 && P.api.state().wx.src === 'gfs' && P.api.state().wx.own === true, 'afterwards the answer about it is put away and the fields are read instead');
+  /* and an answer that was still on its way when the place became the own one is dropped when it arrives */
+  P = make(true); P.go(HOME.lon, HOME.lat); await P.run(15);
+  ok(P.relay().length === 1 && P.held.length === 1 && P.api.state().pending === true, 'an answer on its way');
+  P.api.own(HOME); P.held[0](); await P.run(40);
+  ok(P.relay().length === 1 && P.api.state().wx && P.api.state().wx.src === 'gfs' && P.api.state().wx.own === true, 'is dropped when it arrives after the place became the own one');
+
+  /* in the United States the warnings at a point are asked of the National Weather Service: not at the own place */
+  const NY = { lon: -74.0, lat: 40.71, km: 15 };
+  P = make(false); P.go(NY.lon, NY.lat); await P.run(40);
+  ok(P.nws().length === 1 && /point=40\.71,-74\.00$/.test(P.nws()[0]), 'the warnings at a point in the United States are asked for: ' + P.nws().join(' '));
+  P = make(false); P.api.own(NY); P.go(NY.lon, NY.lat); await P.run(40);
+  ok(P.nws().length === 0 && P.relay().length === 0 && P.api.state().wx.own === true, 'not at the own place');
+  P.go(-75.16, 39.95); await P.run(40);
+  ok(P.nws().length === 1 && /point=39\.95,-75\.16$/.test(P.nws()[0]) && P.relay().length === 1, 'and 130 km from it, as anywhere');
+}
+pagePart().then(function () {
+  console.log(bad ? bad + ' FAILED' : 'weather ok | ' + cases + ' GRIB cases against the reference library | time zones of ' + CAP.length + ' cities and ' + places.length + ' places | signals from three services | the own place is asked of nobody');
+  process.exit(bad ? 1 : 0);
+}, function (e) { console.log('FAILED: the page part stopped', e && e.stack ? e.stack : e); process.exit(1); });

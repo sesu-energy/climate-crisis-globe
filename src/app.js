@@ -78,6 +78,7 @@ const SOURCES = [
   ['GDACS, the Global Disaster Alert and Coordination System of the United Nations and the European Commission: orange and red alerts', 'https://www.gdacs.org/'],
   ['U.S. Geological Survey, Earthquake Hazards Program: earthquakes of magnitude 6 and more', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php'],
   ['U.S. National Weather Service: severe and extreme warnings in force, for places in the United States', 'https://www.weather.gov/documentation/services-web-api'],
+  ['Photon, the open search service of komoot: places found by name where the page’s own lists do not hold them (data © OpenStreetMap contributors, ODbL)', 'https://photon.komoot.io/'],
   ['Time zones of places: tz-lookup by PhotoStructure (CC0), made from timezone-boundary-builder, which is built on OpenStreetMap data (ODbL)', 'https://github.com/photostructure/tz-lookup'],
   ['Copernicus Sentinel-2 cloud-free mosaic at 10 m and terrain heights, as tiles by Mapterhorn: the photograph from about 600 km down, and the relief of the ground. Contains modified Copernicus Sentinel data. The heights are Copernicus GLO-30 (DLR and Airbus, provided under Copernicus by the European Union and ESA) and, where finer, open national surveys (among them the USGS, swisstopo and the Geospatial Information Authority of Japan); in Switzerland the photograph is SWISSIMAGE of swisstopo. Mapterhorn lists every source and its licence', 'https://mapterhorn.com/attribution'],
   ['Natural Earth: land outline, coastlines, borders and reefs (public domain)', 'https://www.naturalearthdata.com/'],
@@ -90,25 +91,25 @@ const OBS = {
   ice: 4.6, iceLabel: '2026',
   x15: 'around 2030', x15Src: 'IGCC 2025'
 };
-/* places to visit, each with a NASA photograph (images.nasa.gov) and live numbers from the model; the tour follows this order */
+/* places to visit, each with a NASA photograph (images.nasa.gov) and live numbers from the model */
 const STORIES = [
-  { id: 'mongolia', kick: 'Emissions', name: 'Mongolia', place: 'Ulaanbaatar', lon: 106.92, lat: 47.92, range: 0.03, cc: 'MN', facts: 'emissions',
+  { id: 'mongolia', aka: '몽골 울란바토르 ulaanbaatar coal emissions', kick: 'Emissions', name: 'Mongolia', place: 'Ulaanbaatar', lon: 106.92, lat: 47.92, range: 0.03, cc: 'MN', facts: 'emissions',
     cap: 'Ulaanbaatar at about 12:42 a.m. local time on 14 March 2026, photographed from the International Space Station.', credit: 'NASA/Jessica Meir', nasa: 'iss074e0381391' },
-  { id: 'himalaya', kick: 'Tipping element', name: 'Mountain glaciers', place: 'Mount Everest, Himalaya', lon: 86.925, lat: 27.988, range: 0.035, tip: 6,
+  { id: 'himalaya', aka: '히말라야 빙하 에베레스트 himalaya everest glacier', kick: 'Tipping element', name: 'Mountain glaciers', place: 'Mount Everest, Himalaya', lon: 86.925, lat: 27.988, range: 0.035, tip: 6,
     cap: 'Clouds gather on Nepal’s side of the Himalaya, with Mount Everest at the centre. Photographed from the International Space Station on 13 April 2023.', credit: 'NASA', nasa: 'iss069e003192' },
-  { id: 'permafrost', kick: 'Tipping element', name: 'Boreal permafrost', place: 'Lena River delta, Siberia', lon: 126.15, lat: 72.2, range: 0.07, tip: 3,
+  { id: 'permafrost', aka: '영구동토 시베리아 siberia lena tundra', kick: 'Tipping element', name: 'Boreal permafrost', place: 'Lena River delta, Siberia', lon: 126.15, lat: 72.2, range: 0.07, tip: 3,
     cap: 'The Lena River delta on 27 July 2000, in a false-colour Landsat 7 image.', credit: 'NASA', nasa: 'GSFC_20171208_Archive_e002160' },
-  { id: 'seaice', kick: 'Tipping element', name: 'Arctic sea ice', place: 'Chukchi Sea', lon: -166, lat: 72.5, range: 0.12, tip: 4, facts: 'ice',
+  { id: 'seaice', aka: '북극 해빙 arctic ice', kick: 'Tipping element', name: 'Arctic sea ice', place: 'Chukchi Sea', lon: -166, lat: 72.5, range: 0.12, tip: 4, facts: 'ice',
     cap: 'Melt ponds on sea ice in the Chukchi Sea on 4 July 2010, during NASA’s ICESCAPE mission. The people on the ice give the scale.', credit: 'NASA/Kathryn Hansen', nasa: '201007040006HQ' },
-  { id: 'greenland', kick: 'Tipping element', name: 'Greenland ice sheet', place: 'K.J.V. Steenstrup Glacier, south-east Greenland', lon: -34.57, lat: 66.53, range: 0.05, tip: 0,
+  { id: 'greenland', aka: '그린란드 빙상 ice sheet', kick: 'Tipping element', name: 'Greenland ice sheet', place: 'K.J.V. Steenstrup Glacier, south-east Greenland', lon: -34.57, lat: 66.53, range: 0.05, tip: 0,
     cap: 'Steenstrup Glacier on 11 September 2016, seen from a NASA Operation IceBridge flight, with the Denmark Strait behind.', credit: 'NASA/John Sonntag', nasa: 'GSFC_20171208_Archive_e000213' },
-  { id: 'amazon', kick: 'Tipping element', name: 'Amazon rainforest', place: 'Rondônia, Brazil', lon: -63.0, lat: -10.0, range: 0.05, tip: 9, facts: 'rain',
+  { id: 'amazon', aka: '아마존 열대우림 rainforest brazil', kick: 'Tipping element', name: 'Amazon rainforest', place: 'Rondônia, Brazil', lon: -63.0, lat: -10.0, range: 0.05, tip: 9, facts: 'rain',
     cap: 'Forest cleared for farms along roads in Rondônia, western Brazil, photographed by the crew of Space Shuttle mission STS-46 in 1992.', credit: 'NASA', nasa: 'sts046-103-053' },
-  { id: 'antarctica', kick: 'Tipping element', name: 'West Antarctic ice sheet', place: 'Pine Island Glacier', lon: -101.0, lat: -75.1, range: 0.09, tip: 1,
+  { id: 'antarctica', aka: '남극 빙상 antarctic pine island glacier', kick: 'Tipping element', name: 'West Antarctic ice sheet', place: 'Pine Island Glacier', lon: -101.0, lat: -75.1, range: 0.09, tip: 1,
     cap: 'A rift spreading across the ice shelf of Pine Island Glacier, photographed from NASA’s DC-8 on 26 October 2011.', credit: 'NASA/DMS (Operation IceBridge)', nasa: 'GSFC_20171208_Archive_e001867' },
-  { id: 'reef', kick: 'Tipping element', name: 'Warm-water coral reefs', place: 'Great Barrier Reef, Queensland', lon: 145.4, lat: -15.6, range: 0.1, tip: 2, facts: 'reef',
+  { id: 'reef', aka: '산호초 대보초 coral great barrier reef australia', kick: 'Tipping element', name: 'Warm-water coral reefs', place: 'Great Barrier Reef, Queensland', lon: 145.4, lat: -15.6, range: 0.1, tip: 2, facts: 'reef',
     cap: 'The northern Great Barrier Reef along the Queensland coast, photographed by the crew of Space Shuttle mission STS-72 in January 1996.', credit: 'NASA', nasa: 'sts072-727-085' },
-  { id: 'tuvalu', kick: 'Sea level', name: 'Tuvalu', place: 'Nukulaelae Atoll', lon: 179.81, lat: -9.38, range: 0.016, facts: 'sea',
+  { id: 'tuvalu', aka: '투발루 해수면 sea level island pacific', kick: 'Sea level', name: 'Tuvalu', place: 'Nukulaelae Atoll', lon: 179.81, lat: -9.38, range: 0.016, facts: 'sea',
     cap: 'Nukulaelae Atoll, with Niuoko, Tuvalu’s easternmost islet, photographed from the International Space Station on 4 September 2022.', credit: 'NASA', nasa: 'iss067e315980' }
 ];
 const SL_HIST = [[1850, 0], [1901, 0], [1975, 89], [1995, 123], [2015, 191], [2025, 230]];   /* mm above 1901 */
@@ -280,7 +281,8 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
   function arcadeFacts(pl) { return climateFacts(arcadeFigures(pl)); }
   function arcadeTag(pl) { return climateTag(arcadeFigures(pl)); }      /* the two lines under the player while a stage is played */
-  const place = findPlace(), pf = place ? placeFacts(place) : null;
+  /* the visitor's place can change while the page is open: the button of the top bar puts the device's own position in its stead (further down) */
+  let place = findPlace(), pf = place ? placeFacts(place) : null;
   if (place) {
     try { place.name = place.cc ? new Intl.DisplayNames(['en'], { type: 'region' }).of(place.cc) : null; } catch (e) { place.name = place.cc; }
     place.label = place.name || (pf.reg ? regionName(pf.reg.n) : 'This place');
@@ -340,37 +342,62 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     return d;
   });
   const emEls = [0, 1, 2, 3, 4].map(function () { const d = el('div', 'em'); markerBox.appendChild(d); return d; });
-  const youEl = place ? (function () { const d = el('div', 'you'); d.appendChild(el('i')); d.appendChild(el('span', null, place.label)); markerBox.appendChild(d); return d; })() : null;
+  let youEl = null;
+  function youMark() {                            /* the marker of the visitor's place: made when there is a place, and renamed with it */
+    if (!place) return;
+    if (!youEl) { youEl = el('div', 'you'); youEl.appendChild(el('i')); youEl.appendChild(el('span')); markerBox.appendChild(youEl); }
+    youEl.lastChild.textContent = place.label;
+  }
+  youMark();
 
-  /* ---- the card for the visitor's place ---- */
+  /* ---- the card for the visitor's place. A place the device itself gave (the button of the top bar) adds the weather of now, read as
+     the rest of the card is, in the browser; its lines are kept few ---- */
+  function hereNow() {                            /* the weather at the device's position, looked up in the fields of the global model; a blank when they cannot be read */
+    const row = $('here-now'), pl = place; if (!pl || pl.how !== 'gps' || !weather) { row.hidden = true; return; }
+    weather.ownWeather().then(function (r) {
+      if (place !== pl) return; row.textContent = ''; row.hidden = false;
+      if (!r) { row.appendChild(el('small', null, 'The weather of now could not be read just now.')); return; }
+      const w = r.w, ln = el('div', 'ln'), wet = w.rainMm != null && w.rainMm >= 0.05;
+      ln.appendChild(wxIcon(w.sky)); ln.appendChild(el('b', null, wxTemp(w.tempC, r.unit.t)));
+      if (w.windMs != null) ln.appendChild(el('span', null, 'wind ' + (w.windFrom != null && w.windMs >= 0.3 ? wxCompass(w.windFrom) + ' ' : '') + wxSpeed(w.windMs, r.unit.w)));
+      ln.appendChild(el('span', null, wet ? (w.sky.falls || 'rain') + ' ' + wxAmount(w.rainMm, r.unit.t === 'F' ? 'in' : 'mm') : w.sky.words || 'dry'));
+      ln.appendChild(el('span', 'tm', r.clock.day + ' ' + r.clock.time)); row.appendChild(ln);
+      const src = el('small'), a = el('a', null, 'NOAA GFS'); a.href = 'https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast'; a.target = '_blank'; a.rel = 'noopener';
+      src.append('Now, from the weather model ', a, ': its value for ' + r.hour.time + ', ' + Math.round((w.grid || 0.5) * 111) + ' km grid. Not a measurement.'); row.appendChild(src);
+    });
+  }
   function hereCard() {
     if (!place) return;
-    const tr = S.series.trend, pn = S.series.plan, iN = TODAY - Y0, iE = NALL - 1, T = tr.q50[iN], f = pf, card = $('here'), body = $('here-body');
+    const tr = S.series.trend, pn = S.series.plan, iN = TODAY - Y0, iE = NALL - 1, T = tr.q50[iN], f = pf, card = $('here'), body = $('here-body'), gps = place.how === 'gps';
     function li(parts) { const e = el('li'); parts.forEach(function (p) { e.appendChild(typeof p === 'string' ? document.createTextNode(p) : el('b', null, p[0])); }); body.appendChild(e); return e; }
     $('here-name').textContent = place.label; $('here-reg').textContent = f.reg ? 'IPCC region: ' + regionName(f.reg.n) : 'Open ocean';
     $('here-big').textContent = signed(f.fac * T, 1) + ' °C'; $('here-fac').textContent = 'so far · ' + f.fac.toFixed(2) + ' × world';
     body.textContent = '';
     li(['2100: ', [signed(f.fac * tr.q50[iE], 1) + ' °C'], ' on the current trend, ', [signed(f.fac * pn.q50[iE], 1) + ' °C'], ' with the integrated strategy.']);
     const t = f.tip, tipLine = ['Nearest tipping element: ', [t.n], ', threshold ' + num(t.b) + ' °C (' + num(t.lo) + '–' + num(t.hi) + '). The world, at ' + signed(T, 2) + ' °C, is ' + (T >= t.b ? 'past the central estimate.' : T >= t.lo ? 'inside that range.' : 'below that range.')];
+    const heatLine = ['Heat extremes worldwide: a once-a-decade hot extreme of 1850–1900 now comes ', [num(pw(HEAT, T), 1) + ' times'], ' a decade, ', [num(pw(HEAT, tr.q50[iE]), 1) + ' times'], ' by 2100 on the current trend.'];
     if (f.focus === 'coast') {
       li(['Sea level, global mean: ', ['+' + num(tr.sl[iN] / 10, 0) + ' cm'], ' since 1900, ', ['+' + num(pn.sl[iE] / 10, 0) + ' to +' + num(tr.sl[iE] / 10, 0) + ' cm'], ' by 2100.']);
       const cr = TIPS[2], x = [tr.res.cross15, S.series.max.res.cross15, pn.res.cross15], same = x[0] && x[0] === x[1] && x[1] === x[2];
-      li(['Warm-water coral reefs: tipping point near ' + num(cr.b) + ' °C (' + num(cr.lo) + '–' + num(cr.hi) + '), ' + (T >= cr.b ? 'already passed' : 'not yet reached') + ' (Global Tipping Points Report 2025). The world passes 1.5 °C' + (cr.hi === 1.5 ? ', the top of that range,' : '') + ' in ', [String(x[0] || 'no year before 2100')], (same ? ' on all three pathways' : ' on the current trend') + ' (' + OBS.x15Src + ': ' + OBS.x15 + ').']);
+      if (!gps) li(['Warm-water coral reefs: tipping point near ' + num(cr.b) + ' °C (' + num(cr.lo) + '–' + num(cr.hi) + '), ' + (T >= cr.b ? 'already passed' : 'not yet reached') + ' (Global Tipping Points Report 2025). The world passes 1.5 °C' + (cr.hi === 1.5 ? ', the top of that range,' : '') + ' in ', [String(x[0] || 'no year before 2100')], (same ? ' on all three pathways' : ' on the current trend') + ' (' + OBS.x15Src + ': ' + OBS.x15 + ').']);
     } else if (f.focus === 'north') {
       let y22 = null; for (let k = iN; k <= iE; k++) if (tr.q50[k] >= 2.2) { y22 = Y0 + k; break; }
       li(['Arctic sea ice, September: ', [num(tr.ice[iN], 1) + ' M km²'], ' now. Ice-free Septembers are expected above about 2.2 °C: ' + (y22 ? 'from ' + y22 + ' on the current trend' : 'not before 2100 on the current trend') + (pn.res.peak.q50 < 2.2 ? ', not with the integrated strategy.' : '.')]);
-      li(tipLine);
+      if (!gps) li(tipLine);
     } else if (f.focus === 'dry') {
       li(['Rainfall: ', [signed(f.pr * tr.q50[iE], 0) + '%'], ' by 2100 on the current trend; ' + Math.round(f.ag * 100) + '% of models agree on the direction.']);
-      li(tipLine);
-    } else {
+      if (!gps) li(tipLine);
+    } else if (gps) li(['Hot extremes, worldwide: once a decade in 1850–1900, ', [num(pw(HEAT, T), 1) + ' times'], ' a decade now, ', [num(pw(HEAT, tr.q50[iE]), 1) + ' times'], ' by 2100 on the current trend.']);
+    else {
       li(tipLine);
       const a3 = place.cc && places.a3[place.cc], cn = a3 && countries.countries.filter(function (k) { return k.iso === a3; })[0], n = countries.years.length - 1;
       if (cn) li([place.label + ' emitted ', [(cn.e[n] >= 95 ? num(cn.e[n] / 1000, 1) : num(cn.e[n] / 1000, 2)) + ' Gt'], ' of fossil CO₂ in ' + countries.last + (cn.e[n] / countries.world[n] >= 0.01 ? ', ' + (cn.e[n] / countries.world[n] >= 0.1 ? Math.round(100 * cn.e[n] / countries.world[n]) : (100 * cn.e[n] / countries.world[n]).toFixed(1)) + '% of the world total.' : '.')]);
-      else li(['Heat extremes worldwide: a once-a-decade hot extreme of 1850–1900 now comes ', [num(pw(HEAT, T), 1) + ' times'], ' a decade, ', [num(pw(HEAT, tr.q50[iE]), 1) + ' times'], ' by 2100 on the current trend.']);
+      else li(heatLine);
     }
-    li([(place.how === 'tz' ? 'From the time zone set on your device. Nothing is sent anywhere. ' : 'Opened from a link to this place. ') + 'Click the globe for any other place.']).className = 'note';
-    card.open = !(window.matchMedia && window.matchMedia('(max-width:640px)').matches); card.hidden = false;
+    li([gps ? 'Your position stays in this browser: it is not sent to SESU or to any weather service.' + (place.acc >= 1000 ? ' The device gives it to within about ' + (place.acc >= 9500 ? Math.round(place.acc / 1000) : (place.acc / 1000).toFixed(1)) + ' km.' : '')
+      : (place.how === 'tz' ? 'From the time zone set on your device. Nothing is sent anywhere. ' : 'Opened from a link to this place. ') + 'Click the globe for any other place.']).className = 'note';
+    if (!gps) { $('here-now').hidden = true; card.open = !(window.matchMedia && window.matchMedia('(max-width:640px)').matches); } else { card.open = true; hereNow(); }
+    card.hidden = false;
   }
 
   /* ---- charts ---- */
@@ -603,13 +630,13 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   globe.onFrame(function (dt) {
     if (S.playing) { S.year += S.speed * dt; if (S.year >= Y1) { S.year = Y1; setPlaying(false); } render(false); }
     placeMarkers(); if (weather) weather.frame();
-    if (++story.tick % 12 === 0) storyWatch(); if (story.tick % 20 === 0) { credit(); veilLegend(); tiltHint(); }
+    if (++story.tick % 20 === 0) { credit(); veilLegend(); tiltHint(); nearView(); }
     if (hoverAt && !hov.hidden && ++hoverTick % 8 === 0) regionInfo(hoverAt[0], hoverAt[1]);       /* keep the card true while the globe turns or the year runs */
   });
 
-  /* ---- stories: fly to a place, unveil its NASA photograph and the model's numbers for it ---- */
-  const story = { cur: null, auto: false, dismissed: null, tick: 0 }, tour = { on: false, i: 0, timer: 0 }, stEl = $('story');
-  const home = { lon: globe.view.lon, lat: globe.view.lat };
+  /* ---- stories: fly to a place, unveil its NASA photograph and the model's numbers for it. A story opens when its marker is pressed or
+     when it is picked in the search box, and at no other time: nothing comes up over the map by itself ---- */
+  const story = { cur: null, tick: 0 }, stEl = $('story');
   function tipLine(t, T) { return ['Threshold ' + num(t.b) + ' °C (' + num(t.lo) + '–' + num(t.hi) + '). At ', [signed(T, 2) + ' °C'], ' in ' + Math.round(S.year) + ': ' + (T >= t.b ? 'past the central estimate.' : T >= t.lo ? 'inside the range where tipping becomes possible.' : 'below the estimated range.')]; }
   function storyFacts(s) {
     const body = $('st-facts'); body.textContent = '';
@@ -623,14 +650,13 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (s.facts === 'rain' && f.ag >= 0.8) li(['Rainfall here: ', [signed(f.pr * tr.q50[iE], 0) + '%'], ' by 2100 on the current trend; ' + Math.round(f.ag * 100) + '% of models agree on the direction.']);
     li(['Local warming here: ', [signed(f.fac * T, 1) + ' °C'], ' in ' + yr + '; by 2100 ', [signed(f.fac * tr.q50[iE], 1) + ' °C'], ' on the current trend, ', [signed(f.fac * pn.q50[iE], 1) + ' °C'], ' with the integrated strategy.']);
   }
-  function openStory(s, o) {
-    o = o || {}; story.cur = s; story.auto = !!o.auto; story.dismissed = null;
+  function openStory(s) {
+    story.cur = s;
     const old = $('st-img'), pic = el('img'); pic.id = 'st-img'; pic.alt = s.cap; pic.decoding = 'async'; old.parentNode.replaceChild(pic, old);
     stEl.classList.remove('show'); stEl.hidden = false; $('here').hidden = true;
     $('st-kick').textContent = s.kick; $('st-name').textContent = s.name; $('st-place').textContent = s.place; $('st-credit').textContent = 'Photo: ' + s.credit;
     const cap = $('st-cap'); cap.textContent = s.cap + ' '; const a = el('a', null, 'NASA image ' + s.nasa); a.href = 'https://images.nasa.gov/details/' + s.nasa; a.target = '_blank'; a.rel = 'noopener'; cap.appendChild(a);
     storyFacts(s);
-    $('st-count').textContent = tour.on ? (STORIES.indexOf(s) + 1) + ' of ' + STORIES.length : ''; $('st-next').hidden = !tour.on;
     /* the card comes in once its photograph is ready, then the photograph is unveiled */
     let shown = false; function reveal() {
       if (shown || story.cur !== s) return; shown = true; stEl.classList.add('on'); focusBeside();
@@ -640,46 +666,21 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   }
   const warmed = {};
   function preload(s) { if (s && !warmed[s.id]) { const im = new Image(); im.decoding = 'async'; im.src = AP + 'img/stories/' + s.id + '.jpg'; warmed[s.id] = im; } }
-  function closeStory(keep) {
-    if (!story.cur) return; if (!keep) story.dismissed = story.cur.id;
+  function closeStory() {
+    if (!story.cur) return;
     story.cur = null; stEl.classList.remove('on', 'show'); globe.setFocus(null, null);
     setTimeout(function () { if (!story.cur) { stEl.hidden = true; if (place) $('here').hidden = false; } }, 450);
   }
   function focusBeside() {                       /* slide the place in view out from under the story card */
     if (!story.cur) return;
-    const ar = $('app').getBoundingClientRect(), gr = $('gl').getBoundingClientRect(), sr = $('stage').getBoundingClientRect();
-    stEl.style.setProperty('--cine-left', Math.round(ar.left - sr.left + 16) + 'px');
-    const cr = stEl.getBoundingClientRect(), cine = document.body.classList.contains('cinema'), cl = cine ? ar.left + 16 : cr.left, crr = cl + cr.width;
+    const gr = $('gl').getBoundingClientRect(), sr = $('stage').getBoundingClientRect(), cr = stEl.getBoundingClientRect(), crr = cr.left + cr.width;
     if (window.matchMedia('(max-width:640px)').matches) { globe.setFocus(null, (sr.top + cr.top) / 2 - gr.top); return; }
-    const right = (cine ? ar.right : sr.right) - 8;
+    const right = sr.right - 8;
     globe.setFocus(Math.min(right - 40, Math.max(crr + 40, (crr + right) / 2)) - gr.left, null);
   }
-  function visit(s) { if (tour.on) endTour(false); preload(s); globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (ok) openStory(s); }); }
-  function storyWatch() {                        /* coming close to a story place unveils it; moving away puts it back */
-    if (tour.on || !(globe.view.range > 0)) return;
-    const v = globe.view, r = v.range; let best = null, bd = 1e9;
-    STORIES.forEach(function (s) { const d = gcKm(v.lat, v.lon, s.lat, s.lon) / 6371; if (d < bd) { bd = d; best = s; } });
-    const lim = Math.max(0.05, Math.min(0.5, r * 0.9));
-    if (best && r < 1.2 && bd < lim * 4) preload(best);
-    if (story.dismissed && (!best || best.id !== story.dismissed || bd > lim * 2.5 || r > 0.8)) story.dismissed = null;
-    if (r < 0.45 && best && bd < lim && story.dismissed !== best.id) { if (story.cur !== best) openStory(best, { auto: true }); }
-    else if (story.cur && story.auto && (bd > lim * 1.8 || r > 0.75)) closeStory(true);
-  }
-  function setTourBtn() { $('btn-tour').textContent = tour.on ? '■ End tour' : '▶ Tour'; $('btn-tour').setAttribute('aria-pressed', String(tour.on)); }
-  function goTour() {
-    const s = STORIES[tour.i]; clearTimeout(tour.timer); if (story.cur) closeStory(true); preload(s); preload(STORIES[tour.i + 1]);
-    globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (!ok || !tour.on) return; openStory(s, { tour: true }); tour.timer = setTimeout(nextTour, 12500); });
-  }
-  function nextTour() { if (!tour.on) return; if (tour.i >= STORIES.length - 1) { endTour(true); return; } tour.i++; goTour(); }
-  function startTour() { tour.on = true; tour.i = 0; setPlaying(false); setTourBtn(); hideHint(); document.body.classList.add('cinema'); globe.holdData(true); goTour(); }
-  function endTour(done) {
-    tour.on = false; clearTimeout(tour.timer); setTourBtn(); $('st-next').hidden = true; $('st-count').textContent = ''; document.body.classList.remove('cinema'); globe.holdData(false);
-    if (done) { closeStory(true); globe.flyTo(home.lon, home.lat, globe.defaultRange()); } else setTimeout(focusBeside, 50);
-  }
-  $('btn-tour').addEventListener('click', function () { if (tour.on) endTour(false); else startTour(); });
-  $('st-next').addEventListener('click', function () { nextTour(); });
-  $('st-close').addEventListener('click', function () { if (tour.on) endTour(false); closeStory(); });
-  globe.onUser = function () { if (tour.on) endTour(false); hideHint(); };
+  function visit(s) { preload(s); globe.flyTo(s.lon, s.lat, s.range).then(function (ok) { if (ok) openStory(s); }); }
+  $('st-close').addEventListener('click', function () { closeStory(); });
+  globe.onUser = function () { hideHint(); };
   /* which imagery is on screen, and from how high */
   let credKey = null, credAlt = null;
   function credit() {
@@ -703,8 +704,31 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
       if (s2) { im2.append('contains modified ', a('Copernicus Sentinel', 'https://dataspace.copernicus.eu/'), ' data, 10 m'); if (swiss) im2.append(', ', a('© swisstopo', 'https://www.swisstopo.admin.ch/de/orthobilder-swissimage-10-cm')); im2.append(', tiles ', a('© Mapterhorn', 'https://mapterhorn.com/attribution')); } else im2.append(t);
       if (/\|relief$/.test(key)) im2.append(' · terrain ', a('© Mapterhorn and its sources', 'https://mapterhorn.com/attribution'));
       im2.append(' · altitude '); credAlt = document.createTextNode(''); im2.append(credAlt); box.append(im2);
+      if (!credSeen[key]) { credSeen[key] = 1; credShow(5000); }      /* each set of credits stands for five seconds the first time it comes up; after that it waits behind its button */
     }
     if (credAlt.nodeValue !== at) credAlt.nodeValue = at;
+  }
+  /* on a small screen the credits stand for five seconds when they first come up and then fold behind the button with an i; a touch brings them back */
+  let credFold = 0; const credSeen = {};
+  function credShow(ms) {
+    const lg = $('legend'), b = $('cred-i'); lg.classList.remove('fold'); b.setAttribute('aria-expanded', 'true'); clearTimeout(credFold);
+    credFold = setTimeout(function () { lg.classList.add('fold'); b.setAttribute('aria-expanded', 'false'); }, ms);
+  }
+  $('cred-i').addEventListener('click', function () { credShow(8000); });
+  /* zoomed in to where the weather line shows, the page counts as near: a small screen then gives the room of the title to the map */
+  let nearOn = false, homeOn = false, byOn = false, hereY = null;
+  function nearView() {
+    const a = globe.altitudeKm ? globe.altitudeKm() : 1e9, on = nearOn ? a < 2300 : a < 2000, small = !!(window.matchMedia && window.matchMedia('(max-width:640px)').matches);
+    if (on !== nearOn) { nearOn = on; document.body.classList.toggle('near', on); if (small) window.dispatchEvent(new Event('resize')); }
+    /* over the visitor's own place with its card open, the card already tells the weather: the line at the top makes room on a small screen */
+    const home = !!(place && place.how === 'gps' && document.body.classList.contains('show-here') && $('here').open && !$('here').hidden && wxKm(globe.view.lon, globe.view.lat, place.lon, place.lat) < 15);
+    if (home !== homeOn) { homeOn = home; document.body.classList.toggle('at-home', home); }
+    /* and the spot itself is drawn in the room the card leaves under it, not behind the card; when the view leaves the spot the card folds to its heading */
+    const card = $('here'), by = !!(place && place.how === 'gps' && wxKm(globe.view.lon, globe.view.lat, place.lon, place.lat) < 15);
+    if (small && byOn && !by && card.open) card.open = false; byOn = by;
+    const under = small && !story.cur && !!place && place.how === 'gps' && document.body.classList.contains('show-here') && card.open && !card.hidden && !document.body.classList.contains('arcade');
+    if (under) { const cr = card.getBoundingClientRect(), gr = $('gl').getBoundingClientRect(), lg = $('legend').getBoundingClientRect(), y = Math.round((cr.bottom + Math.min(gr.bottom, lg.top)) / 2 - gr.top); if (y !== hereY && y > cr.bottom - gr.top + 20) { hereY = y; globe.setFocus(null, y); } }
+    else if (hereY != null) { hereY = null; if (!story.cur) globe.setFocus(null, null); }
   }
   let legendVeiled = false;
   function veilLegend() {                         /* the colour key goes with the data it explains */
@@ -712,15 +736,14 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     if (!legendVeiled && dv < 0.04) { legendVeiled = true; lg.classList.add('veiled'); } else if (legendVeiled && dv > 0.1) { legendVeiled = false; lg.classList.remove('veiled'); }
   }
   let hintTimer = 0, hintHold = 0, tiltHinted = false;
-  function showHint() { const h = $('hint'), im = globe.imagery(); if (!im || im.offline || tour.on) return; h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintTimer = setTimeout(hideHint, 11000); }
+  function showHint() { const h = $('hint'), im = globe.imagery(); if (!im || im.offline) return; h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintTimer = setTimeout(hideHint, window.matchMedia && window.matchMedia('(max-width:640px)').matches ? 6000 : 11000); }
   function hideHint(force) { const h = $('hint'); if (force !== true && performance.now() < hintHold) return; clearTimeout(hintTimer); if (h.hidden) return; h.classList.remove('on'); setTimeout(function () { h.hidden = true; }, 500); }
-  $('hint-tour').addEventListener('click', function () { startTour(); });
   $('hint-x').addEventListener('click', function () { hideHint(true); });
   function tiltHint() {                           /* once, when the buildings first stand up: how to look around them */
     const b = globe.buildings ? globe.buildings() : null;
-    if (tiltHinted || !b || b.shown < 1 || b.G < 0.7 || tour.on || !(window.matchMedia && window.matchMedia('(pointer: fine)').matches)) return;
+    if (tiltHinted || !b || b.shown < 1 || b.G < 0.7 || !(window.matchMedia && window.matchMedia('(pointer: fine)').matches) || window.matchMedia('(max-width:640px)').matches) return;
     tiltHinted = true; clearTimeout(hintTimer); const h = $('hint');
-    h.querySelector('span').textContent = 'Buildings stand up from here. Right-drag or Shift-drag to tilt and turn.'; $('hint-tour').hidden = true;
+    h.querySelector('span').textContent = 'Buildings stand up from here. Right-drag or Shift-drag to tilt and turn.';
     h.hidden = false; requestAnimationFrame(function () { h.classList.add('on'); }); hintHold = performance.now() + 6000; hintTimer = setTimeout(function () { hideHint(true); }, 12000);
   }
 
@@ -730,7 +753,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   $('today').addEventListener('click', function () { S.year = TODAY; setPlaying(false); render(true); });
   $('speed').addEventListener('change', function () { S.speed = +$('speed').value; });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { $('methods').hidden = true; hov.hidden = true; if (tour.on) endTour(false); else if (story.cur) closeStory(); ['left', 'right'].forEach(function (w) { $(w).classList.remove('open'); $('btn-' + w).setAttribute('aria-expanded', 'false'); }); }
+    if (e.key === 'Escape') { $('methods').hidden = true; hov.hidden = true; if (story.cur) closeStory(); ['left', 'right'].forEach(function (w) { $(w).classList.remove('open'); $('btn-' + w).setAttribute('aria-expanded', 'false'); }); }
     if (e.key === ' ' && !/INPUT|BUTTON|SELECT|SUMMARY|A/.test(document.activeElement.tagName)) { e.preventDefault(); $('play').click(); }
   });
   $('btn-methods').addEventListener('click', function () { $('methods').hidden = false; $('m-close').focus(); });
@@ -763,7 +786,8 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const b = e.target.closest && e.target.closest('button'); if (!b) return; const act = b.getAttribute('data-act'), body = document.body;
     if (act === 'left' || act === 'right') { showMenu(false); drawer(act); }
     else if (act === 'layers') { b.setAttribute('aria-pressed', String(body.classList.toggle('show-layers'))); window.dispatchEvent(new Event('resize')); }
-    else if (act === 'here') { const on = body.classList.toggle('show-here'); b.setAttribute('aria-pressed', String(on)); if (on) $('here').open = true; }
+    else if (act === 'here') { const on = !body.classList.contains('show-here'); showHere(on); if (on) $('here').open = true; }
+    else if (act === 'stories') { showMenu(false); findShow(true, true); }
     else if (act === 'arcade') { showMenu(false); if (arcade) arcade.openMenu(); }
     else if (act === 'methods') { showMenu(false); $('btn-methods').click(); }
     else if (act === 'full') setQuiet(!body.classList.contains('quiet'), true);
@@ -771,36 +795,81 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   let quiet0 = true; try { quiet0 = localStorage.getItem('ccg.ui') !== 'full'; } catch (e) { /* fine */ }
   if (/[?&]ui=full/.test(location.search)) quiet0 = false; else if (/[?&]ui=quiet/.test(location.search)) quiet0 = true;
   setQuiet(quiet0, false);
+  function showHere(on) { document.body.classList.toggle('show-here', on); const mi = menu.querySelector('[data-act=here]'); mi.hidden = !place; mi.setAttribute('aria-pressed', String(on)); }
   if (!place) menu.querySelector('[data-act=here]').hidden = true;
+  $('here-x').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); $('here').open = false; showHere(false); });      /* inside the summary: the press hides the card and does not unfold it */
 
   /* ---- the arcade: retro games on the map ---- */
   let ARC_API = '';                               /* the address of the board service of the arcade, once there is one */
-  const WX_RELAY = '';                            /* another address for the weather of a point: a relay of the site's own that keeps answers for a while; empty, the page asks MET Norway itself */
   /*PRIVATE*/ ARC_API = decodeURIComponent((/[?&]api=([^&#]+)/.exec(location.search) || ['', ''])[1]);
+  /* the weather of a point is asked of MET Norway through the board service (server/worker.js, GET /wx): it keeps each answer until it runs
+     out, so that many visitors looking at one town make one request, and MET Norway sees the service and no visitor. Without the service
+     the page asks MET Norway itself */
+  const WX_RELAY = ARC_API ? ARC_API + '/wx' : '';
   const arcade = globe.at && typeof createArcade === 'function' && !/[?&]arcade=off/.test(location.search) ? createArcade(globe, { canvas: $('arc'), ui: $('arcui'), coins: $('coins'), api: ARC_API, facts: arcadeFacts, tag: arcadeTag, site: /\/next\/(index\.html)?$/.test(location.pathname) ? location.origin + location.pathname.replace(/index\.html$/, '') : null }) : null;   /* a card made on the preview page leads back to the preview, where its place is known */
   if (!arcade) menu.querySelector('[data-act=arcade]').hidden = true;
   /* the keeper's view of the boards, for whoever opens the page with ?keeper=1: without the key of the board service it can change nothing */
   if (arcade && ARC_API && /[?&]keeper=1(&|#|$)/.test(location.search) && typeof createKeeper === 'function') createKeeper({ api: ARC_API, places: arcade.places.map(function (p) { return { id: p.id, name: p.name }; }) });
   const playQ = arcade ? /[?&]play=([^&#]+)/.exec(location.search) : null;      /* a link from a shared card: fly to its place and start the game there */
   if (playQ) setTimeout(function () { try { const vs = /[?&]vs=([^&#]+)/.exec(location.search); arcade.play(decodeURIComponent(playQ[1]), vs ? decodeURIComponent(vs[1]) : null); } catch (e) { /* an address that names no place */ } }, 2600);
-  /* ---- the search box: type the name of a city, a landmark, a stadium or a campus, and fly there. The places of the arcade are found at once
-     (in English or in Korean); the list of the world's larger towns is read when the box is first opened. A place with a game is flown to
-     as a trip is, and its game starts there; a town without one is simply flown to ---- */
-  const findBox = $('find'), findBtn = $('btn-find'), findQ = $('find-q'), findList = $('find-list'); let towns = null, townsAsked = false, findRows = [], findSel = 0;
-  function findFill() {
-    const q = findQ.value.trim(), places = arcade ? arcade.places.filter(function (p) { return !/^lab-/.test(p.id); }) : [], title = function (g) { return arcade && arcade.games[g] ? arcade.games[g].title : ''; };
-    findRows = q ? findPlaces(q, places, towns, 8, title) : []; findSel = 0; findList.textContent = '';
-    if (!findRows.length) { findList.appendChild(el('li', 'none', !q ? 'Try KAIST, Tokyo, Camp Nou or 서울' : towns ? 'Nothing by that name' : 'Nothing by that name among the games (the towns are still loading)')); return; }
+  /* ---- the search box: type the name of a city, a landmark, a stadium or a campus, and fly there. The places of the arcade and the nine
+     stories are found at once (in English or in Korean); the list of the world's larger towns is read when the box is first opened. A place
+     with a game is flown to as a trip is, and its game starts there; a town without one is simply flown to. Any other name can be put to
+     a search of OpenStreetMap (src/search.js): that happens only when the last row is chosen, and then the words typed are all that is sent ---- */
+  const findBox = $('find'), findBtn = $('btn-find'), findQ = $('find-q'), findList = $('find-list'), findCred = $('find-cred'); let towns = null, townsAsked = false, findRows = [], findSel = 0, findMode = 'list';
+  function storyRows(q) {
+    const nq = findNorm(q), toks = nq.split(' ').filter(Boolean), out = [];
+    STORIES.forEach(function (st) { const sc = nq ? findScore(nq, toks, findNorm(st.name), findNorm(st.place + ' ' + st.kick + ' story ' + st.aka)) : 1; if (sc) out.push({ kind: 'story', name: st.name, sub: 'Story · ' + st.place, story: st, s: sc + 10 }); });
+    return out;
+  }
+  function findRender(note) {
+    findList.textContent = ''; findCred.hidden = findMode !== 'world' || !findRows.length;
+    if (!findRows.length) { findList.appendChild(el('li', 'none', note || 'Nothing by that name')); return; }
     findRows.forEach(function (r, i) {
-      const li = el('li', r.kind); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === 0)); li.appendChild(el('b', null, r.name)); li.appendChild(el('small', null, r.sub));
-      li.addEventListener('click', function () { findGo(r); }); findList.appendChild(li);
+      const li = el('li', r.kind); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === findSel)); li.appendChild(el('b', null, r.name)); li.appendChild(el('small', null, r.sub));
+      li.addEventListener('click', function () { findGo(r, false); }); findList.appendChild(li);
     });
   }
-  function findShow(on) {
-    findBox.hidden = !on; findBtn.setAttribute('aria-expanded', String(on)); if (!on) return; showMenu(false); findQ.value = ''; findFill(); setTimeout(function () { findQ.focus(); }, 20);
+  function findFill() {
+    const q = findQ.value.trim(), places = arcade ? arcade.places.filter(function (p) { return !/^lab-/.test(p.id); }) : [], title = function (g) { return arcade && arcade.games[g] ? arcade.games[g].title : ''; };
+    findMode = 'list'; findSel = 0;
+    findRows = q ? findPlaces(q, places, towns, 8, title).concat(storyRows(q)).sort(function (a, b) { return b.s - a.s; }).slice(0, 8) : [];
+    if (findNorm(q).length >= 2 && globe.at) findRows.push({ kind: 'world', name: 'Search the world map', sub: q.length > 22 ? q.slice(0, 21) + '…' : q, q: q });      /* the last row: any other place, by a search of OpenStreetMap */
+    findRender(!q ? 'Try KAIST, Tokyo, Camp Nou or 서울' : towns ? 'Nothing by that name' : 'Nothing by that name among the games (the towns are still loading)');
+  }
+  function findShow(on, stories) {
+    findBox.hidden = !on; findBtn.setAttribute('aria-expanded', String(on)); if (!on) return; showMenu(false); findQ.value = '';
+    if (stories) { findMode = 'list'; findSel = 0; findRows = storyRows(''); findRender(); } else { findFill(); setTimeout(function () { findQ.focus(); }, 20); }      /* the list of the stories is read, not typed into: no keyboard comes up over it */
     askTowns();
   }
-  function askTowns() { if (townsAsked) return; townsAsked = true; fetch(AP + 'data/cities.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.towns)) { towns = j.towns; if (!findBox.hidden) findFill(); } }).catch(function () { /* the places of the arcade can still be found */ }); }
+  function askTowns() {
+    if (townsAsked) return; townsAsked = true;
+    fetch(AP + 'data/cities.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !Array.isArray(j.towns)) return; towns = j.towns; if (!findBox.hidden && findMode === 'list' && findQ.value.trim()) findFill();
+      if (place && place.how === 'gps') { const n = nearName(place.lon, place.lat); if (n && n !== place.label) { place.label = n; youMark(); $('here-name').textContent = n; } }      /* the device's place gets its name once the towns are here */
+    }).catch(function () { /* the places of the arcade can still be found */ });
+  }
+  /* a name the page's own lists do not hold: asked of Photon, never more often than every second and a half, and each answer is kept for this visit */
+  let worldAt = 0, worldBusy = false; const worldMemo = new Map();
+  function worldShow(q, rows, typed) {
+    if (findBox.hidden || findQ.value.trim() !== q) return;      /* the box was closed, or the words have changed meanwhile */
+    findMode = 'world'; findRows = rows; findSel = 0;
+    if (typed && rows.length && (rows.length === 1 || findNorm(rows[0].name) === findNorm(q))) { findGo(rows[0], false); return; }      /* Enter on a name that is found as typed: straight there */
+    findRender('Nothing by that name on the map. Try its English name, or its name where it is.');
+  }
+  function worldFind(q, typed) {
+    q = String(q || '').trim(); const key = findNorm(q); if (key.length < 2 || worldBusy) return;
+    if (worldMemo.has(key)) { worldShow(q, worldMemo.get(key), typed); return; }
+    worldBusy = true; findMode = 'wait'; findRows = []; findRender('Searching the map…');
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    setTimeout(function () {
+      worldAt = Date.now(); const tm = setTimeout(function () { if (ac) ac.abort(); }, 9000);
+      fetch(findWorldUrl(q), { signal: ac ? ac.signal : undefined }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (j) { const rows = findWorld(j, q, 6); worldMemo.set(key, rows); if (worldMemo.size > 40) worldMemo.delete(worldMemo.keys().next().value); return rows; })
+        .then(function (rows) { clearTimeout(tm); worldBusy = false; worldShow(q, rows, typed); },
+          function () { clearTimeout(tm); worldBusy = false; if (!findBox.hidden && findQ.value.trim() === q) { findMode = 'list'; findRows = []; findRender('The map search did not answer. The lists of this page still work.'); } });
+    }, Math.max(0, 1500 - (Date.now() - worldAt)));
+  }
   /* ---- the weather now, the local hour and signals of disaster (src/wx.js). The line at the top names the place in view: a place of the
      arcade when the view stands on one, otherwise the largest town close by ---- */
   function utcHour(ms) { const d = new Date(ms), p2 = function (v) { return (v < 10 ? '0' : '') + v; }; return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' UTC'; }
@@ -810,24 +879,58 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const t = wxTown(towns, lon, lat); return t ? (t.at ? t.name : 'near ' + t.name) : null;
   }
   weather = globe.at && typeof createWeather === 'function' && !/[?&]weather=off/.test(location.search) ? createWeather({ box: $('stage'), markers: markerBox, globe: globe, base: AP, nameOf: nameHere, met: WX_RELAY,
-    busy: function () { return tour.on || !!story.cur || document.body.classList.contains('arcade') || document.body.classList.contains('cinema'); },
+    busy: function () { return !!story.cur || document.body.classList.contains('arcade'); },
     onWind: function (w) { if (globe.setWind(w.u, w.v)) applyLayers(); }, onPicture: function (p) { if (globe.setLive(p.px, p.nx, p.ny)) applyLayers(); } }) : null;
   const wxBtn = $('btn-wx');
   if (wxBtn && weather) wxBtn.addEventListener('click', function () {      /* the cloud in the top bar: the live map of cloud, rain and snow, on and off */
     const on = !(S.layers.nowC || S.layers.nowT); COLOURED.forEach(function (k) { S.layers[k] = false; }); if (on) S.layers.nowC = true; else S.layers.temp = true;
     document.body.classList.toggle('show-layers', on || menu.querySelector('[data-act=layers]').getAttribute('aria-pressed') === 'true'); applyLayers(); window.dispatchEvent(new Event('resize'));
   }); else if (wxBtn) wxBtn.hidden = true;
-  function findGo(r) {
-    findShow(false); if (tour.on) endTour(false); closeStory(true);
-    if (r.kind === 'game' && arcade) arcade.flyTo(r.id); else if (arcade) arcade.cruise({ name: r.name, lon: r.lon, lat: r.lat }); else globe.flyTo(r.lon, r.lat, 0.0045);
+  function findGo(r, typed) {
+    if (r.kind === 'world') { worldFind(r.q, typed); return; }
+    findShow(false); closeStory();
+    if (r.kind === 'story') { visit(r.story); return; }
+    if (r.kind === 'game' && arcade) { arcade.flyTo(r.id); return; }
+    const g = $('gl').getBoundingClientRect(), range = r.kind === 'map' ? findRange(r, g.height > 0 ? g.width / g.height : 1) : 0.0045;      /* a place of the world is seen whole; a town from where its streets show */
+    if (arcade) arcade.cruise({ name: r.name, lon: r.lon, lat: r.lat, range: range }); else globe.flyTo(r.lon, r.lat, range);
   }
+  /* ---- the button of the top bar: the place of the device itself. The browser asks the visitor before it gives a position. The page uses
+     it here and nowhere else: the weather there is looked up in the fields of the global model, which are fetched whole, and within 15 km
+     of it no service is asked about the point in view (src/wx.js). It is not kept, and it is not written into the address of the page ---- */
+  const locBtn = $('btn-locate'), toastEl = $('toast'); let locBusy = false, toastTimer = 0, nowTimer = 0;
+  function toast(text) { toastEl.textContent = text; toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 7000); }
+  function nearName(lon, lat) {                  /* a name for a spot: near the closest of the larger towns; nothing while the list of towns is not here */
+    if (!towns) { askTowns(); return null; }
+    const t = wxTown(towns, lon, lat); return t ? 'Near ' + t.name : null;
+  }
+  function setPlace(p) {                          /* the device's position becomes the visitor's place: its marker, its card, and what the weather may ask */
+    place = p; pf = placeFacts(p); p.cc = null; p.name = null;
+    p.label = nearName(p.lon, p.lat) || (pf.reg ? regionName(pf.reg.n) : 'Your position');
+    youMark(); if (weather) weather.own({ lon: p.lon, lat: p.lat, km: 15 }); hereCard(); showHere(true); locBtn.classList.add('on');
+    clearInterval(nowTimer); nowTimer = setInterval(function () { if (place === p && !document.hidden && document.body.classList.contains('show-here')) hereNow(); }, 10 * 60000);
+  }
+  function locate() {
+    if (locBusy) return;
+    locBusy = true; locBtn.classList.add('busy'); showMenu(false); findShow(false);
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      locBusy = false; locBtn.classList.remove('busy');
+      const c = pos && pos.coords, la = c ? +c.latitude : NaN, lo = c ? +c.longitude : NaN;
+      if (!(Math.abs(la) <= 90) || !(Math.abs(lo) <= 180)) { toast('The device gave no position. Try again.'); return; }
+      closeStory(); setPlace({ lat: la, lon: lo, how: 'gps', acc: c.accuracy > 0 ? +c.accuracy : 0 });
+      if (arcade) arcade.cruise({ name: 'WHERE YOU ARE', lon: lo, lat: la, range: 0.0045 }); else globe.flyTo(lo, la, 0.0045);
+    }, function (e) {
+      locBusy = false; locBtn.classList.remove('busy');
+      toast(e && e.code === 1 ? 'Location is switched off for this page. Allow it for this site in the browser, then press the button again.' : e && e.code === 3 ? 'The device took too long to find its position. Try again.' : 'The device could not find its position just now.');
+    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60000 });
+  }
+  if (locBtn) { if (!navigator.geolocation || !globe.at) locBtn.hidden = true; else locBtn.addEventListener('click', locate); }
   if (findBtn && findBox) {
     findBtn.addEventListener('click', function () { findShow(findBox.hidden); });
     findQ.addEventListener('input', findFill);
     findQ.addEventListener('keydown', function (e) {
       if (e.isComposing || e.keyCode === 229) return;      /* a syllable is still being put together: the keys belong to the input method */
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!findRows.length) return; findSel = (findSel + (e.key === 'ArrowDown' ? 1 : findRows.length - 1)) % findRows.length; Array.prototype.forEach.call(findList.children, function (li, i) { li.setAttribute('aria-selected', String(i === findSel)); if (i === findSel && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); }); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (findRows[findSel]) findGo(findRows[findSel]); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (findRows[findSel]) findGo(findRows[findSel], true); }
       else if (e.key === 'Escape') { findShow(false); findBtn.focus(); }
     });
     document.addEventListener('pointerdown', function (e) { if (!findBox.hidden && !(e.target.closest && (e.target.closest('#find') || e.target.closest('#btn-find')))) findShow(false); }, true);
@@ -841,7 +944,7 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
     const pp = (prData[i] / 255 * regions.precip.scale + regions.precip.offset) * T, ag = prData[i + 1] / 255;
     hov.textContent = ''; hov.appendChild(el('b', null, (reg ? regionName(reg.n) : 'Open ocean') + ' · ' + (land ? 'land' : 'sea')));
     hov.appendChild(el('div', 'big', signed(fac * T, 1) + ' °C in ' + Math.round(S.year)));
-    hov.appendChild(el('small', null, 'Range ' + num(fac * lerpArr(s.q5, x), 1) + ' to ' + num(fac * lerpArr(s.q95, x), 1) + ' °C. Warms ' + fac.toFixed(2) + ' times the global mean.'));
+    hov.appendChild(el('small', 'rg', 'Range ' + num(fac * lerpArr(s.q5, x), 1) + ' to ' + num(fac * lerpArr(s.q95, x), 1) + ' °C. Warms ' + fac.toFixed(2) + ' times the global mean.'));
     hov.appendChild(el('small', null, ag >= 0.8 ? 'Rainfall ' + signed(pp, 0) + '% (' + Math.round(ag * 100) + '% of models agree on the direction).' : 'Rainfall: models do not agree on the direction here.'));
     placeCard(cx, cy);
   }
@@ -862,6 +965,6 @@ function pageLoaded() { return new Promise(function (r) { if (document.readyStat
   fetch(AP + 'data/stars.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && globe.setStars) globe.setStars(j.stars); }).catch(function () {});
   setTimeout(showHint, reduce ? 600 : 5600);
   if (bigScreen && !reduce) setTimeout(function () { globe.loadSky(AP + 'img/sky_4k.jpg'); }, 7000);
-  window.__sim = { arcade: arcade, weather: weather, S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, startTour: startTour, endTour: endTour, setLayer: function (k, v) { S.layers[k] = v; if (v && COLOURED.indexOf(k) >= 0) COLOURED.forEach(function (q) { if (q !== k) S.layers[q] = false; }); applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
+  window.__sim = { arcade: arcade, weather: weather, S: S, setYear: function (y) { S.year = y; render(true); }, setScenario: setScenario, stories: STORIES, openStory: openStory, closeStory: closeStory, visit: visit, setLayer: function (k, v) { S.layers[k] = v; if (v && COLOURED.indexOf(k) >= 0) COLOURED.forEach(function (q) { if (q !== k) S.layers[q] = false; }); applyLayers(); }, globe: globe, eng: eng, LM: LM, place: place, placeFacts: pf, ready: true };
   } catch (e) { fail('The page hit a problem while starting (' + (e && e.message ? e.message : e) + '). Reload to try again.'); throw e; }
 })();
