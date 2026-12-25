@@ -21,9 +21,9 @@ The live build also writes robots.txt (src/robots.txt) beside the page.
 --public keeps the blocks marked <!--PUBLIC: ... :PUBLIC--> in src/index.html and drops source lines marked /*PRIVATE*/.
 A build with a board service keeps the blocks marked <!--BOARDS: ... :BOARDS-->, one without it those marked <!--LOCAL: ... :LOCAL-->.
 The button that goes to the place of the device and what the page says of it are the blocks marked <!--LOCATE: ... :LOCATE-->: every
-build keeps them except the live page, which gets them with --locate on, or for good once LOCATE_LIVE below is set.
-What waits for the owner's yes in the same way, but is not the button, is marked in the sources: a script line that ends with /*HELD*/
-and a block <!--HELD: ... :HELD--> of the page. Private builds and the preview page have them, the live page has not (HELD_LIVE, --held).
+build keeps them, the live page too since LOCATE_LIVE below is set (--locate off builds a page without them).
+What waits for the owner's yes is marked in the sources: a script line that ends with /*HELD*/ and a block <!--HELD: ... :HELD--> of
+the page. Private builds and the preview page have them, the live page has not (HELD_LIVE, --held). Nothing is marked at present.
 When the site URL is a custom domain it also writes the CNAME file that GitHub Pages reads.
 """
 import argparse, os, re, shutil
@@ -71,9 +71,9 @@ assert 'BOARDS:' not in html and 'LOCAL:' not in html
 html = re.sub(r'<!--VISITS:(.*?):VISITS-->', (lambda m: m.group(1)) if tag else '', html, flags=re.S)      # what the page says about counting visits
 assert 'VISITS:' not in html
 # The button that goes to where the visitor is (the position of the device, asked of the browser). It is in every private build and in the
-# preview page. The live page gets it once the owner of the site has said yes: then set LOCATE_LIVE to True. Until then a build of the live
-# page that is asked for nothing leaves the button and its paragraph out, so that a routine rebuild cannot switch it on.
-LOCATE_LIVE = False
+# preview page, and in the live page since the owner of the site said yes on 25 December 2026: LOCATE_LIVE is True. Set to False, a build
+# of the live page that is asked for nothing leaves the button and its paragraph out, and no routine rebuild switches it on again.
+LOCATE_LIVE = True
 locate = (LOCATE_LIVE or args.preview or not args.public) if args.locate is None else args.locate.strip().lower() == 'on'
 html = re.sub(r'<!--LOCATE:(.*?):LOCATE-->', (lambda m: m.group(1)) if locate else '', html, flags=re.S)
 assert 'LOCATE:' not in html and (('id="btn-locate"' in html) == locate)
