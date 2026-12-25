@@ -64,8 +64,8 @@ h1,h2,h3,p,dl{margin:0}
 #find li.story b::before{content:'● ';color:var(--accent);font-size:9px} #find li.world{border-top:1px solid var(--rule);border-radius:0 0 8px 8px;margin-top:2px;color:var(--accent)}
 #find li.world b::before{content:'⌕ ';font-size:14px}
 /* a row of the stories or of the world can be long: the name keeps its room, and what is said of it is cut where the box ends */
-#find li.map,#find li.story,#find li.world{min-width:0} #find li.map b,#find li.story b,#find li.world b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#find li.map small,#find li.story small,#find li.world small{flex:0 10 auto;min-width:3ch;text-align:right;overflow:hidden;text-overflow:ellipsis}
+#find li.map,#find li.story,#find li.world{min-width:0} #find li.map b,#find li.story b,#find li.world b{flex:0 0 auto;max-width:68%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#find li.map small,#find li.story small,#find li.world small{flex:1 1 0;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis}
 #find-cred{margin:6px 4px 1px;font-size:10.5px;color:var(--faint)} #find-cred[hidden]{display:none} #find-cred a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 #find li small{color:var(--muted);font:400 11px var(--f-mono);white-space:nowrap}
 #find li[aria-selected="true"],#find li:hover{background:rgba(111,211,255,.14)}
