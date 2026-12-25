@@ -67,6 +67,18 @@ const env = { DB: DB, ADMIN_KEY: 'open-sesame', SALT: 'pepper' }, SITE = 'https:
   ok(blocks.length === 2 && /id="btn-locate"/.test(blocks[0]) && !/id="btn-locate"/.test(outside) && /not sent to SESU/.test(blocks[1]) && /no weather service learns it/.test(blocks[1]) && !/cross-hair/.test(outside), 'the button and what the page says of it stand in blocks the build can leave out');
   const live = /^LOCATE_LIVE = (True|False)$/m.exec(buildSrc);
   ok(live && /locate = \(LOCATE_LIVE or args\.preview or not args\.public\) if args\.locate is None else/.test(buildSrc) && /re\.sub\(r'<!--LOCATE:\(\.\*\?\):LOCATE-->'/.test(buildSrc), 'the live page has the button only when LOCATE_LIVE says so (it says ' + (live && live[1]) + '), the preview and private builds always');
-  console.log((bad ? bad + ' problem(s)' : 'guard ok') + ' | the page starts at home and in SESU\'s frames only; the keeper reads every board and takes lines off with the key; the place of the device is kept in the browser');
+  /* ---- what the owner of the site has not released yet: lines of the scripts that end with the mark HELD, and blocks of the page. The live
+     page is built without them, so each script must still read as a script when its marked lines are gone, and name nothing of them ---- */
+  const MARK = '/*HELD*/', heldLines = [], wrong = [];
+  fs.readdirSync(__dirname + '/../src').filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
+    const rest = S('src/' + f).split('\n').filter(function (l) { if (l.indexOf(MARK) < 0) return true; heldLines.push(f); if (!/\/\*HELD\*\/\s*$/.test(l) || l.split(MARK).length !== 2) wrong.push(f + ': the mark does not stand once, at the end of its line'); return false; }).join('\n');
+    try { new vm.Script(rest, { filename: f }); } catch (e) { wrong.push(f + ' does not read without its held lines: ' + e.message); }
+    if (/asian development bank|x-ph-adb|mandaluyong/i.test(rest)) wrong.push(f + ' names what is held back outside a held line');
+  });
+  const heldBlocks = pageSrc.match(/<!--HELD:[\s\S]*?:HELD-->/g) || [], pageLive = pageSrc.replace(/<!--HELD:[\s\S]*?:HELD-->/g, ''), hl = /^HELD_LIVE = (True|False)$/m.exec(buildSrc);
+  ok(!wrong.length && heldLines.join() === 'games4.js,games4.js,prizelist.js' && heldBlocks.length === 1 && /Asian Development Bank/.test(heldBlocks[0]) && /has no part in this site/.test(heldBlocks[0]) && /sponsored, approved or endorsed/.test(heldBlocks[0]) && !/Asian Development Bank|Mandaluyong|HELD/.test(pageLive),
+    'what is held back stands in ' + heldLines.length + ' marked lines and ' + heldBlocks.length + ' block that the build can leave out, and nowhere else' + (wrong.length ? ': ' + wrong.join('; ') : ''));
+  ok(hl && /held = \(HELD_LIVE or args\.preview or not args\.public\) if args\.held is None else/.test(buildSrc) && /re\.sub\(r'<!--HELD:\(\.\*\?\):HELD-->'/.test(buildSrc) && /MARK, waiting = '\/\*HELD\*\/'/.test(buildSrc), 'the live page gets what is held back only when HELD_LIVE says so (it says ' + (hl && hl[1]) + '), the preview and private builds always');
+  console.log((bad ? bad + ' problem(s)' : 'guard ok') + ' | the page starts at home and in SESU\'s frames only; the keeper reads every board and takes lines off with the key; the place of the device is kept in the browser; what is held back stays out of the live page');
   process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log('ERROR', e.stack || e); process.exit(1); });
